@@ -1,0 +1,109 @@
+import 'package:flutter/widgets.dart';
+import 'package:fanny/src/models/flow_definition.dart';
+
+/// How fast the live UI driver paces highlights / settle / screenshots.
+enum UiFlowPace {
+  /// Watchable: highlight lead-in, full settle, filmstrip PNGs.
+  follow,
+
+  /// Skip artificial delays; still wait for real UI / network.
+  fast,
+}
+
+/// Runtime knobs for in-app UI flows (Fanny flow).
+class UiFlowConfig {
+  UiFlowConfig._();
+
+  /// MetaData token on the live HUD so hit-tests can ignore it.
+  static final Object hudHitTestToken = Object();
+
+  /// Live pace (HUD toggles this). Defaults to [UiFlowPace.fast].
+  static final ValueNotifier<UiFlowPace> pace = ValueNotifier(UiFlowPace.fast);
+
+  static bool get isFast => pace.value == UiFlowPace.fast;
+
+  /// Ring appears and the action runs while it is still visible.
+  static Duration get highlightLeadIn =>
+      isFast ? Duration.zero : const Duration(milliseconds: 160);
+
+  /// Fade after the action. Does not block the next step.
+  static Duration get highlightFadeOut => isFast
+      ? const Duration(milliseconds: 80)
+      : const Duration(milliseconds: 140);
+
+  /// Default wait for a key/text/type to appear.
+  static Duration waitTimeout = const Duration(seconds: 15);
+
+  /// Cap for the post-action settle (loaders / route change).
+  static Duration get settleTimeout =>
+      isFast ? const Duration(milliseconds: 600) : const Duration(seconds: 2);
+
+  /// Stable frames required before settle returns.
+  static int get settleStableFrames => isFast ? 1 : 2;
+
+  /// Delay between settle polls.
+  static Duration get settlePollInterval => isFast
+      ? const Duration(milliseconds: 16)
+      : const Duration(milliseconds: 40);
+
+  /// Scroll animation when bringing a match on screen.
+  static Duration get ensureVisibleDuration =>
+      isFast ? Duration.zero : const Duration(milliseconds: 200);
+
+  /// When false (Fast), skip success / before PNGs. Failures still capture.
+  static bool get captureSuccessScreenshots => !isFast;
+
+  /// When true, tap once more if the UI signature did not change.
+  static bool retryTapIfNoChange = true;
+
+  /// Leaves Fanny flow (and Developer when needed) before the HUD appears.
+  /// Portal should use Routemaster; the app can use [Navigator.pop].
+  static Future<void> Function(BuildContext context)? leaveRunnerShell;
+
+  /// Navigate to Home and clear transient UI (panels) between batch UI flows.
+  /// Must not depend on Fanny still being on the stack.
+  static Future<void> Function()? resetToHome;
+
+  /// Opens Fanny flow again after the HUD is dismissed.
+  static void Function(BuildContext context)? reopenFannyFlow;
+
+  static void configure({
+    UiFlowPace? pace,
+    Duration? waitTimeout,
+    bool? retryTapIfNoChange,
+    Future<void> Function(BuildContext context)? leaveRunnerShell,
+    Future<void> Function()? resetToHome,
+    void Function(BuildContext context)? reopenFannyFlow,
+  }) {
+    if (pace != null) {
+      UiFlowConfig.pace.value = pace;
+    }
+    if (waitTimeout != null) {
+      UiFlowConfig.waitTimeout = waitTimeout;
+    }
+    if (retryTapIfNoChange != null) {
+      UiFlowConfig.retryTapIfNoChange = retryTapIfNoChange;
+    }
+    if (leaveRunnerShell != null) {
+      UiFlowConfig.leaveRunnerShell = leaveRunnerShell;
+    }
+    if (resetToHome != null) {
+      UiFlowConfig.resetToHome = resetToHome;
+    }
+    if (reopenFannyFlow != null) {
+      UiFlowConfig.reopenFannyFlow = reopenFannyFlow;
+    }
+  }
+
+  /// Reset pace when a HUD session ends.
+  static void resetPace() {
+    pace.value = UiFlowPace.fast;
+  }
+}
+
+extension FlowDefinitionUiX on FlowDefinition {
+  /// True for live UI flows (`layer: ui`), with a steps fallback for safety.
+  bool get isUiFlow =>
+      layer == FlowLayer.ui ||
+      steps.any((step) => step.action.startsWith('ui.'));
+}

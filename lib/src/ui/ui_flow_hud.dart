@@ -1,0 +1,1348 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:fanny/src/ui/fanny_palette.dart';
+import 'package:fanny/src/cubit/flow_runner_cubit.dart';
+import 'package:fanny/src/cubit/flow_runner_state.dart';
+import 'package:fanny/src/engine/ui_driver.dart';
+import 'package:fanny/src/engine/ui_flow_config.dart';
+import 'package:fanny/src/models/flow_definition.dart';
+import 'package:fanny/src/models/step_outcome.dart';
+import 'package:fanny/src/models/step_result.dart';
+import 'package:fanny/src/ui/flow_failure_report.dart';
+import 'package:fanny/src/ui/flow_run_report.dart';
+import 'package:fanny/src/ui/step_presentation.dart';
+import 'package:fanny/src/ui/ui_batch_issue.dart';
+
+class UiFlowHud extends StatelessWidget {
+  const UiFlowHud({
+    super.key,
+    required this.cubit,
+    required this.flow,
+    required this.onStop,
+    required this.onClose,
+    required this.onOpenFannyFlow,
+    this.onRerun,
+    this.batchIndex,
+    this.batchTotal,
+    this.batchPassed,
+    this.batchIssues = const [],
+  });
+
+  final FlowRunnerCubit cubit;
+  final FlowDefinition flow;
+  final VoidCallback onStop;
+  final VoidCallback onClose;
+  final VoidCallback onOpenFannyFlow;
+  final Future<void> Function()? onRerun;
+  final int? batchIndex;
+  final int? batchTotal;
+  final int? batchPassed;
+  final List<UiBatchIssue> batchIssues;
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned(
+      right: 16,
+      bottom: 16,
+      child: SafeArea(
+        child: MetaData(
+          metaData: UiFlowConfig.hudHitTestToken,
+          behavior: HitTestBehavior.deferToChild,
+          child: Material(
+            type: MaterialType.transparency,
+            child: BlocProvider.value(
+              value: cubit,
+              child: BlocBuilder<FlowRunnerCubit, FlowRunnerState>(
+                builder: (context, state) {
+                  return _HudChip(
+                    flow: flow,
+                    state: state,
+                    stopSignal: cubit.stopSignal,
+                    onStop: onStop,
+                    onClose: onClose,
+                    onOpenFannyFlow: onOpenFannyFlow,
+                    onRerun: onRerun,
+                    batchIndex: batchIndex,
+                    batchTotal: batchTotal,
+                    batchPassed: batchPassed,
+                    batchIssues: batchIssues,
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HudChip extends StatefulWidget {
+  const _HudChip({
+    required this.flow,
+    required this.state,
+    required this.stopSignal,
+    required this.onStop,
+    required this.onClose,
+    required this.onOpenFannyFlow,
+    this.onRerun,
+    this.batchIndex,
+    this.batchTotal,
+    this.batchPassed,
+    this.batchIssues = const [],
+  });
+
+  final FlowDefinition flow;
+  final FlowRunnerState state;
+  final ValueNotifier<bool> stopSignal;
+  final VoidCallback onStop;
+  final VoidCallback onClose;
+  final VoidCallback onOpenFannyFlow;
+  final Future<void> Function()? onRerun;
+  final int? batchIndex;
+  final int? batchTotal;
+  final int? batchPassed;
+  final List<UiBatchIssue> batchIssues;
+
+  @override
+  State<_HudChip> createState() => _HudChipState();
+}
+
+class _HudChipState extends State<_HudChip> {
+  static const _cardMaxWidth = 380.0;
+  static const _panelMaxHeight = 320.0;
+  static const _issuesMaxHeight = 140.0;
+  static const _actionHitSize = 40.0;
+
+  bool _expanded = true;
+  bool _expandedBeforePause = true;
+  bool _collapsedByPause = false;
+  bool _rerunning = false;
+
+  double _cardWidth(BuildContext context) {
+    final screen = MediaQuery.sizeOf(context).width;
+    return screen - 32 < _cardMaxWidth ? screen - 32 : _cardMaxWidth;
+  }
+
+  void _onPauseChanged() {
+    if (!mounted) return;
+    final paused = UiDriver.isPaused.value;
+    if (paused && !_collapsedByPause) {
+      _expandedBeforePause = _expanded;
+      setState(() {
+        _expanded = false;
+        _collapsedByPause = true;
+      });
+      return;
+    }
+    if (!paused && _collapsedByPause) {
+      setState(() {
+        _expanded = _expandedBeforePause;
+        _collapsedByPause = false;
+      });
+    }
+  }
+
+  Future<void> _handleRerun() async {
+    final rerun = widget.onRerun;
+    if (rerun == null || _rerunning) return;
+    setState(() => _rerunning = true);
+    try {
+      await rerun();
+    } finally {
+      if (mounted) setState(() => _rerunning = false);
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    UiDriver.isPaused.addListener(_onPauseChanged);
+  }
+
+  @override
+  void dispose() {
+    UiDriver.isPaused.removeListener(_onPauseChanged);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = widget.state;
+    final isRunning =
+        state is FlowRunnerStateRunning ||
+        state is FlowRunnerStateStepCompleted;
+    final isFinished =
+        state is FlowRunnerStateFlowCompleted || state is FlowRunnerStateError;
+    final displayFlow = _flowFromState(state) ?? widget.flow;
+    final width = _cardWidth(context);
+    final batchBadge = _batchBadge();
+    final batchTally = _batchTally();
+    final hasBatchIssues = widget.batchIssues.isNotEmpty;
+    final stepProgress = _stepProgress(state, displayFlow);
+    final statusIcon = _statusIcon(state);
+
+    return SizedBox(
+      width: width,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_expanded) ...[
+            if (hasBatchIssues) ...[
+              _BatchIssuesPanel(
+                issues: widget.batchIssues,
+                maxHeight: _issuesMaxHeight,
+                width: width,
+              ),
+              const SizedBox(height: 8),
+            ],
+            _StepsPanel(
+              flow: displayFlow,
+              state: state,
+              maxHeight: _panelMaxHeight,
+              width: width,
+            ),
+            _Filmstrip(flow: displayFlow, state: state, width: width),
+            const SizedBox(height: 8),
+          ],
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: FannyPalette.ink.withValues(alpha: 0.92),
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: [
+                BoxShadow(
+                  color: FannyPalette.ink.withValues(alpha: 0.18),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: InkWell(
+                          onTap: () => setState(() {
+                            _expanded = !_expanded;
+                            // Manual expand while paused owns the panel.
+                            if (_expanded) _collapsedByPause = false;
+                          }),
+                          borderRadius: BorderRadius.circular(12),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 2,
+                            ),
+                            child: ValueListenableBuilder<bool>(
+                              valueListenable: widget.stopSignal,
+                              builder: (context, stopping, _) {
+                                return ValueListenableBuilder<bool>(
+                                  valueListenable: UiDriver.isPaused,
+                                  builder: (context, paused, _) {
+                                    return ValueListenableBuilder<
+                                      UiWaitProgress?
+                                    >(
+                                      valueListenable: UiDriver.waitProgress,
+                                      builder: (context, wait, _) {
+                                        return ValueListenableBuilder<
+                                          UiFlowPace
+                                        >(
+                                          valueListenable: UiFlowConfig.pace,
+                                          builder: (context, pace, _) {
+                                            final detail = _detailLine(
+                                              state: state,
+                                              isRunning: isRunning,
+                                              stopping: stopping,
+                                              paused: paused,
+                                              wait: wait,
+                                              fast: pace == UiFlowPace.fast,
+                                            );
+                                            return Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Row(
+                                                  children: [
+                                                    Icon(
+                                                      statusIcon,
+                                                      color: FannyPalette.paper,
+                                                      size: 18,
+                                                    ),
+                                                    const SizedBox(width: 8),
+                                                    Expanded(
+                                                      child: Text(
+                                                        displayFlow.name,
+                                                        maxLines: 2,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                        style: FannyStyles
+                                                            .bodySmall
+                                                            .copyWith(
+                                                              color:
+                                                                  FannyPalette
+                                                                      .paper,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w600,
+                                                              fontSize: 12,
+                                                              height: 1.25,
+                                                            ),
+                                                      ),
+                                                    ),
+                                                    if (batchBadge != null) ...[
+                                                      const SizedBox(width: 6),
+                                                      _BatchBadge(
+                                                        label: batchBadge,
+                                                      ),
+                                                    ],
+                                                    const SizedBox(width: 4),
+                                                    Icon(
+                                                      _expanded
+                                                          ? Icons.expand_more
+                                                          : Icons.expand_less,
+                                                      color: FannyPalette.paper
+                                                          .withValues(
+                                                            alpha: 0.85,
+                                                          ),
+                                                      size: 18,
+                                                    ),
+                                                  ],
+                                                ),
+                                                const SizedBox(height: 6),
+                                                Text(
+                                                  detail,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: FannyStyles.bodySmall
+                                                      .copyWith(
+                                                        color: FannyPalette.paper
+                                                            .withValues(
+                                                              alpha: 0.92,
+                                                            ),
+                                                        fontWeight:
+                                                            FontWeight.w500,
+                                                        fontSize: 11,
+                                                      ),
+                                                ),
+                                                if (batchTally != null) ...[
+                                                  const SizedBox(height: 4),
+                                                  Text(
+                                                    batchTally,
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: FannyStyles.bodySmall
+                                                        .copyWith(
+                                                          color: hasBatchIssues
+                                                              ? FannyPalette
+                                                                    .warm
+                                                              : FannyPalette.paper
+                                                                    .withValues(
+                                                                      alpha:
+                                                                          0.72,
+                                                                    ),
+                                                          fontWeight:
+                                                              hasBatchIssues
+                                                              ? FontWeight.w600
+                                                              : FontWeight.w400,
+                                                          fontSize: 10,
+                                                        ),
+                                                  ),
+                                                ],
+                                              ],
+                                            );
+                                          },
+                                        );
+                                      },
+                                    );
+                                  },
+                                );
+                              },
+                            ),
+                          ),
+                        ),
+                      ),
+                      _HudActions(
+                        isRunning: isRunning,
+                        isFinished: isFinished,
+                        isError: state is FlowRunnerStateError,
+                        stopSignal: widget.stopSignal,
+                        hitSize: _actionHitSize,
+                        onStop: widget.onStop,
+                        onClose: widget.onClose,
+                        onOpenFannyFlow: widget.onOpenFannyFlow,
+                        onRerun: widget.onRerun == null || _rerunning
+                            ? null
+                            : _handleRerun,
+                        onPause: () =>
+                            context.read<FlowRunnerCubit>().pauseUi(),
+                        onResume: () =>
+                            context.read<FlowRunnerCubit>().resumeUi(),
+                        onRetryStep: () =>
+                            context.read<FlowRunnerCubit>().retryFailedStep(),
+                        onContinue: () => context
+                            .read<FlowRunnerCubit>()
+                            .continueAfterFailure(),
+                        canCopyFailure:
+                            FlowFailureReport.forRun(displayFlow, state) !=
+                            null,
+                        onCopyFailure: () {
+                          final report = FlowFailureReport.forRun(
+                            displayFlow,
+                            state,
+                          );
+                          if (report == null) return;
+                          copyStepClipboard(
+                            context,
+                            report,
+                            'Failure report copied',
+                          );
+                        },
+                        onCopyRunReport: () {
+                          final report = FlowRunReport.forRun(
+                            displayFlow,
+                            state,
+                          );
+                          if (report == null) return;
+                          copyStepClipboard(
+                            context,
+                            report,
+                            'Run report copied',
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                  if (stepProgress != null) ...[
+                    const SizedBox(height: 8),
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(2),
+                        child: LinearProgressIndicator(
+                          value: stepProgress,
+                          minHeight: 3,
+                          backgroundColor: FannyPalette.paper.withValues(
+                            alpha: 0.24,
+                          ),
+                          color: FannyPalette.paper,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  FlowDefinition? _flowFromState(FlowRunnerState state) {
+    return switch (state) {
+      FlowRunnerStateIdle() => null,
+      FlowRunnerStateRunning(:final flow) => flow,
+      FlowRunnerStateStepCompleted(:final flow) => flow,
+      FlowRunnerStateFlowCompleted(:final flow) => flow,
+      FlowRunnerStateError(:final flow) => flow,
+    };
+  }
+
+  bool get _hasBatch =>
+      widget.batchIndex != null &&
+      widget.batchTotal != null &&
+      widget.batchTotal! > 0;
+
+  String? _batchBadge() {
+    if (!_hasBatch) return null;
+    return '${widget.batchIndex! + 1}/${widget.batchTotal}';
+  }
+
+  String? _batchTally() {
+    if (!_hasBatch) return null;
+    final issues = widget.batchIssues;
+    final errors = issues.where((i) => !i.isBlocked).length;
+    final blocked = issues.where((i) => i.isBlocked).length;
+    final parts = <String>[];
+    if (widget.batchPassed != null && widget.batchPassed! > 0) {
+      parts.add('${widget.batchPassed} passed');
+    }
+    if (errors > 0) parts.add('$errors errors');
+    if (blocked > 0) parts.add('$blocked blocked');
+    if (parts.isEmpty) return null;
+    return parts.join(' · ');
+  }
+
+  IconData _statusIcon(FlowRunnerState state) {
+    return switch (state) {
+      FlowRunnerStateError() => Icons.error_outline,
+      FlowRunnerStateFlowCompleted() => Icons.check_circle_outline,
+      FlowRunnerStateIdle() => Icons.pause_circle_outline,
+      _ => Icons.play_circle_outline,
+    };
+  }
+
+  String _detailLine({
+    required FlowRunnerState state,
+    required bool isRunning,
+    required bool stopping,
+    required bool paused,
+    required UiWaitProgress? wait,
+    bool fast = false,
+  }) {
+    if (stopping && isRunning) return 'Stopping…';
+    if (paused && isRunning) return 'Paused';
+    if (wait != null && isRunning) {
+      final waitLine = 'Waiting · ${wait.target} · ${wait.secondsLeft}s';
+      return fast ? 'Fast · $waitLine' : waitLine;
+    }
+    final core = switch (state) {
+      FlowRunnerStateIdle() => 'Ready',
+      FlowRunnerStateRunning(:final currentStepIndex, :final flow) =>
+        '${currentStepIndex + 1}/${flow.steps.length} · '
+            '${flow.steps[currentStepIndex].name}',
+      FlowRunnerStateStepCompleted(:final completedStepIndex, :final flow) =>
+        '${completedStepIndex + 1}/${flow.steps.length} · '
+            '${flow.steps[completedStepIndex].name}',
+      FlowRunnerStateFlowCompleted(:final completedSteps) => _finishedLabel(
+        completedSteps,
+      ),
+      FlowRunnerStateError(:final failedStepIndex) =>
+        'Failed at ${failedStepIndex + 1}',
+    };
+    return fast && isRunning ? 'Fast · $core' : core;
+  }
+
+  double? _stepProgress(FlowRunnerState state, FlowDefinition flow) {
+    final total = flow.steps.length;
+    if (total == 0) return null;
+    return switch (state) {
+      FlowRunnerStateRunning(:final currentStepIndex) =>
+        ((currentStepIndex + 1).clamp(1, total) / total).toDouble(),
+      FlowRunnerStateStepCompleted(:final completedStepIndex) =>
+        ((completedStepIndex + 1).clamp(1, total) / total).toDouble(),
+      FlowRunnerStateFlowCompleted() => 1.0,
+      FlowRunnerStateError(:final failedStepIndex) =>
+        ((failedStepIndex + 1).clamp(1, total) / total).toDouble(),
+      FlowRunnerStateIdle() => null,
+    };
+  }
+
+  static String _finishedLabel(List<StepResult> completedSteps) {
+    final failed = completedSteps
+        .where((s) => s.outcome == StepOutcome.failed)
+        .length;
+    final blocked = completedSteps
+        .where((s) => s.outcome == StepOutcome.blocked)
+        .length;
+    final flaky = completedSteps
+        .where((s) => s.outcome == StepOutcome.flaky)
+        .length;
+    if (failed == 0 && blocked == 0 && flaky == 0) {
+      return 'Passed (${completedSteps.length} steps)';
+    }
+    if (failed == 0 && blocked == 0) {
+      return 'Passed · $flaky flaky';
+    }
+    return 'Finished · $failed failed · $blocked blocked'
+        '${flaky > 0 ? ' · $flaky flaky' : ''}';
+  }
+}
+
+class _BatchIssuesPanel extends StatelessWidget {
+  const _BatchIssuesPanel({
+    required this.issues,
+    required this.maxHeight,
+    required this.width,
+  });
+
+  final List<UiBatchIssue> issues;
+  final double maxHeight;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    final errors = issues.where((i) => !i.isBlocked).length;
+    final blocked = issues.where((i) => i.isBlocked).length;
+    final titleParts = <String>[];
+    if (errors > 0) titleParts.add('$errors errors');
+    if (blocked > 0) titleParts.add('$blocked blocked');
+    final title = titleParts.join(' · ');
+
+    return SizedBox(
+      width: width,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxHeight),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: FannyPalette.warmSoft,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: FannyPalette.warm.withValues(alpha: 0.5)),
+            boxShadow: [
+              BoxShadow(
+                color: FannyPalette.ink.withValues(alpha: 0.12),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: ListView.builder(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+              shrinkWrap: true,
+              itemCount: issues.length + 1,
+              itemBuilder: (context, index) {
+                if (index == 0) {
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.error_outline,
+                          size: 16,
+                          color: FannyPalette.warm,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: FannyStyles.bodySmall.copyWith(
+                              color: FannyPalette.warm,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+                final issue = issues[index - 1];
+                final row = Padding(
+                  padding: EdgeInsets.only(
+                    bottom: index < issues.length ? 6 : 0,
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${issue.flowName} · ${issue.stepName}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: FannyStyles.bodySmall.copyWith(
+                                color: FannyPalette.ink,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 11,
+                              ),
+                            ),
+                            Text(
+                              issue.shortMessage,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: FannyStyles.bodySmall.copyWith(
+                                color: FannyPalette.ink.withValues(
+                                  alpha: 0.75,
+                                ),
+                                fontSize: 10,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (issue.hasScreenshot) ...[
+                        const SizedBox(width: 6),
+                        Icon(
+                          Icons.photo_outlined,
+                          size: 14,
+                          color: FannyPalette.warm.withValues(alpha: 0.9),
+                        ),
+                      ],
+                    ],
+                  ),
+                );
+                if (!issue.hasScreenshot) return row;
+                return InkWell(
+                  onTap: () {
+                    final shot = issue.viewerScreenshot;
+                    if (shot == null) return;
+                    showStepScreenshotViewer(
+                      context,
+                      screenshot: shot,
+                      targetRect: issue.targetRect,
+                      title: '${issue.flowName} · ${issue.stepName}',
+                    );
+                  },
+                  borderRadius: BorderRadius.circular(8),
+                  child: row,
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BatchBadge extends StatelessWidget {
+  const _BatchBadge({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: FannyPalette.paper.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        child: Text(
+          label,
+          style: FannyStyles.bodySmall.copyWith(
+            color: FannyPalette.paper,
+            fontWeight: FontWeight.w600,
+            fontSize: 10,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HudActions extends StatelessWidget {
+  const _HudActions({
+    required this.isRunning,
+    required this.isFinished,
+    required this.isError,
+    required this.stopSignal,
+    required this.hitSize,
+    required this.onStop,
+    required this.onClose,
+    required this.onOpenFannyFlow,
+    required this.onPause,
+    required this.onResume,
+    required this.onRetryStep,
+    required this.onContinue,
+    required this.canCopyFailure,
+    required this.onCopyFailure,
+    required this.onCopyRunReport,
+    this.onRerun,
+  });
+
+  final bool isRunning;
+  final bool isFinished;
+  final bool isError;
+  final ValueNotifier<bool> stopSignal;
+  final double hitSize;
+  final VoidCallback onStop;
+  final VoidCallback onClose;
+  final VoidCallback onOpenFannyFlow;
+  final VoidCallback? onRerun;
+  final VoidCallback onPause;
+  final VoidCallback onResume;
+  final VoidCallback onRetryStep;
+  final VoidCallback onContinue;
+  final bool canCopyFailure;
+  final VoidCallback onCopyFailure;
+  final VoidCallback onCopyRunReport;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: hitSize,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (isRunning)
+            ValueListenableBuilder<bool>(
+              valueListenable: stopSignal,
+              builder: (context, stopping, _) {
+                return ValueListenableBuilder<bool>(
+                  valueListenable: UiDriver.isPaused,
+                  builder: (context, paused, _) {
+                    return ValueListenableBuilder<UiFlowPace>(
+                      valueListenable: UiFlowConfig.pace,
+                      builder: (context, pace, _) {
+                        final isFast = pace == UiFlowPace.fast;
+                        return Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _HudIconButton(
+                              size: hitSize,
+                              tooltip: isFast
+                                  ? 'Pace: Fast (tap for Follow)'
+                                  : 'Pace: Follow (tap for Fast)',
+                              onPressed: stopping
+                                  ? null
+                                  : () {
+                                      UiFlowConfig.pace.value = isFast
+                                          ? UiFlowPace.follow
+                                          : UiFlowPace.fast;
+                                    },
+                              icon: isFast
+                                  ? Icons.speed
+                                  : Icons.directions_walk,
+                              muted: stopping,
+                            ),
+                            _HudIconButton(
+                              size: hitSize,
+                              tooltip: paused ? 'Resume' : 'Pause',
+                              onPressed: stopping
+                                  ? null
+                                  : (paused ? onResume : onPause),
+                              icon: paused
+                                  ? Icons.play_arrow_rounded
+                                  : Icons.pause_rounded,
+                              muted: stopping,
+                            ),
+                            _HudIconButton(
+                              size: hitSize,
+                              tooltip: 'Stop',
+                              onPressed: stopping ? null : onStop,
+                              icon: Icons.stop_circle_outlined,
+                              muted: stopping,
+                            ),
+                          ],
+                        );
+                      },
+                    );
+                  },
+                );
+              },
+            )
+          else if (isError) ...[
+            _HudIconButton(
+              size: hitSize,
+              tooltip: 'Retry step',
+              onPressed: onRetryStep,
+              icon: Icons.refresh,
+            ),
+            _HudIconButton(
+              size: hitSize,
+              tooltip: 'Continue from here',
+              onPressed: onContinue,
+              icon: Icons.skip_next,
+            ),
+            if (onRerun != null)
+              _HudIconButton(
+                size: hitSize,
+                tooltip: 'Rerun flow from Home',
+                onPressed: onRerun,
+                icon: Icons.replay,
+              ),
+            if (canCopyFailure)
+              _HudIconButton(
+                size: hitSize,
+                tooltip: 'Copy failure report',
+                onPressed: onCopyFailure,
+                icon: Icons.copy,
+              ),
+            _HudIconButton(
+              size: hitSize,
+              tooltip: 'Copy run report',
+              onPressed: onCopyRunReport,
+              icon: Icons.data_object,
+            ),
+            _HudIconButton(
+              size: hitSize,
+              tooltip: 'Open Fanny Flow',
+              onPressed: onOpenFannyFlow,
+              icon: Icons.open_in_new,
+            ),
+            _HudIconButton(
+              size: hitSize,
+              tooltip: 'Close',
+              onPressed: onClose,
+              icon: Icons.close,
+            ),
+          ] else if (isFinished) ...[
+            if (onRerun != null)
+              _HudIconButton(
+                size: hitSize,
+                tooltip: 'Rerun flow from Home',
+                onPressed: onRerun,
+                icon: Icons.replay,
+              ),
+            _HudIconButton(
+              size: hitSize,
+              tooltip: 'Copy run report',
+              onPressed: onCopyRunReport,
+              icon: Icons.data_object,
+            ),
+            if (canCopyFailure)
+              _HudIconButton(
+                size: hitSize,
+                tooltip: 'Copy failure report',
+                onPressed: onCopyFailure,
+                icon: Icons.copy,
+              ),
+            _HudIconButton(
+              size: hitSize,
+              tooltip: 'Open Fanny Flow',
+              onPressed: onOpenFannyFlow,
+              icon: Icons.open_in_new,
+            ),
+            _HudIconButton(
+              size: hitSize,
+              tooltip: 'Close',
+              onPressed: onClose,
+              icon: Icons.close,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _HudIconButton extends StatelessWidget {
+  const _HudIconButton({
+    required this.size,
+    required this.tooltip,
+    required this.onPressed,
+    required this.icon,
+    this.muted = false,
+  });
+
+  final double size;
+  final String tooltip;
+  final VoidCallback? onPressed;
+  final IconData icon;
+  final bool muted;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: IconButton(
+        tooltip: tooltip,
+        padding: EdgeInsets.zero,
+        onPressed: onPressed,
+        icon: Icon(
+          icon,
+          color: muted
+              ? FannyPalette.paper.withValues(alpha: 0.5)
+              : FannyPalette.paper,
+          size: 20,
+        ),
+      ),
+    );
+  }
+}
+
+class _Filmstrip extends StatelessWidget {
+  const _Filmstrip({
+    required this.flow,
+    required this.state,
+    required this.width,
+  });
+
+  final FlowDefinition flow;
+  final FlowRunnerState state;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    final frames = <({int index, String name, StepResult result})>[];
+    for (var i = 0; i < flow.steps.length; i++) {
+      final result = StepPresentation.resolveResult(stepIndex: i, state: state);
+      if (result?.screenshot == null || result!.screenshot!.isEmpty) continue;
+      frames.add((index: i, name: flow.steps[i].name, result: result));
+    }
+    if (frames.isEmpty) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: SizedBox(
+        width: width,
+        height: 72,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: FannyPalette.paper.withValues(alpha: 0.92),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+            itemCount: frames.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            itemBuilder: (context, i) {
+              final frame = frames[i];
+              return Tooltip(
+                message: '${frame.index + 1}. ${frame.name}',
+                child: StepFailScreenshotThumb(
+                  screenshot: frame.result.screenshot!,
+                  targetRect: frame.result.targetRect,
+                  maxWidth: 96,
+                  title: '${frame.index + 1}. ${frame.name}',
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StepsPanel extends StatefulWidget {
+  const _StepsPanel({
+    required this.flow,
+    required this.state,
+    required this.maxHeight,
+    required this.width,
+  });
+
+  final FlowDefinition flow;
+  final FlowRunnerState state;
+  final double maxHeight;
+  final double width;
+
+  @override
+  State<_StepsPanel> createState() => _StepsPanelState();
+}
+
+class _StepsPanelState extends State<_StepsPanel> {
+  static const _itemExtent = 32.0;
+  static const _listPadding = 8.0;
+
+  final ScrollController _controller = ScrollController();
+  int? _scrolledIndex;
+  int _scrollAttempts = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _scheduleScroll();
+  }
+
+  @override
+  void didUpdateWidget(_StepsPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.flow.id != widget.flow.id) {
+      _scrolledIndex = null;
+    }
+    if (_focusIndex() != _scrolledIndex) _scheduleScroll();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  int? _focusIndex() {
+    final steps = widget.flow.steps;
+    if (steps.isEmpty) return null;
+    final index = switch (widget.state) {
+      FlowRunnerStateRunning(:final currentStepIndex) => currentStepIndex,
+      FlowRunnerStateStepCompleted(:final completedStepIndex) =>
+        completedStepIndex,
+      FlowRunnerStateError(:final failedStepIndex) => failedStepIndex,
+      FlowRunnerStateFlowCompleted() => steps.length - 1,
+      FlowRunnerStateIdle() => 0,
+    };
+    return index.clamp(0, steps.length - 1);
+  }
+
+  void _scheduleScroll() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _scrollToFocus();
+    });
+  }
+
+  void _scrollToFocus() {
+    final index = _focusIndex();
+    if (index == null || index == _scrolledIndex) return;
+    final ready =
+        _controller.hasClients && _controller.position.hasContentDimensions;
+    if (!ready) {
+      if (_scrollAttempts > 8) return;
+      _scrollAttempts++;
+      _scheduleScroll();
+      return;
+    }
+    _scrollAttempts = 0;
+    final position = _controller.position;
+    final itemStart = _listPadding + index * _itemExtent;
+    final raw = itemStart - (position.viewportDimension - _itemExtent) / 2;
+    final target = raw
+        .clamp(position.minScrollExtent, position.maxScrollExtent)
+        .toDouble();
+    _scrolledIndex = index;
+    if ((position.pixels - target).abs() < 1) return;
+    _controller.animateTo(
+      target,
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOut,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final flow = widget.flow;
+    final state = widget.state;
+    return SizedBox(
+      width: widget.width,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: widget.maxHeight),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: FannyPalette.paper.withValues(alpha: 0.92),
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: FannyPalette.ink.withValues(alpha: 0.12),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: ListView.builder(
+              controller: _controller,
+              primary: false,
+              padding: const EdgeInsets.symmetric(vertical: _listPadding),
+              shrinkWrap: true,
+              itemExtent: _itemExtent,
+              itemCount: flow.steps.length,
+              itemBuilder: (context, index) {
+                final step = flow.steps[index];
+                final result = StepPresentation.resolveResult(
+                  stepIndex: index,
+                  state: state,
+                );
+                final status = StepPresentation.resolveStatus(
+                  stepIndex: index,
+                  state: state,
+                  result: result,
+                );
+                final isCurrent = status == StepPresentationStatus.running;
+                final prevGroup = index > 0
+                    ? flow.steps[index - 1].group
+                    : null;
+                final showGroup =
+                    step.group != null &&
+                    step.group!.isNotEmpty &&
+                    step.group != prevGroup;
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Row(
+                    children: [
+                      StepStatusIcon(status: status),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: showGroup
+                            ? Text.rich(
+                                TextSpan(
+                                  children: [
+                                    TextSpan(
+                                      text: '${step.group} · ',
+                                      style: FannyStyles.bodySmall.copyWith(
+                                        color: FannyPalette.muted,
+                                        fontWeight: FontWeight.w400,
+                                      ),
+                                    ),
+                                    TextSpan(
+                                      text: step.name,
+                                      style: FannyStyles.bodySmall.copyWith(
+                                        color: FannyPalette.ink,
+                                        fontWeight: isCurrent
+                                            ? FontWeight.w600
+                                            : FontWeight.w400,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              )
+                            : Text(
+                                step.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: FannyStyles.bodySmall.copyWith(
+                                  color: FannyPalette.ink,
+                                  fontWeight: isCurrent
+                                      ? FontWeight.w600
+                                      : FontWeight.w400,
+                                ),
+                              ),
+                      ),
+                      Text(
+                        '${index + 1}',
+                        style: FannyStyles.bodySmall.copyWith(
+                          color: FannyPalette.muted,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Full-screen ignore layer with a live highlight ring (pointer pass-through).
+class UiFlowHighlightOverlay extends StatefulWidget {
+  const UiFlowHighlightOverlay({
+    super.key,
+    required this.rectGetter,
+    required this.leadIn,
+    required this.fadeOut,
+    required this.dismissing,
+  });
+
+  /// Global rect of the target; re-read every frame. Null hides the ring.
+  final Rect? Function() rectGetter;
+  final Duration leadIn;
+  final Duration fadeOut;
+
+  /// When true, the ring fades out then the entry can be removed.
+  final ValueNotifier<bool> dismissing;
+
+  @override
+  State<UiFlowHighlightOverlay> createState() => _UiFlowHighlightOverlayState();
+}
+
+class _UiFlowHighlightOverlayState extends State<UiFlowHighlightOverlay>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _opacity;
+  late final Animation<double> _scale;
+  var _followScheduled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(vsync: this, duration: widget.leadIn);
+    _opacity = CurvedAnimation(parent: _controller, curve: Curves.easeOut);
+    _scale = Tween<double>(
+      begin: 1.04,
+      end: 1.0,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOut));
+    _controller.forward();
+    widget.dismissing.addListener(_onDismissingChanged);
+    _scheduleFollow();
+  }
+
+  @override
+  void didUpdateWidget(covariant UiFlowHighlightOverlay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.dismissing != widget.dismissing) {
+      oldWidget.dismissing.removeListener(_onDismissingChanged);
+      widget.dismissing.addListener(_onDismissingChanged);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.dismissing.removeListener(_onDismissingChanged);
+    _followScheduled = false;
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _onDismissingChanged() {
+    if (!widget.dismissing.value || !mounted) return;
+    _controller.duration = widget.fadeOut;
+    _controller.reverse();
+  }
+
+  void _scheduleFollow() {
+    if (_followScheduled) return;
+    _followScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback(_onFollowFrame);
+  }
+
+  void _onFollowFrame(Duration _) {
+    if (!mounted) {
+      _followScheduled = false;
+      return;
+    }
+    setState(() {});
+    if (widget.dismissing.value && _controller.isDismissed) {
+      _followScheduled = false;
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback(_onFollowFrame);
+  }
+
+  Rect? _localRect() {
+    final global = widget.rectGetter();
+    if (global == null) return null;
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return global;
+    final topLeft = box.globalToLocal(global.topLeft);
+    final bottomRight = box.globalToLocal(global.bottomRight);
+    return Rect.fromPoints(topLeft, bottomRight);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rect = _localRect();
+    return IgnorePointer(
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, _) {
+          if (rect == null) return const SizedBox.shrink();
+          return Stack(
+            children: [
+              Positioned(
+                left: rect.left - 4,
+                top: rect.top - 4,
+                width: rect.width + 8,
+                height: rect.height + 8,
+                child: Opacity(
+                  opacity: _opacity.value.clamp(0.0, 1.0),
+                  child: Transform.scale(
+                    scale: _scale.value,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        border: Border.all(
+                          color: FannyPalette.blue,
+                          width: 2,
+                        ),
+                        borderRadius: BorderRadius.circular(10),
+                        color: FannyPalette.blue.withValues(
+                          alpha: 0.08,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
