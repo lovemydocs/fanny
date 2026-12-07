@@ -28,8 +28,6 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   bloc_test: ^10.0.0
-  build_runner: ^2.4.0
-  freezed: 3.2.3
   flutter_lints: ^2.0.1
 
 flutter:
