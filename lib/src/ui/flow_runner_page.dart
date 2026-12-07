@@ -135,9 +135,7 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
     final keys = manifest
         .listAssets()
         .where(
-          (k) =>
-              k.endsWith('.json') &&
-              FannyAssets.prefixes.any(k.startsWith),
+          (k) => k.endsWith('.json') && FannyAssets.prefixes.any(k.startsWith),
         )
         .toList();
 
@@ -216,7 +214,7 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
       for (var i = 0; i < flows.length; i++) {
         if (_stopAllRequested) break;
         final flow = flows[i];
-        if (!mounted) return;
+        if (!mounted || !context.mounted) return;
         if (flow.isUiFlow) {
           // Mixed MW+UI: run remaining UI as a Home-reset batch and stop.
           final rest = flows.sublist(i).where((f) => f.isUiFlow).toList();
@@ -244,7 +242,7 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
       }
     }
 
-    if (!mounted || results.isEmpty) return;
+    if (!mounted || !context.mounted || results.isEmpty) return;
     await _showRunAllSummary(
       context,
       results,
@@ -461,9 +459,7 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
   Widget build(BuildContext context) {
     final baseTheme = Theme.of(context);
     final flowTheme = baseTheme.copyWith(
-      colorScheme: baseTheme.colorScheme.copyWith(
-        primary: FannyPalette.blue,
-      ),
+      colorScheme: baseTheme.colorScheme.copyWith(primary: FannyPalette.blue),
     );
 
     return Theme(
@@ -573,10 +569,7 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
                   IconButton(
                     tooltip: 'Back',
                     onPressed: () => Navigator.of(context).maybePop(),
-                    icon: Icon(
-                      Icons.arrow_back,
-                      color: FannyPalette.ink,
-                    ),
+                    icon: Icon(Icons.arrow_back, color: FannyPalette.ink),
                   ),
                   Expanded(
                     child: Text(
@@ -681,9 +674,7 @@ class _EmptySelection extends StatelessWidget {
           children: [
             Text(
               'Fanny flow',
-              style: FannyStyles.title.copyWith(
-                color: FannyPalette.ink,
-              ),
+              style: FannyStyles.title.copyWith(color: FannyPalette.ink),
             ),
             const SizedBox(height: 8),
             Text(
@@ -896,9 +887,7 @@ class _RunAllSummaryBody extends StatelessWidget {
           const SizedBox(height: 24),
           Text(
             'Issues',
-            style: FannyStyles.title.copyWith(
-              color: FannyPalette.ink,
-            ),
+            style: FannyStyles.title.copyWith(color: FannyPalette.ink),
           ),
           const SizedBox(height: 12),
           ConstrainedBox(
@@ -906,8 +895,7 @@ class _RunAllSummaryBody extends StatelessWidget {
             child: ListView.separated(
               shrinkWrap: true,
               itemCount: issues.length,
-              separatorBuilder: (_, __) =>
-                  const SizedBox(height: 12),
+              separatorBuilder: (_, __) => const SizedBox(height: 12),
               itemBuilder: (context, index) {
                 return _SummaryIssueTile(issue: issues[index]);
               },
@@ -936,10 +924,7 @@ class _SummaryBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        horizontal: 16,
-        vertical: 12,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(8),
@@ -991,10 +976,7 @@ class _SummaryStatCard extends StatelessWidget {
         children: [
           Icon(icon, color: color, size: 18),
           const SizedBox(height: 8),
-          Text(
-            '$count',
-            style: FannyStyles.headline.copyWith(color: color),
-          ),
+          Text('$count', style: FannyStyles.headline.copyWith(color: color)),
           const SizedBox(height: 4),
           Text(
             label,
@@ -1088,9 +1070,7 @@ class _SummaryIssueTile extends StatelessWidget {
                     SelectableText(
                       issue.message,
                       style: FannyStyles.caption.copyWith(
-                        color: FannyPalette.ink.withValues(
-                          alpha: 0.85,
-                        ),
+                        color: FannyPalette.ink.withValues(alpha: 0.85),
                       ),
                     ),
                   ],
