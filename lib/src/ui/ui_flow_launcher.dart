@@ -60,9 +60,10 @@ class UiFlowLauncher {
       } else {
         await cubit.runFlowFrom(flow, startIndex: fromIndex, priorSteps: prior);
       }
+      final overlayContext = overlay.context;
       if (cubit.state is FlowRunnerStateFlowCompleted &&
-          overlay.context.mounted) {
-        _returnToFanny(overlay.context);
+          overlayContext.mounted) {
+        _returnToFanny(overlayContext);
       }
     }
 
@@ -187,6 +188,10 @@ class UiFlowLauncher {
       _removeHighlight();
     }
 
+    if (!hostContext.mounted) {
+      dispose();
+      return;
+    }
     _returnToFannyWithBatch(hostContext, batchStates, elapsed: watch.elapsed);
   }
 
