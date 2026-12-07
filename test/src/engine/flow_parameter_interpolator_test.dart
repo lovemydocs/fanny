@@ -1,0 +1,117 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:fanny/fanny.dart';
+
+void main() {
+  group('FlowParameterInterpolator', () {
+    late FlowExecutionContext ctx;
+
+    setUp(() => ctx = FlowExecutionContext());
+
+    test('static non-string values pass through unchanged', () {
+      final params = <String, dynamic>{'itemId': 1, 'active': true};
+      final result = FlowParameterInterpolator.interpolate(params, ctx);
+      expect(result, {'itemId': 1, 'active': true});
+    });
+
+    test('static string values pass through unchanged', () {
+      final params = <String, dynamic>{'type': 'item'};
+      final result = FlowParameterInterpolator.interpolate(params, ctx);
+      expect(result, {'type': 'item'});
+    });
+
+    test('\$today resolves to YYYY-MM-DD of today', () {
+      final params = <String, dynamic>{'date': '\$today'};
+      final result = FlowParameterInterpolator.interpolate(params, ctx);
+      final now = DateTime.now();
+      final expected =
+          '${now.year.toString().padLeft(4, '0')}-'
+          '${now.month.toString().padLeft(2, '0')}-'
+          '${now.day.toString().padLeft(2, '0')}';
+      expect(result['date'], expected);
+    });
+
+    test('\$steps[0].field resolves from step 0 extracted results', () {
+      ctx.addResult(StepResult(rawResult: {}, extracted: {'spaceId': 42}));
+      final params = <String, dynamic>{'id': '\$steps[0].spaceId'};
+      final result = FlowParameterInterpolator.interpolate(params, ctx);
+      expect(result['id'], 42);
+    });
+
+    test('throws InterpolationException when step index is out of range', () {
+      final params = <String, dynamic>{'id': '\$steps[2].spaceId'};
+      expect(
+        () => FlowParameterInterpolator.interpolate(params, ctx),
+        throwsA(isA<InterpolationException>()),
+      );
+    });
+
+    test('throws InterpolationException when field not in extracted', () {
+      ctx.addResult(StepResult(rawResult: {}, extracted: {}));
+      final params = <String, dynamic>{'id': '\$steps[0].missingField'};
+      expect(
+        () => FlowParameterInterpolator.interpolate(params, ctx),
+        throwsA(
+          isA<InterpolationException>().having(
+            (e) => e.message,
+            'message',
+            contains('missingField'),
+          ),
+        ),
+      );
+    });
+
+    test('mixed params: static + \$today + \$steps all in one map', () {
+      ctx.addResult(StepResult(rawResult: {}, extracted: {'eventId': 'abc'}));
+      final now = DateTime.now();
+      final today =
+          '${now.year.toString().padLeft(4, '0')}-'
+          '${now.month.toString().padLeft(2, '0')}-'
+          '${now.day.toString().padLeft(2, '0')}';
+
+      final params = <String, dynamic>{
+        'date': '\$today',
+        'id': '\$steps[0].eventId',
+        'type': 'item',
+        'count': 5,
+      };
+      final result = FlowParameterInterpolator.interpolate(params, ctx);
+      expect(result['date'], today);
+      expect(result['id'], 'abc');
+      expect(result['type'], 'item');
+      expect(result['count'], 5);
+    });
+
+    test('\$vars.field resolves from merged extract maps', () {
+      ctx.addResult(
+        StepResult(rawResult: {}, extracted: {'spaceName': 'Desk A'}),
+      );
+      final params = <String, dynamic>{'text': r'$vars.spaceName'};
+      final result = FlowParameterInterpolator.interpolate(params, ctx);
+      expect(result['text'], 'Desk A');
+    });
+
+    test('\$vars.field survives inserting steps before the extract', () {
+      ctx.addResult(StepResult(rawResult: {}, extracted: {}));
+      ctx.addResult(
+        StepResult(rawResult: {}, extracted: {'spaceName': 'Room 1'}),
+      );
+      final params = <String, dynamic>{'text': r'$vars.spaceName'};
+      final result = FlowParameterInterpolator.interpolate(params, ctx);
+      expect(result['text'], 'Room 1');
+    });
+
+    test('\$vars throws when field was never extracted', () {
+      final params = <String, dynamic>{'text': r'$vars.spaceName'};
+      expect(
+        () => FlowParameterInterpolator.interpolate(params, ctx),
+        throwsA(
+          isA<InterpolationException>().having(
+            (e) => e.message,
+            'message',
+            contains('spaceName'),
+          ),
+        ),
+      );
+    });
+  });
+}

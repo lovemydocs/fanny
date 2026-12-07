@@ -1,0 +1,97 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:fanny/fanny.dart';
+
+void main() {
+  group('FlowPreconditionEvaluator', () {
+    test('passes when equals matches', () {
+      final context = FlowExecutionContext()
+        ..addResult(
+          StepResult(
+            rawResult: {},
+            extracted: {'recipientSource': 'friendships'},
+          ),
+        );
+
+      final failure = FlowPreconditionEvaluator.evaluate([
+        const FlowStepRequire(
+          path: r'$steps[0].recipientSource',
+          equals: 'friendships',
+        ),
+      ], context);
+
+      expect(failure, isNull);
+    });
+
+    test('fails when equals does not match', () {
+      final context = FlowExecutionContext()
+        ..addResult(
+          StepResult(
+            rawResult: {},
+            extracted: {'recipientSource': 'usersByFilter'},
+          ),
+        );
+
+      final failure = FlowPreconditionEvaluator.evaluate([
+        const FlowStepRequire(
+          path: r'$steps[0].recipientSource',
+          equals: 'friendships',
+          message: 'No accepted friendships',
+        ),
+      ], context);
+
+      expect(failure, isNotNull);
+      expect(failure!.message, 'No accepted friendships');
+    });
+
+    test('fails notEmpty when value is null', () {
+      final context = FlowExecutionContext()
+        ..addResult(
+          StepResult(rawResult: {}, extracted: {'recipientId': null}),
+        );
+
+      final failure = FlowPreconditionEvaluator.evaluate([
+        const FlowStepRequire(path: r'$steps[0].recipientId', notEmpty: true),
+      ], context);
+
+      expect(failure, isNotNull);
+    });
+
+    test('fails min when count is too low', () {
+      final context = FlowExecutionContext()
+        ..addResult(StepResult(rawResult: {}, extracted: {'count': 0}));
+
+      final failure = FlowPreconditionEvaluator.evaluate([
+        const FlowStepRequire(path: r'$steps[0].count', min: 1),
+      ], context);
+
+      expect(failure, isNotNull);
+    });
+
+    test('evaluateOnResult checks paths on the step raw result', () {
+      final failure = FlowPreconditionEvaluator.evaluateOnResult(
+        [
+          const FlowStepRequire(
+            path: 'data.privacy',
+            equals: 'Private',
+            message: 'Expected privacy to be Private',
+          ),
+        ],
+        {
+          'data': {'privacy': 'Public'},
+        },
+      );
+
+      expect(failure, isNotNull);
+      expect(failure!.message, 'Expected privacy to be Private');
+    });
+
+    test('evaluateOnResult passes when result matches', () {
+      final failure = FlowPreconditionEvaluator.evaluateOnResult(
+        [const FlowStepRequire(path: 'count', min: 1)],
+        {'count': 2, 'data': []},
+      );
+
+      expect(failure, isNull);
+    });
+  });
+}
