@@ -112,15 +112,12 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
       final lastId = batch.keys.last;
       _selectedFlow = null;
       _adoptOnCreate = batch[lastId];
-      UiFlowHandoff.pendingBatch = null;
-      UiFlowHandoff.showBatchSummary = false;
       if (showSummary) {
         final elapsed = UiFlowHandoff.batchElapsed;
-        UiFlowHandoff.batchElapsed = null;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-          _showBatchSummaryFromStates(batch, elapsed: elapsed);
-        });
+        final snapshot = Map<String, FlowRunnerState>.from(batch);
+        _scheduleBatchSummary(snapshot, elapsed, generation);
+      } else {
+        UiFlowHandoff.pendingBatch = null;
       }
       return;
     }
@@ -135,6 +132,29 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
       _selectedFlow = null;
       _adoptOnCreate = null;
     }
+  }
+
+  void _scheduleBatchSummary(
+    Map<String, FlowRunnerState> batch,
+    Duration? elapsed,
+    int generation, {
+    int attempt = 0,
+  }) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (UiFlowHandoff.generation.value != generation) return;
+      if (!UiFlowHandoff.showBatchSummary) return;
+      final route = ModalRoute.of(context);
+      // A route push can swallow a dialog opened before this page is current.
+      if (route != null && !route.isCurrent && attempt < 20) {
+        _scheduleBatchSummary(batch, elapsed, generation, attempt: attempt + 1);
+        return;
+      }
+      UiFlowHandoff.showBatchSummary = false;
+      UiFlowHandoff.pendingBatch = null;
+      UiFlowHandoff.batchElapsed = null;
+      _showBatchSummaryFromStates(batch, elapsed: elapsed);
+    });
   }
 
   Future<void> _showBatchSummaryFromStates(
@@ -313,6 +333,7 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
 
     await showDialog<void>(
       context: context,
+      useRootNavigator: true,
       builder: (dialogContext) => FannyDialog(
         titleText: 'Run All summary',
         maxWidth: 560,
