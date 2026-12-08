@@ -75,6 +75,19 @@ flutter:
 `confirmDialog` needs `dialogType` and `primaryType` (and `secondaryType`
 when `button` is `secondary`).
 
+## Date params
+
+Step params can use relative dates:
+
+| Expression | Result |
+| --- | --- |
+| `$today` | `YYYY-MM-DD` for today |
+| `$today+2d` | ISO date two days ahead |
+| `$today-1d.day` | Day-of-month number (no padding) |
+| `$today.year` | Current year |
+
+Use `$today+2d.day` as `text` when tapping a calendar day cell.
+
 ## Host hooks
 
 Design-system widgets are not hardcoded. Register them at startup:
