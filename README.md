@@ -26,7 +26,7 @@ them.
 
 ```yaml
 dependencies:
-  fanny: ^0.5.1
+  fanny: ^0.5.2
 ```
 
 No `flutter_bloc` or code generation required.
@@ -192,9 +192,13 @@ UiFlowConfig.configure(
 );
 ```
 
-Without `dialogBuilder`, Fanny uses a Material `AlertDialog` tinted with
-`FannyTheme.primary`. `FlowTraffic.capture` can record HTTP traffic for the
-step report; the default capture does nothing.
+`dialogBuilder` is used for text confirmations (`bodyText`). Dialogs with a
+custom `body` widget (Run All summary) keep Material `AlertDialog` so rich
+layout works. Without a builder, every Fanny dialog uses that Material style
+tinted with `FannyTheme.primary`.
+
+`FlowTraffic.capture` can record HTTP traffic for the step report; the default
+capture does nothing.
 
 ## Example
 

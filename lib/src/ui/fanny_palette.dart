@@ -193,7 +193,11 @@ class FannyDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final builder = FannyTheme.dialogBuilder;
-    if (builder != null) return builder(_spec);
+    // Host builders are for text confirmations (Reset, etc.). Rich bodies
+    // such as the Run All summary keep the Material dialog so layout works.
+    if (builder != null && body == null) {
+      return builder(_spec);
+    }
 
     final base = Theme.of(context);
     return Theme(
