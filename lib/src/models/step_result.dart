@@ -1,37 +1,138 @@
 import 'dart:typed_data';
 
-import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:flutter/foundation.dart';
 import 'package:fanny/src/models/step_outcome.dart';
 
-part 'step_result.freezed.dart';
-
-@freezed
-abstract class StepResult with _$StepResult {
-  const factory StepResult({
-    required Map<String, dynamic> rawResult,
-    required Map<String, dynamic> extracted,
-    @Default({}) Map<String, dynamic> resolvedParams,
-    @Default([]) List<String> curlCommands,
-    Duration? duration,
-    String? errorMessage,
-    @Default(StepOutcome.success) StepOutcome outcome,
+final class StepResult {
+  const StepResult({
+    required this.rawResult,
+    required this.extracted,
+    this.resolvedParams = const {},
+    this.curlCommands = const [],
+    this.duration,
+    this.errorMessage,
+    this.outcome = StepOutcome.success,
 
     /// PNG of the live frame (UI steps: success filmstrip or failure after).
-    Uint8List? screenshot,
+    this.screenshot,
 
     /// PNG captured just before the UI action (failures only).
-    Uint8List? beforeScreenshot,
+    this.beforeScreenshot,
 
     /// Match rect in logical pixels: left, top, width, height.
-    Map<String, double>? targetRect,
+    this.targetRect,
 
     /// Other matches when the finder was ambiguous.
-    @Default([]) List<Map<String, dynamic>> matchCandidates,
+    this.matchCandidates = const [],
 
     /// Hittable ValueKey values visible when a UI step failed.
-    @Default([]) List<String> visibleKeys,
+    this.visibleKeys = const [],
 
     /// On-screen Text strings when a UI step failed (dialogs included).
-    @Default([]) List<String> visibleTexts,
-  }) = _StepResult;
+    this.visibleTexts = const [],
+  });
+
+  final Map<String, dynamic> rawResult;
+  final Map<String, dynamic> extracted;
+  final Map<String, dynamic> resolvedParams;
+  final List<String> curlCommands;
+  final Duration? duration;
+  final String? errorMessage;
+  final StepOutcome outcome;
+  final Uint8List? screenshot;
+  final Uint8List? beforeScreenshot;
+  final Map<String, double>? targetRect;
+  final List<Map<String, dynamic>> matchCandidates;
+  final List<String> visibleKeys;
+  final List<String> visibleTexts;
+
+  StepResult copyWith({
+    Map<String, dynamic>? rawResult,
+    Map<String, dynamic>? extracted,
+    Map<String, dynamic>? resolvedParams,
+    List<String>? curlCommands,
+    Object? duration = _unset,
+    Object? errorMessage = _unset,
+    StepOutcome? outcome,
+    Object? screenshot = _unset,
+    Object? beforeScreenshot = _unset,
+    Object? targetRect = _unset,
+    List<Map<String, dynamic>>? matchCandidates,
+    List<String>? visibleKeys,
+    List<String>? visibleTexts,
+  }) {
+    return StepResult(
+      rawResult: rawResult ?? this.rawResult,
+      extracted: extracted ?? this.extracted,
+      resolvedParams: resolvedParams ?? this.resolvedParams,
+      curlCommands: curlCommands ?? this.curlCommands,
+      duration: identical(duration, _unset)
+          ? this.duration
+          : duration as Duration?,
+      errorMessage: identical(errorMessage, _unset)
+          ? this.errorMessage
+          : errorMessage as String?,
+      outcome: outcome ?? this.outcome,
+      screenshot: identical(screenshot, _unset)
+          ? this.screenshot
+          : screenshot as Uint8List?,
+      beforeScreenshot: identical(beforeScreenshot, _unset)
+          ? this.beforeScreenshot
+          : beforeScreenshot as Uint8List?,
+      targetRect: identical(targetRect, _unset)
+          ? this.targetRect
+          : targetRect as Map<String, double>?,
+      matchCandidates: matchCandidates ?? this.matchCandidates,
+      visibleKeys: visibleKeys ?? this.visibleKeys,
+      visibleTexts: visibleTexts ?? this.visibleTexts,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        other is StepResult &&
+            mapEquals(other.rawResult, rawResult) &&
+            mapEquals(other.extracted, extracted) &&
+            mapEquals(other.resolvedParams, resolvedParams) &&
+            listEquals(other.curlCommands, curlCommands) &&
+            other.duration == duration &&
+            other.errorMessage == errorMessage &&
+            other.outcome == outcome &&
+            _bytesEqual(other.screenshot, screenshot) &&
+            _bytesEqual(other.beforeScreenshot, beforeScreenshot) &&
+            mapEquals(other.targetRect, targetRect) &&
+            listEquals(other.matchCandidates, matchCandidates) &&
+            listEquals(other.visibleKeys, visibleKeys) &&
+            listEquals(other.visibleTexts, visibleTexts);
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    Object.hashAll(rawResult.entries),
+    Object.hashAll(extracted.entries),
+    Object.hashAll(resolvedParams.entries),
+    Object.hashAll(curlCommands),
+    duration,
+    errorMessage,
+    outcome,
+    screenshot == null ? null : Object.hashAll(screenshot!),
+    beforeScreenshot == null ? null : Object.hashAll(beforeScreenshot!),
+    targetRect == null ? null : Object.hashAll(targetRect!.entries),
+    Object.hashAll(matchCandidates),
+    Object.hashAll(visibleKeys),
+    Object.hashAll(visibleTexts),
+  );
 }
+
+bool _bytesEqual(Uint8List? a, Uint8List? b) {
+  if (identical(a, b)) return true;
+  if (a == null || b == null) return false;
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
+}
+
+const Object _unset = Object();

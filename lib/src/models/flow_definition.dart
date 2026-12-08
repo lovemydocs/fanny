@@ -1,6 +1,4 @@
-import 'package:freezed_annotation/freezed_annotation.dart';
-
-part 'flow_definition.freezed.dart';
+import 'package:flutter/foundation.dart';
 
 /// Execution layer for Fanny flows. Feature grouping uses [FlowDefinition.domain].
 abstract final class FlowLayer {
@@ -8,27 +6,88 @@ abstract final class FlowLayer {
   static const ui = 'ui';
 }
 
-@freezed
-abstract class FlowDefinition with _$FlowDefinition {
-  const factory FlowDefinition({
-    required String id,
-    required String name,
-    @Default('') String description,
+final class FlowDefinition {
+  const FlowDefinition({
+    required this.id,
+    required this.name,
+    this.description = '',
 
     /// Feature taxonomy shared by API and UI flows (`checkout`, `settings`).
-    @Default('general') String domain,
+    this.domain = 'general',
 
     /// How the flow runs: API/handlers (`mw`) or live UI (`ui`).
-    @Default(FlowLayer.mw) String layer,
-    @Default(false) bool mutates,
+    this.layer = FlowLayer.mw,
+    this.mutates = false,
 
     /// When true, Run All skips this flow. Still runnable individually.
-    @Default(false) bool excludeFromRunAll,
+    this.excludeFromRunAll = false,
 
     /// Hidden from the list and Run All; still resolvable via ui.runFlow.
-    @Default(false) bool hidden,
-    required List<FlowStep> steps,
-  }) = _FlowDefinition;
+    this.hidden = false,
+    required this.steps,
+  });
+
+  final String id;
+  final String name;
+  final String description;
+  final String domain;
+  final String layer;
+  final bool mutates;
+  final bool excludeFromRunAll;
+  final bool hidden;
+  final List<FlowStep> steps;
+
+  FlowDefinition copyWith({
+    String? id,
+    String? name,
+    String? description,
+    String? domain,
+    String? layer,
+    bool? mutates,
+    bool? excludeFromRunAll,
+    bool? hidden,
+    List<FlowStep>? steps,
+  }) {
+    return FlowDefinition(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      description: description ?? this.description,
+      domain: domain ?? this.domain,
+      layer: layer ?? this.layer,
+      mutates: mutates ?? this.mutates,
+      excludeFromRunAll: excludeFromRunAll ?? this.excludeFromRunAll,
+      hidden: hidden ?? this.hidden,
+      steps: steps ?? this.steps,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        other is FlowDefinition &&
+            other.id == id &&
+            other.name == name &&
+            other.description == description &&
+            other.domain == domain &&
+            other.layer == layer &&
+            other.mutates == mutates &&
+            other.excludeFromRunAll == excludeFromRunAll &&
+            other.hidden == hidden &&
+            listEquals(other.steps, steps);
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    name,
+    description,
+    domain,
+    layer,
+    mutates,
+    excludeFromRunAll,
+    hidden,
+    Object.hashAll(steps),
+  );
 }
 
 extension FlowDefinitionJson on FlowDefinition {
@@ -53,16 +112,58 @@ extension FlowDefinitionJson on FlowDefinition {
   }
 }
 
-@freezed
-abstract class FlowStepRequire with _$FlowStepRequire {
-  const factory FlowStepRequire({
-    required String path,
-    Object? equals,
-    bool? notEmpty,
-    num? min,
-    String? contains,
-    String? message,
-  }) = _FlowStepRequire;
+final class FlowStepRequire {
+  const FlowStepRequire({
+    required this.path,
+    this.equals,
+    this.notEmpty,
+    this.min,
+    this.contains,
+    this.message,
+  });
+
+  final String path;
+  final Object? equals;
+  final bool? notEmpty;
+  final num? min;
+  final String? contains;
+  final String? message;
+
+  FlowStepRequire copyWith({
+    String? path,
+    Object? equals = _unset,
+    Object? notEmpty = _unset,
+    Object? min = _unset,
+    Object? contains = _unset,
+    Object? message = _unset,
+  }) {
+    return FlowStepRequire(
+      path: path ?? this.path,
+      equals: identical(equals, _unset) ? this.equals : equals,
+      notEmpty: identical(notEmpty, _unset) ? this.notEmpty : notEmpty as bool?,
+      min: identical(min, _unset) ? this.min : min as num?,
+      contains: identical(contains, _unset)
+          ? this.contains
+          : contains as String?,
+      message: identical(message, _unset) ? this.message : message as String?,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        other is FlowStepRequire &&
+            other.path == path &&
+            other.equals == equals &&
+            other.notEmpty == notEmpty &&
+            other.min == min &&
+            other.contains == contains &&
+            other.message == message;
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(path, equals, notEmpty, min, contains, message);
 }
 
 extension FlowStepRequireJson on FlowStepRequire {
@@ -77,21 +178,61 @@ extension FlowStepRequireJson on FlowStepRequire {
 }
 
 /// Conditional gate before a step runs (Maestro-style `when`).
-@freezed
-abstract class FlowStepWhen with _$FlowStepWhen {
-  const factory FlowStepWhen({
+final class FlowStepWhen {
+  const FlowStepWhen({
     /// Run only if this finder is visible.
-    Map<String, dynamic>? visible,
+    this.visible,
 
     /// Run only if this finder is not visible.
-    Map<String, dynamic>? notVisible,
+    this.notVisible,
 
     /// When the condition fails, also skip later steps that share [FlowStep.group].
-    @Default(false) bool skipGroup,
+    this.skipGroup = false,
 
     /// Seconds to wait for the condition (0 = current frame only).
-    @Default(0) int timeoutSeconds,
-  }) = _FlowStepWhen;
+    this.timeoutSeconds = 0,
+  });
+
+  final Map<String, dynamic>? visible;
+  final Map<String, dynamic>? notVisible;
+  final bool skipGroup;
+  final int timeoutSeconds;
+
+  FlowStepWhen copyWith({
+    Object? visible = _unset,
+    Object? notVisible = _unset,
+    bool? skipGroup,
+    int? timeoutSeconds,
+  }) {
+    return FlowStepWhen(
+      visible: identical(visible, _unset)
+          ? this.visible
+          : visible as Map<String, dynamic>?,
+      notVisible: identical(notVisible, _unset)
+          ? this.notVisible
+          : notVisible as Map<String, dynamic>?,
+      skipGroup: skipGroup ?? this.skipGroup,
+      timeoutSeconds: timeoutSeconds ?? this.timeoutSeconds,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        other is FlowStepWhen &&
+            mapEquals(other.visible, visible) &&
+            mapEquals(other.notVisible, notVisible) &&
+            other.skipGroup == skipGroup &&
+            other.timeoutSeconds == timeoutSeconds;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    visible == null ? null : Object.hashAll(visible!.entries),
+    notVisible == null ? null : Object.hashAll(notVisible!.entries),
+    skipGroup,
+    timeoutSeconds,
+  );
 }
 
 extension FlowStepWhenJson on FlowStepWhen {
@@ -111,18 +252,51 @@ extension FlowStepWhenJson on FlowStepWhen {
 }
 
 /// Repeat the step handler (Maestro-style `repeat`).
-@freezed
-abstract class FlowStepRepeat with _$FlowStepRepeat {
-  const factory FlowStepRepeat({
+final class FlowStepRepeat {
+  const FlowStepRepeat({
     /// Fixed iteration count (N ≥ 1).
-    int? times,
+    this.times,
 
     /// Keep running while this finder is visible.
-    Map<String, dynamic>? whileVisible,
+    this.whileVisible,
 
     /// Cap for [whileVisible] loops.
-    @Default(20) int max,
-  }) = _FlowStepRepeat;
+    this.max = 20,
+  });
+
+  final int? times;
+  final Map<String, dynamic>? whileVisible;
+  final int max;
+
+  FlowStepRepeat copyWith({
+    Object? times = _unset,
+    Object? whileVisible = _unset,
+    int? max,
+  }) {
+    return FlowStepRepeat(
+      times: identical(times, _unset) ? this.times : times as int?,
+      whileVisible: identical(whileVisible, _unset)
+          ? this.whileVisible
+          : whileVisible as Map<String, dynamic>?,
+      max: max ?? this.max,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        other is FlowStepRepeat &&
+            other.times == times &&
+            mapEquals(other.whileVisible, whileVisible) &&
+            other.max == max;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    times,
+    whileVisible == null ? null : Object.hashAll(whileVisible!.entries),
+    max,
+  );
 }
 
 extension FlowStepRepeatJson on FlowStepRepeat {
@@ -139,39 +313,122 @@ extension FlowStepRepeatJson on FlowStepRepeat {
   }
 }
 
-@freezed
-abstract class FlowStep with _$FlowStep {
-  const factory FlowStep({
-    required String id,
-    required String name,
-    required String action,
-    required Map<String, dynamic> params,
-    @Default({}) Map<String, String> extract,
-    @Default([]) List<FlowStepRequire> require,
-    @Default([]) List<FlowStepRequire> expect,
+final class FlowStep {
+  const FlowStep({
+    required this.id,
+    required this.name,
+    required this.action,
+    required this.params,
+    this.extract = const {},
+    this.require = const [],
+    this.expect = const [],
 
     /// When true, a blocked or failed outcome is recorded and the flow
     /// continues with the next step.
-    @Default(false) bool continueOnFail,
+    this.continueOnFail = false,
 
     /// When true, this step still runs after Stop or a hard abort.
     /// Other remaining steps are skipped.
-    @Default(false) bool alwaysRun,
+    this.alwaysRun = false,
 
     /// Extra attempts after the first failure (UI timing flakes).
     /// A later success is recorded as [StepOutcome.flaky].
-    @Default(0) int retry,
+    this.retry = 0,
 
     /// Filled by [FlowStepExpander] when inlining `ui.runFlow`.
     /// HUD uses it to prefix step names with the parent subflow.
-    String? group,
+    this.group,
 
     /// Skip this step (and optionally its group) when the condition fails.
-    FlowStepWhen? when,
+    this.when,
 
     /// Run the handler multiple times within this step.
-    FlowStepRepeat? repeat,
-  }) = _FlowStep;
+    this.repeat,
+  });
+
+  final String id;
+  final String name;
+  final String action;
+  final Map<String, dynamic> params;
+  final Map<String, String> extract;
+  final List<FlowStepRequire> require;
+  final List<FlowStepRequire> expect;
+  final bool continueOnFail;
+  final bool alwaysRun;
+  final int retry;
+  final String? group;
+  final FlowStepWhen? when;
+  final FlowStepRepeat? repeat;
+
+  FlowStep copyWith({
+    String? id,
+    String? name,
+    String? action,
+    Map<String, dynamic>? params,
+    Map<String, String>? extract,
+    List<FlowStepRequire>? require,
+    List<FlowStepRequire>? expect,
+    bool? continueOnFail,
+    bool? alwaysRun,
+    int? retry,
+    Object? group = _unset,
+    Object? when = _unset,
+    Object? repeat = _unset,
+  }) {
+    return FlowStep(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      action: action ?? this.action,
+      params: params ?? this.params,
+      extract: extract ?? this.extract,
+      require: require ?? this.require,
+      expect: expect ?? this.expect,
+      continueOnFail: continueOnFail ?? this.continueOnFail,
+      alwaysRun: alwaysRun ?? this.alwaysRun,
+      retry: retry ?? this.retry,
+      group: identical(group, _unset) ? this.group : group as String?,
+      when: identical(when, _unset) ? this.when : when as FlowStepWhen?,
+      repeat: identical(repeat, _unset)
+          ? this.repeat
+          : repeat as FlowStepRepeat?,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        other is FlowStep &&
+            other.id == id &&
+            other.name == name &&
+            other.action == action &&
+            mapEquals(other.params, params) &&
+            mapEquals(other.extract, extract) &&
+            listEquals(other.require, require) &&
+            listEquals(other.expect, expect) &&
+            other.continueOnFail == continueOnFail &&
+            other.alwaysRun == alwaysRun &&
+            other.retry == retry &&
+            other.group == group &&
+            other.when == when &&
+            other.repeat == repeat;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    name,
+    action,
+    Object.hashAll(params.entries),
+    Object.hashAll(extract.entries),
+    Object.hashAll(require),
+    Object.hashAll(expect),
+    continueOnFail,
+    alwaysRun,
+    retry,
+    group,
+    when,
+    repeat,
+  );
 }
 
 extension FlowStepJson on FlowStep {
@@ -211,3 +468,5 @@ extension FlowStepJson on FlowStep {
     ),
   );
 }
+
+const Object _unset = Object();

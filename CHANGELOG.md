@@ -1,3 +1,8 @@
+## 0.3.0
+
+- Removed `freezed_annotation`. Flow models and runner state are hand-written
+  with the same constructors and `copyWith` API.
+
 ## 0.2.0
 
 - Removed the `dropdown_button2` dependency. Host apps that drive that widget
