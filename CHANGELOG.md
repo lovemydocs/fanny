@@ -1,3 +1,8 @@
+## 0.5.3
+
+- Docs: live Flutter web demo on GitHub Pages
+  ([lovemydocs.github.io/fanny](https://lovemydocs.github.io/fanny/)).
+
 ## 0.5.2
 
 - Fix: Run All summary dialog shows again when a host `dialogBuilder` is set.
