@@ -43,10 +43,10 @@ class UiFlowHud extends StatelessWidget {
     return Positioned(
       right: 16,
       bottom: 16,
-      child: SafeArea(
-        child: MetaData(
-          metaData: UiFlowConfig.hudHitTestToken,
-          behavior: HitTestBehavior.deferToChild,
+      child: MetaData(
+        metaData: UiFlowConfig.hudHitTestToken,
+        behavior: HitTestBehavior.deferToChild,
+        child: SafeArea(
           child: Material(
             type: MaterialType.transparency,
             child: ListenableBuilder(

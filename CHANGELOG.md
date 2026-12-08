@@ -1,3 +1,9 @@
+## 0.5.8
+
+- Fix: a control under the expanded HUD stays visible to `ui.waitFor` and
+  `ui.tap`. The hit path's Positioned and Overlay ancestors were counted as
+  a cover, so Liberar-style buttons timed out as `covered`.
+
 ## 0.5.7
 
 - Fix: `ui.scrollUntilVisible` with `withinKey` nudges the innermost

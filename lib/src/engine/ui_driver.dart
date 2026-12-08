@@ -523,6 +523,14 @@ class UiDriver {
     });
   }
 
+  /// Hit-test visibility for the current frame. Widget tests use this because
+  /// [probe] waits on [SchedulerBinding.endOfFrame], which never arrives
+  /// unless a frame is already scheduled.
+  @visibleForTesting
+  static bool debugIsHitVisible(Map<String, dynamic> params) {
+    return _findAll(params).any(_isVisible);
+  }
+
   /// True when [finder] is (or is not) visible, respecting [timeoutSeconds].
   ///
   /// Used by step `when` gates and `repeat.whileVisible`. Timeout 0 checks
@@ -1147,6 +1155,9 @@ class UiDriver {
     final global = box.localToGlobal(box.size.center(Offset.zero));
     final hitResult = HitTestResult();
     WidgetsBinding.instance.hitTestInView(hitResult, global, _viewIdFor(box));
+    // The HUD absorbed the point. Later entries are its ancestors
+    // (SafeArea, Positioned, Overlay), not a widget sitting on the target.
+    if (_frontMostIsFannyHud(hitResult)) return null;
     for (final entry in hitResult.path) {
       final target = entry.target;
       if (target is! RenderObject) continue;
@@ -2030,6 +2041,20 @@ class UiDriver {
     return false;
   }
 
+  /// True when the leaf of [hitResult] is the Fanny HUD.
+  ///
+  /// Overlay hit testing stops at the first child that hits, so the rest of
+  /// the path is only that child's ancestors. Positioned and the Overlay sit
+  /// outside the HUD [MetaData] and must not count as a separate cover.
+  static bool _frontMostIsFannyHud(HitTestResult hitResult) {
+    for (final entry in hitResult.path) {
+      final target = entry.target;
+      if (target is! RenderObject) continue;
+      return _renderIsUnderFannyHud(target);
+    }
+    return false;
+  }
+
   static _VisibilityReject _visibilityReject(Element element) {
     if (!_exists(element)) return _VisibilityReject.zeroSize;
     if (!_isOnScreen(element)) return _VisibilityReject.offscreen;
@@ -2054,8 +2079,8 @@ class UiDriver {
 
   /// Same idea as Flutter's [Finder.hitTestable]: a hit at the center (then
   /// an inset top-left) must land on this render object or a descendant.
-  /// Fanny HUD is test chrome: skipped in the path. If it alone absorbs the
-  /// hit (overlay), the target is still treated as self for flow actions.
+  /// Fanny HUD is test chrome. If its leaf absorbs the hit, the target is
+  /// still treated as self: the rest of that path is overlay chrome.
   static _HitOutcome _hitTestOutcome(Element element) {
     final box = element.renderObject;
     if (box is! RenderBox || !box.hasSize || box.size.isEmpty) {
@@ -2075,24 +2100,20 @@ class UiDriver {
       final global = box.localToGlobal(local);
       final hitResult = HitTestResult();
       WidgetsBinding.instance.hitTestInView(hitResult, global, viewId);
+      if (_frontMostIsFannyHud(hitResult)) {
+        sawHudOnly = true;
+        continue;
+      }
       var pointHasNonHud = false;
-      var pointHasHud = false;
       for (final entry in hitResult.path) {
         final target = entry.target;
         if (target is! RenderObject) continue;
-        if (_renderIsUnderFannyHud(target)) {
-          pointHasHud = true;
-          continue;
-        }
+        if (_renderIsUnderFannyHud(target)) continue;
         pointHasNonHud = true;
         if (target == box) return _HitOutcome.self;
         if (_isRenderDescendantOf(target, box)) return _HitOutcome.self;
       }
-      if (pointHasNonHud) {
-        sawOtherHit = true;
-      } else if (pointHasHud) {
-        sawHudOnly = true;
-      }
+      if (pointHasNonHud) sawOtherHit = true;
     }
     if (sawOtherHit) return _HitOutcome.other;
     if (sawHudOnly) return _HitOutcome.self;
