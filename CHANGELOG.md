@@ -1,3 +1,8 @@
+## 0.4.0
+
+- Host theming: set `FannyTheme` colors and an optional `dialogBuilder` so
+  confirmation dialogs can use the app design system (defaults unchanged).
+
 ## 0.3.0
 
 - Removed `freezed_annotation`. Flow models and runner state are hand-written

@@ -368,7 +368,7 @@ class _HeaderWriteBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const color = FannyPalette.blue;
+    final color = FannyPalette.blue;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(

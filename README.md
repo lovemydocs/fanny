@@ -119,10 +119,27 @@ UiDriver.enabledTest = (element) => true;
 UiDriver.loaderTest = (widget) => widget is CircularProgressIndicator;
 UiDriver.dropdownButtonTest = (widget) => widget is MyDropdown;
 UiTextResolver.lookup = (key) => myLocalizations.lookup(key);
+
+FannyTheme.apply(
+  primary: myBrandBlue,
+  ink: myInk,
+  dialogBuilder: (spec) => MyPrimaryDialog(
+    titleText: spec.titleText,
+    bodyText: spec.bodyText,
+    body: spec.body,
+    primaryButtonText: spec.primaryButtonText,
+    secondaryButtonText: spec.secondaryButtonText,
+    onTapPrimaryButton: spec.onTapPrimaryButton,
+    onTapSecondaryButton: spec.onTapSecondaryButton,
+    cancelableDialog: spec.cancelableDialog,
+    maxWidth: spec.maxWidth,
+  ),
+);
 ```
 
-`FlowTraffic.capture` can record HTTP traffic for the step report. The
-default capture does nothing.
+Without `dialogBuilder`, Fanny uses a Material `AlertDialog` tinted with
+`FannyTheme.primary`. `FlowTraffic.capture` can record HTTP traffic for the
+step report; the default capture does nothing.
 
 ## Example
 

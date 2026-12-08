@@ -22,6 +22,7 @@ export 'src/engine/ui_text_resolver.dart';
 export 'src/models/flow_definition.dart';
 export 'src/models/step_outcome.dart';
 export 'src/models/step_result.dart';
+export 'src/ui/fanny_palette.dart';
 export 'src/ui/flow_execution_panel.dart';
 export 'src/ui/flow_failure_report.dart';
 export 'src/ui/flow_list_panel.dart';
