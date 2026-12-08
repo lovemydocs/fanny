@@ -6,6 +6,12 @@
       "layer": "ui",
       "steps": [
         {
+          "id": "reset",
+          "name": "Reset board",
+          "action": "app.resetBoard",
+          "params": {}
+        },
+        {
           "id": "suggest",
           "name": "Suggest night title",
           "action": "app.suggest",
