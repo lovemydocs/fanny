@@ -1,50 +1,97 @@
 # Fanny
 
-Fanny runs JSON flows inside a Flutter app. A small HUD drives the live
-widget tree: tap, type, wait, scroll, and repeat steps without a separate
-driver process.
+In-app JSON flow runner for Flutter. A small HUD drives the **live** widget
+tree — taps, text, dialogs, waits — without a separate driver process.
+
+![Fanny demo](doc/fanny_demo.gif)
+
+## Why Fanny
+
+Most UI tools run **outside** your app. Fanny runs **inside** it.
+
+| | Fanny | `integration_test` / Patrol | Maestro |
+| --- | --- | --- | --- |
+| Where it runs | Same isolate, live tree | Test isolate / driver | External automation |
+| Authoring | JSON flows + optional Dart handlers | Dart tests | YAML flows |
+| Design-system widgets | Host hooks (`registerWidgetType`, dialog builder, …) | Finders in test code | Accessibility / view IDs |
+| UI + app/API steps | Same runner (`ui.*` and `app.*`) | Separate layers | UI-focused |
+| Dependencies | Flutter SDK only | Test packages + often extra tooling | CLI / cloud runner |
+| Best for | Dev/QA iteration, repro, smoke inside a debug menu | Formal CI regression | Black-box E2E / multi-app |
+
+Fanny does **not** replace CI E2E. Use it to author and debug flows quickly;
+keep Patrol / `integration_test` / Maestro for gated pipelines when you need
+them.
 
 ## Install
 
 ```yaml
 dependencies:
-  fanny: ^0.5.0
+  fanny: ^0.5.1
 ```
 
-Fanny depends only on the Flutter SDK (no `flutter_bloc`).
+No `flutter_bloc` or code generation required.
 
-## Run a flow
+## Quick start
 
-Register your own actions, then open the runner:
+1. Register UI handlers (and any app actions).
+2. Ship JSON under `assets/dev_flows/`.
+3. Open `FlowRunnerPage` from a debug menu.
 
 ```dart
 import 'package:fanny/fanny.dart';
 
 void main() {
   registerFannyUiHandlers(FlowHandlerRegistry.instance);
-  FlowHandlerRegistry.instance.register('app.greet', (params) async {
-    return {'status': 'ok', 'name': params['name']};
+  FlowHandlerRegistry.instance.register('app.stamp', (params) async {
+    return {'stamp': params['label'] ?? 'ok'};
   });
   runApp(const MyApp());
 }
 ```
 
-Open `FlowRunnerPage` from a debug menu. Fanny loads every `*.json` file
-under `assets/dev_flows/`. Add more folders with `FannyAssets.prefixes`.
+```yaml
+flutter:
+  assets:
+    - assets/dev_flows/
+```
+
+Example UI flow (see `example/`):
 
 ```json
 {
   "flows": [
     {
-      "id": "hello",
-      "name": "Hello",
+      "id": "demo_save_profile",
+      "name": "Save profile",
       "layer": "ui",
       "steps": [
         {
-          "id": "tap_hello",
-          "name": "Tap Hello",
+          "id": "enter_name",
+          "name": "Enter display name",
+          "action": "ui.enterText",
+          "params": { "key": "nameField", "text": "Ada Lovelace" }
+        },
+        {
+          "id": "tap_save",
+          "name": "Tap Save",
           "action": "ui.tap",
-          "params": {"text": "Hello"}
+          "params": { "key": "saveButton" }
+        },
+        {
+          "id": "confirm_save",
+          "name": "Confirm dialog",
+          "action": "ui.confirmDialog",
+          "params": {
+            "dialogType": "AlertDialog",
+            "primaryType": "FilledButton",
+            "button": "primary"
+          }
+        },
+        {
+          "id": "wait_saved",
+          "name": "Wait for Saved label",
+          "action": "ui.waitFor",
+          "params": { "key": "savedLabel", "visible": true }
         }
       ]
     }
@@ -52,13 +99,15 @@ under `assets/dev_flows/`. Add more folders with `FannyAssets.prefixes`.
 }
 ```
 
-Declare the folder in your app `pubspec.yaml`:
+Run the sample app:
 
-```yaml
-flutter:
-  assets:
-    - assets/dev_flows/
+```bash
+cd example && flutter run -d chrome
 ```
+
+Open **Open flows** → run **Save profile**. Fanny leaves the runner, shows
+the HUD on the home screen, types the name, confirms the dialog, and waits
+for `Saved: …`.
 
 ## UI actions
 
@@ -80,8 +129,6 @@ flutter:
 | `ui.back` | Pop the current route |
 
 ## Find widgets
-
-`ui.tap`, `ui.enterText`, `ui.waitFor`, and the other `ui.*` actions accept:
 
 | Param | Meaning |
 | --- | --- |
@@ -108,15 +155,16 @@ when `button` is `secondary`).
 | `$steps[0].field` | Extracted field from step index `0` |
 | `$timestamp` | Run timestamp substituted in strings |
 
-Use `$today+2d.day` as `text` when tapping a calendar day cell.
-
 ## Host hooks
 
 Design-system widgets are not hardcoded. Register them at startup:
 
 ```dart
-UiDriver.registerWidgetType('PrimaryButton', (widget) => widget is PrimaryButton);
-UiDriver.buttonTapResolver = (element) { /* return onPressed, or null */ };
+UiDriver.registerWidgetType(
+  'PrimaryButton',
+  (widget) => widget is PrimaryButton,
+);
+UiDriver.buttonTapResolver = (element) { /* onPressed, or null */ };
 UiDriver.enabledTest = (element) => true;
 UiDriver.loaderTest = (widget) => widget is CircularProgressIndicator;
 UiDriver.dropdownButtonTest = (widget) => widget is MyDropdown;
@@ -137,6 +185,11 @@ FannyTheme.apply(
     maxWidth: spec.maxWidth,
   ),
 );
+
+UiFlowConfig.configure(
+  leaveRunnerShell: (context) async { /* pop Fanny */ },
+  reopenFannyFlow: (context) { /* push FlowRunnerPage */ },
+);
 ```
 
 Without `dialogBuilder`, Fanny uses a Material `AlertDialog` tinted with
@@ -145,4 +198,12 @@ step report; the default capture does nothing.
 
 ## Example
 
-See `example/` for a two-step flow on a Material button.
+The [`example/`](example/) app shows:
+
+- A small profile form (`enterText` → `tap` → `confirmDialog` → `waitFor`)
+- An `app.stamp` flow with `$vars` extract (non-UI layer)
+- Host wiring for `AlertDialog` / `FilledButton` and `UiFlowConfig`
+
+```bash
+cd example && flutter run -d chrome
+```
