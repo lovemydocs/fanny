@@ -18,6 +18,9 @@ import 'package:fanny/src/ui/flow_list_panel.dart';
 import 'package:fanny/src/ui/ui_flow_handoff.dart';
 import 'package:fanny/src/ui/ui_flow_launcher.dart';
 
+/// Catalog and runner UI for JSON flows under [FannyAssets.prefixes].
+///
+/// Open from a debug menu after registering handlers and host hooks.
 class FlowRunnerPage extends StatefulWidget {
   const FlowRunnerPage({super.key});
 

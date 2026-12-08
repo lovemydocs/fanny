@@ -1,3 +1,8 @@
+/// In-app JSON flow runner for Flutter.
+///
+/// Fanny drives the live widget tree from a HUD: taps, waits, gestures, and
+/// reusable steps without a separate driver process. Host apps register
+/// design-system hooks on [UiDriver] and open [FlowRunnerPage].
 library fanny;
 
 export 'src/cubit/flow_runner_cubit.dart';

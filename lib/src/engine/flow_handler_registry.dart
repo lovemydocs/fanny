@@ -1,9 +1,12 @@
 import 'package:flutter/foundation.dart';
 
-typedef AsyncHandler = Future<Map<String, dynamic>> Function(
-  Map<String, dynamic> params,
-);
+typedef AsyncHandler =
+    Future<Map<String, dynamic>> Function(Map<String, dynamic> params);
 
+/// Maps flow action names to async handlers.
+///
+/// Register built-in `ui.*` actions with [registerFannyUiHandlers], then add
+/// product-specific actions on [instance].
 class FlowHandlerRegistry {
   FlowHandlerRegistry._();
   static final instance = FlowHandlerRegistry._();

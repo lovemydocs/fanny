@@ -1,3 +1,11 @@
+## 0.2.0
+
+- Removed the `dropdown_button2` dependency. Host apps that drive that widget
+  must set `UiDriver.dropdownButtonTest` (and may still register the type with
+  `registerWidgetType`).
+- Documented `ui.*` actions, parameter interpolation, and host hooks in the
+  README. Added library and public-API dartdoc.
+
 ## 0.1.1
 
 - Relative date params: `$today+2d`, `$today-1d.day`, `$today.year`, and

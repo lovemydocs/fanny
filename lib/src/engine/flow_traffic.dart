@@ -7,9 +7,11 @@ abstract class FlowTrafficCapture {
   List<String> stop();
 }
 
+/// Holds the active [FlowTrafficCapture] used while a step runs.
 class FlowTraffic {
   FlowTraffic._();
 
+  /// Defaults to a no-op. Host apps assign an HTTP interceptor here.
   static FlowTrafficCapture capture = _NoopTrafficCapture();
 }
 
