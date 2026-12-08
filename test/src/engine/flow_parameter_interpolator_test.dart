@@ -30,6 +30,30 @@ void main() {
       expect(result['date'], expected);
     });
 
+    test('\$today+2d.day resolves to unpadded day of month', () {
+      final target = DateTime.now().add(const Duration(days: 2));
+      final params = <String, dynamic>{'text': r'$today+2d.day'};
+      final result = FlowParameterInterpolator.interpolate(params, ctx);
+      expect(result['text'], '${target.day}');
+    });
+
+    test('\$today-1d resolves to YYYY-MM-DD of yesterday', () {
+      final target = DateTime.now().subtract(const Duration(days: 1));
+      final expected =
+          '${target.year.toString().padLeft(4, '0')}-'
+          '${target.month.toString().padLeft(2, '0')}-'
+          '${target.day.toString().padLeft(2, '0')}';
+      final params = <String, dynamic>{'date': r'$today-1d'};
+      final result = FlowParameterInterpolator.interpolate(params, ctx);
+      expect(result['date'], expected);
+    });
+
+    test('\$today.year resolves to the current year', () {
+      final params = <String, dynamic>{'year': r'$today.year'};
+      final result = FlowParameterInterpolator.interpolate(params, ctx);
+      expect(result['year'], '${DateTime.now().year}');
+    });
+
     test('\$steps[0].field resolves from step 0 extracted results', () {
       ctx.addResult(StepResult(rawResult: {}, extracted: {'spaceId': 42}));
       final params = <String, dynamic>{'id': '\$steps[0].spaceId'};

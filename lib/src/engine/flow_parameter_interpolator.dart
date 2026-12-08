@@ -6,6 +6,11 @@ class FlowParameterInterpolator {
   static final _stepsPattern = RegExp(r'^\$steps\[(\d+)\]\.(.+)$');
   static final _varsPattern = RegExp(r'^\$vars\.(.+)$');
 
+  /// `$today`, `$today+2d`, `$today-1d.day`, `$today.month`, …
+  static final _todayPattern = RegExp(
+    r'^\$today(?:([+-]\d+)d)?(?:\.(day|month|year|iso))?$',
+  );
+
   static Map<String, dynamic> interpolate(
     Map<String, dynamic> params,
     FlowExecutionContext context,
@@ -21,7 +26,15 @@ class FlowParameterInterpolator {
       return value.map((child) => _resolve(child, context)).toList();
     }
     if (value is! String) return value;
-    if (value == r'$today') return _todayString();
+
+    final todayMatch = _todayPattern.firstMatch(value);
+    if (todayMatch != null) {
+      return _resolveToday(
+        offsetToken: todayMatch.group(1),
+        field: todayMatch.group(2),
+      );
+    }
+
     if (value.contains(r'$timestamp')) {
       value = value.replaceAll(r'$timestamp', context.timestamp);
     }
@@ -62,12 +75,30 @@ class FlowParameterInterpolator {
     return value;
   }
 
-  static String _todayString() {
+  static String _resolveToday({
+    required String? offsetToken,
+    required String? field,
+  }) {
+    final offsetDays = offsetToken == null ? 0 : int.parse(offsetToken);
     final now = DateTime.now();
-    return '${now.year.toString().padLeft(4, '0')}-'
-        '${now.month.toString().padLeft(2, '0')}-'
-        '${now.day.toString().padLeft(2, '0')}';
+    final date = DateTime(
+      now.year,
+      now.month,
+      now.day,
+    ).add(Duration(days: offsetDays));
+    return switch (field) {
+      'day' => '${date.day}',
+      'month' => '${date.month}',
+      'year' => '${date.year}',
+      'iso' || null => _formatIso(date),
+      _ => throw InterpolationException('Unknown \$today field: ".$field"'),
+    };
   }
+
+  static String _formatIso(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-'
+      '${date.month.toString().padLeft(2, '0')}-'
+      '${date.day.toString().padLeft(2, '0')}';
 }
 
 class InterpolationException implements Exception {
