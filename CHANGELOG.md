@@ -1,3 +1,8 @@
+## 0.5.5
+
+- Fix: `FlowRunnerPage` uses Fanny's light paper theme so a dark host
+  `ThemeData` no longer washes out step nodes and canvas contrast.
+
 ## 0.5.4
 
 - Example: dark setlist demo with drag, scroll, `$vars`, and Follow pace.

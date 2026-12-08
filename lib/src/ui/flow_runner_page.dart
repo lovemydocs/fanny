@@ -485,14 +485,30 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
 
   @override
   Widget build(BuildContext context) {
-    final baseTheme = Theme.of(context);
-    final flowTheme = baseTheme.copyWith(
-      colorScheme: baseTheme.colorScheme.copyWith(primary: FannyTheme.primary),
+    // Fanny paints with its own light paper surfaces. Do not inherit a dark
+    // host ThemeData or translucent status fills wash out over dark scaffolds.
+    final flowTheme = ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.light,
+      scaffoldBackgroundColor: FannyPalette.paper,
+      colorScheme: ColorScheme.light(
+        primary: FannyTheme.primary,
+        onPrimary: FannyPalette.paper,
+        surface: FannyPalette.paper,
+        onSurface: FannyPalette.ink,
+      ),
+      dividerColor: FannyPalette.line,
+      appBarTheme: AppBarTheme(
+        backgroundColor: FannyPalette.paper,
+        foregroundColor: FannyPalette.ink,
+        elevation: 0,
+      ),
     );
 
     return Theme(
       data: flowTheme,
       child: Scaffold(
+        backgroundColor: FannyPalette.paper,
         body: FlowRunnerScope(
           cubit: _ensureCubit(),
           child: FutureBuilder<List<FlowDefinition>>(
