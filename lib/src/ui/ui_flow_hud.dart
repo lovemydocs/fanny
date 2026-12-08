@@ -324,7 +324,8 @@ class _HudChipState extends State<_HudChip> {
                                                       TextOverflow.ellipsis,
                                                   style: FannyStyles.bodySmall
                                                       .copyWith(
-                                                        color: FannyPalette.paper
+                                                        color: FannyPalette
+                                                            .paper
                                                             .withValues(
                                                               alpha: 0.92,
                                                             ),
@@ -345,7 +346,8 @@ class _HudChipState extends State<_HudChip> {
                                                           color: hasBatchIssues
                                                               ? FannyPalette
                                                                     .warm
-                                                              : FannyPalette.paper
+                                                              : FannyPalette
+                                                                    .paper
                                                                     .withValues(
                                                                       alpha:
                                                                           0.72,
@@ -608,7 +610,7 @@ class _BatchIssuesPanel extends StatelessWidget {
                     padding: const EdgeInsets.only(bottom: 8),
                     child: Row(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.error_outline,
                           size: 16,
                           color: FannyPalette.warm,
@@ -657,9 +659,7 @@ class _BatchIssuesPanel extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: FannyStyles.bodySmall.copyWith(
-                                color: FannyPalette.ink.withValues(
-                                  alpha: 0.75,
-                                ),
+                                color: FannyPalette.ink.withValues(alpha: 0.75),
                                 fontSize: 10,
                               ),
                             ),
@@ -1326,14 +1326,9 @@ class _UiFlowHighlightOverlayState extends State<UiFlowHighlightOverlay>
                     scale: _scale.value,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        border: Border.all(
-                          color: FannyPalette.blue,
-                          width: 2,
-                        ),
+                        border: Border.all(color: FannyPalette.blue, width: 2),
                         borderRadius: BorderRadius.circular(10),
-                        color: FannyPalette.blue.withValues(
-                          alpha: 0.08,
-                        ),
+                        color: FannyPalette.blue.withValues(alpha: 0.08),
                       ),
                     ),
                   ),

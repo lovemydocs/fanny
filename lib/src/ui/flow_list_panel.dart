@@ -796,7 +796,7 @@ class _LayerBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const color = FannyPalette.ink;
+    final color = FannyPalette.ink;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
@@ -821,7 +821,7 @@ class _WriteBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const color = FannyPalette.blue;
+    final color = FannyPalette.blue;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
@@ -846,7 +846,7 @@ class _ManualBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const color = FannyPalette.info;
+    final color = FannyPalette.info;
     return Tooltip(
       message: 'Not included in Run All',
       child: Container(

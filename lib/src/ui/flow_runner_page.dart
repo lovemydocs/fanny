@@ -462,7 +462,7 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
   Widget build(BuildContext context) {
     final baseTheme = Theme.of(context);
     final flowTheme = baseTheme.copyWith(
-      colorScheme: baseTheme.colorScheme.copyWith(primary: FannyPalette.blue),
+      colorScheme: baseTheme.colorScheme.copyWith(primary: FannyTheme.primary),
     );
 
     return Theme(
