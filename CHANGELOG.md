@@ -1,3 +1,8 @@
+## 0.5.1
+
+- Docs: README comparison vs other UI tools, richer `example/` (save-profile
+  UI flow + `app.stamp`), and a demo GIF.
+
 ## 0.5.0
 
 - Removed `flutter_bloc`. `FlowRunnerCubit` is now a `ChangeNotifier` with the
