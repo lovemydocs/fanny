@@ -1,3 +1,9 @@
+## 0.5.2
+
+- Fix: Run All summary dialog shows again when a host `dialogBuilder` is set.
+  Rich `body` widgets no longer go through the host builder (text confirms
+  still do).
+
 ## 0.5.1
 
 - Docs: README comparison vs other UI tools, richer `example/` (save-profile
