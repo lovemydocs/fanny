@@ -8,8 +8,10 @@ driver process.
 
 ```yaml
 dependencies:
-  fanny: ^0.2.0
+  fanny: ^0.5.0
 ```
+
+Fanny depends only on the Flutter SDK (no `flutter_bloc`).
 
 ## Run a flow
 

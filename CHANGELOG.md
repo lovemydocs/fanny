@@ -1,3 +1,9 @@
+## 0.5.0
+
+- Removed `flutter_bloc`. `FlowRunnerCubit` is now a `ChangeNotifier` with the
+  same `state`, `runFlow`, and `close` API. Host apps no longer need bloc to
+  depend on Fanny.
+
 ## 0.4.0
 
 - Host theming: set `FannyTheme` colors and an optional `dialogBuilder` so

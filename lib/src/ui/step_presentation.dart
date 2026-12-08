@@ -250,11 +250,7 @@ class StepMessageSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final (label, accent, background) = switch (outcome) {
       StepOutcome.failed => ('Error', FannyPalette.warm, FannyPalette.warmSoft),
-      StepOutcome.blocked => (
-        'Blocked',
-        FannyPalette.ink,
-        FannyPalette.lemon,
-      ),
+      StepOutcome.blocked => ('Blocked', FannyPalette.ink, FannyPalette.lemon),
       StepOutcome.skipped => (
         'Skipped reason',
         FannyPalette.info,
@@ -265,11 +261,7 @@ class StepMessageSection extends StatelessWidget {
         FannyPalette.warning,
         FannyPalette.warning.withValues(alpha: 0.12),
       ),
-      StepOutcome.success => (
-        'Info',
-        FannyPalette.ink,
-        FannyPalette.paper,
-      ),
+      StepOutcome.success => ('Info', FannyPalette.ink, FannyPalette.paper),
     };
 
     return Padding(
@@ -285,10 +277,7 @@ class StepMessageSection extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              label,
-              style: FannyStyles.title.copyWith(color: accent),
-            ),
+            Text(label, style: FannyStyles.title.copyWith(color: accent)),
             const SizedBox(height: 4),
             SelectableText(
               message,
@@ -366,9 +355,7 @@ class StepFailContextSection extends StatelessWidget {
         children: [
           Text(
             'UI context',
-            style: FannyStyles.title.copyWith(
-              color: FannyPalette.ink,
-            ),
+            style: FannyStyles.title.copyWith(color: FannyPalette.ink),
           ),
           if (hasBefore) ...[
             const SizedBox(height: 8),
@@ -449,9 +436,7 @@ class StepFailContextSection extends StatelessWidget {
                       color: FannyPalette.paper,
                       borderRadius: BorderRadius.circular(999),
                       border: Border.all(
-                        color: FannyPalette.ink.withValues(
-                          alpha: 0.25,
-                        ),
+                        color: FannyPalette.ink.withValues(alpha: 0.25),
                       ),
                     ),
                     child: Text(
@@ -691,9 +676,7 @@ class StepScrollableCodeBlock extends StatelessWidget {
               Expanded(
                 child: Text(
                   title,
-                  style: FannyStyles.title.copyWith(
-                    color: FannyPalette.ink,
-                  ),
+                  style: FannyStyles.title.copyWith(color: FannyPalette.ink),
                 ),
               ),
               if (onCopy != null)

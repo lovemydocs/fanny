@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:fanny/src/ui/fanny_palette.dart';
 import 'package:fanny/src/cubit/flow_runner_cubit.dart';
 import 'package:fanny/src/cubit/flow_runner_state.dart';
@@ -50,25 +49,24 @@ class UiFlowHud extends StatelessWidget {
           behavior: HitTestBehavior.deferToChild,
           child: Material(
             type: MaterialType.transparency,
-            child: BlocProvider.value(
-              value: cubit,
-              child: BlocBuilder<FlowRunnerCubit, FlowRunnerState>(
-                builder: (context, state) {
-                  return _HudChip(
-                    flow: flow,
-                    state: state,
-                    stopSignal: cubit.stopSignal,
-                    onStop: onStop,
-                    onClose: onClose,
-                    onOpenFannyFlow: onOpenFannyFlow,
-                    onRerun: onRerun,
-                    batchIndex: batchIndex,
-                    batchTotal: batchTotal,
-                    batchPassed: batchPassed,
-                    batchIssues: batchIssues,
-                  );
-                },
-              ),
+            child: ListenableBuilder(
+              listenable: cubit,
+              builder: (context, _) {
+                return _HudChip(
+                  cubit: cubit,
+                  flow: flow,
+                  state: cubit.state,
+                  stopSignal: cubit.stopSignal,
+                  onStop: onStop,
+                  onClose: onClose,
+                  onOpenFannyFlow: onOpenFannyFlow,
+                  onRerun: onRerun,
+                  batchIndex: batchIndex,
+                  batchTotal: batchTotal,
+                  batchPassed: batchPassed,
+                  batchIssues: batchIssues,
+                );
+              },
             ),
           ),
         ),
@@ -79,6 +77,7 @@ class UiFlowHud extends StatelessWidget {
 
 class _HudChip extends StatefulWidget {
   const _HudChip({
+    required this.cubit,
     required this.flow,
     required this.state,
     required this.stopSignal,
@@ -92,6 +91,7 @@ class _HudChip extends StatefulWidget {
     this.batchIssues = const [],
   });
 
+  final FlowRunnerCubit cubit;
   final FlowDefinition flow;
   final FlowRunnerState state;
   final ValueNotifier<bool> stopSignal;
@@ -385,15 +385,10 @@ class _HudChipState extends State<_HudChip> {
                         onRerun: widget.onRerun == null || _rerunning
                             ? null
                             : _handleRerun,
-                        onPause: () =>
-                            context.read<FlowRunnerCubit>().pauseUi(),
-                        onResume: () =>
-                            context.read<FlowRunnerCubit>().resumeUi(),
-                        onRetryStep: () =>
-                            context.read<FlowRunnerCubit>().retryFailedStep(),
-                        onContinue: () => context
-                            .read<FlowRunnerCubit>()
-                            .continueAfterFailure(),
+                        onPause: () => widget.cubit.pauseUi(),
+                        onResume: () => widget.cubit.resumeUi(),
+                        onRetryStep: () => widget.cubit.retryFailedStep(),
+                        onContinue: () => widget.cubit.continueAfterFailure(),
                         canCopyFailure:
                             FlowFailureReport.forRun(displayFlow, state) !=
                             null,
