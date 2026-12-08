@@ -1,3 +1,10 @@
+## 0.5.9
+
+- Fix: the Run All summary (elapsed time and pass/fail) shows after UI
+  flows. Portal pops Fanny before the run, so the old page context was
+  already unmounted and the dialog was dropped. A single finished UI flow
+  uses the same summary.
+
 ## 0.5.8
 
 - Fix: a control under the expanded HUD stays visible to `ui.waitFor` and

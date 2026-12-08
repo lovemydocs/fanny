@@ -44,6 +44,7 @@ class UiFlowLauncher {
     _returnedToFanny = false;
     final cubit = FlowRunnerCubit();
     _cubit = cubit;
+    final watch = Stopwatch();
 
     UiDriver.isStopRequested = () => cubit.isStopRequested;
     UiDriver.onHighlight = (rectGetter) async {
@@ -55,6 +56,9 @@ class UiFlowLauncher {
       int fromIndex = 0,
       List<StepResult> prior = const [],
     }) async {
+      watch
+        ..reset()
+        ..start();
       if (fromIndex <= 0 && prior.isEmpty) {
         await cubit.runFlow(flow);
       } else {
@@ -63,7 +67,8 @@ class UiFlowLauncher {
       final overlayContext = overlay.context;
       if (cubit.state is FlowRunnerStateFlowCompleted &&
           overlayContext.mounted) {
-        _returnToFanny(overlayContext);
+        watch.stop();
+        _returnToFanny(overlayContext, elapsed: watch.elapsed);
       }
     }
 
@@ -188,11 +193,10 @@ class UiFlowLauncher {
       _removeHighlight();
     }
 
-    if (!hostContext.mounted) {
-      dispose();
-      return;
-    }
-    _returnToFannyWithBatch(hostContext, batchStates, elapsed: watch.elapsed);
+    // leaveRunnerShell pops Fanny, so the page context is gone. The root
+    // overlay is still mounted and can reopen the catalog plus the summary.
+    final returnContext = hostContext.mounted ? hostContext : overlay.context;
+    _returnToFannyWithBatch(returnContext, batchStates, elapsed: watch.elapsed);
   }
 
   static void _insertHud(
@@ -323,25 +327,21 @@ class UiFlowLauncher {
     _highlightDismissing = null;
   }
 
-  static void _returnToFanny(BuildContext context) {
+  static void _returnToFanny(BuildContext context, {Duration? elapsed}) {
     if (_returnedToFanny) return;
     _returnedToFanny = true;
 
     final state = _cubit?.state;
-    if (state != null && state is! FlowRunnerStateIdle) {
+    final flow = state == null ? null : flowFromRunnerState(state);
+    if (elapsed != null && flow != null && state != null) {
+      UiFlowHandoff.openWithBatch({flow.id: state}, elapsed: elapsed);
+    } else if (state != null && state is! FlowRunnerStateIdle) {
       UiFlowHandoff.openWithRun(state);
     } else {
       UiFlowHandoff.openFresh();
     }
 
-    final reopen = UiFlowConfig.reopenFannyFlow;
-    if (reopen != null) {
-      reopen(context);
-    } else if (context.mounted) {
-      Navigator.of(
-        context,
-      ).push(MaterialPageRoute<void>(builder: (_) => const FlowRunnerPage()));
-    }
+    _reopenFanny(context);
     dispose();
   }
 
@@ -359,11 +359,21 @@ class UiFlowLauncher {
       UiFlowHandoff.openWithBatch(states, elapsed: elapsed);
     }
 
+    _reopenFanny(context);
+    dispose();
+  }
+
+  static void _reopenFanny(BuildContext context) {
+    final live = context.mounted ? context : null;
+    if (live == null) return;
     final reopen = UiFlowConfig.reopenFannyFlow;
     if (reopen != null) {
-      reopen(context);
+      reopen(live);
+      return;
     }
-    dispose();
+    Navigator.of(
+      live,
+    ).push(MaterialPageRoute<void>(builder: (_) => const FlowRunnerPage()));
   }
 
   static void dispose() {
