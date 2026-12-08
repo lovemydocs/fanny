@@ -20,6 +20,12 @@ class UiFlowConfig {
   /// Live pace (HUD toggles this). Defaults to [UiFlowPace.fast].
   static final ValueNotifier<UiFlowPace> pace = ValueNotifier(UiFlowPace.fast);
 
+  /// Pace restored by [resetPace] after a HUD session.
+  ///
+  /// Set via [configure]; hosts that want Follow by default (e.g. the demo)
+  /// pass `pace: UiFlowPace.follow` once at startup.
+  static UiFlowPace _defaultPace = UiFlowPace.fast;
+
   static bool get isFast => pace.value == UiFlowPace.fast;
 
   /// Ring appears and the action runs while it is still visible.
@@ -76,6 +82,7 @@ class UiFlowConfig {
     void Function(BuildContext context)? reopenFannyFlow,
   }) {
     if (pace != null) {
+      _defaultPace = pace;
       UiFlowConfig.pace.value = pace;
     }
     if (waitTimeout != null) {
@@ -95,9 +102,9 @@ class UiFlowConfig {
     }
   }
 
-  /// Reset pace when a HUD session ends.
+  /// Restores the pace last passed to [configure] (or Fast by default).
   static void resetPace() {
-    pace.value = UiFlowPace.fast;
+    pace.value = _defaultPace;
   }
 }
 
