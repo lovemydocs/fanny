@@ -65,10 +65,13 @@ const _defaultCatalog = <_Track>[
   ),
 ];
 
-/// Shared Ideas shelf. MW `app.loadCatalog` replaces this after a fetch.
+/// Shared Ideas shelf. Network `app.loadCatalog` replaces this after a fetch.
 final catalogStore = ValueNotifier<List<_Track>>(
   List<_Track>.of(_defaultCatalog),
 );
+
+/// Bumped by `app.resetBoard` so Home clears setlist / live state.
+final boardResetTick = ValueNotifier<int>(0);
 
 void main() {
   registerFannyUiHandlers(FlowHandlerRegistry.instance);
@@ -85,6 +88,13 @@ void main() {
   });
   FlowHandlerRegistry.instance.register('app.loadCatalog', (_) async {
     return _loadCatalog();
+  });
+  FlowHandlerRegistry.instance.register('app.resetBoard', (_) async {
+    catalogStore.value = List<_Track>.of(_defaultCatalog);
+    boardResetTick.value++;
+    // Let HomePage setState before the next UI step.
+    await Future<void>.delayed(Duration.zero);
+    return {'status': 'ok', 'count': _defaultCatalog.length};
   });
 
   UiDriver.registerWidgetType('AlertDialog', (widget) => widget is AlertDialog);
@@ -258,11 +268,13 @@ class _HomePageState extends State<HomePage> {
     super.initState();
     _ideas = List<_Track>.of(catalogStore.value);
     catalogStore.addListener(_onCatalogChanged);
+    boardResetTick.addListener(_onBoardReset);
   }
 
   @override
   void dispose() {
     catalogStore.removeListener(_onCatalogChanged);
+    boardResetTick.removeListener(_onBoardReset);
     _noteController.dispose();
     super.dispose();
   }
@@ -273,6 +285,15 @@ class _HomePageState extends State<HomePage> {
       _ideas = catalogStore.value
           .where((track) => !setIds.contains(track.id))
           .toList();
+    });
+  }
+
+  void _onBoardReset() {
+    setState(() {
+      _ideas = List<_Track>.of(catalogStore.value);
+      _setlist.clear();
+      _liveLine = null;
+      _noteController.clear();
     });
   }
 
@@ -345,7 +366,7 @@ class _HomePageState extends State<HomePage> {
           ),
           const SizedBox(height: 20),
           SizedBox(
-            height: 320,
+            height: 240,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -484,13 +505,16 @@ class _Lane extends StatelessWidget {
                       style: const TextStyle(color: _muted, fontSize: 13),
                     ),
                   )
-                : ListView.separated(
+                : KeyedSubtree(
                     key: listKey,
-                    itemCount: tracks.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 8),
-                    itemBuilder: (context, index) {
-                      return _TrackCard(track: tracks[index]);
-                    },
+                    child: ListView.separated(
+                      primary: false,
+                      itemCount: tracks.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 8),
+                      itemBuilder: (context, index) {
+                        return _TrackCard(track: tracks[index]);
+                      },
+                    ),
                   ),
           ),
         ],

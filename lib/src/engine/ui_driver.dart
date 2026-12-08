@@ -853,6 +853,19 @@ class UiDriver {
           direction: direction,
         );
         if (!moved) {
+          final withinKey = params['withinKey'] as String?;
+          if (withinKey != null) {
+            final loose = _findAll(
+              Map<String, dynamic>.from(params)..remove('withinKey'),
+            );
+            if (loose.isNotEmpty) {
+              throw StateError(
+                'scrollUntilVisible found $target outside '
+                'withinKey=$withinKey (is the widget in another lane '
+                'or was UI state not reset?)',
+              );
+            }
+          }
           throw StateError(
             'scrollUntilVisible reached end of list looking for $target',
           );
@@ -2249,6 +2262,13 @@ class UiDriver {
         ? Axis.horizontal
         : Axis.vertical;
 
+    // Prefer the innermost scrollable under withinKey so nested lists
+    // (e.g. Ideas shelf inside a page ListView) get the nudge.
+    if (withinKey != null) {
+      final scoped = _findScrollableUnderKey(withinKey, axis);
+      if (scoped != null) return scoped;
+    }
+
     ScrollableState? best;
     var bestExtent = -1.0;
     void visitor(Element element) {
@@ -2257,16 +2277,12 @@ class UiDriver {
         final state = element.state as ScrollableState;
         final box = element.renderObject;
         if (box is RenderBox && box.hasSize && state.position.axis == axis) {
-          if (withinKey != null && !_hasAncestorKey(element, withinKey)) {
-            // Keep looking under children of a keyed wrapper.
-          } else {
-            final extent = axis == Axis.vertical
-                ? box.size.height
-                : box.size.width;
-            if (extent > bestExtent) {
-              bestExtent = extent;
-              best = state;
-            }
+          final extent = axis == Axis.vertical
+              ? box.size.height
+              : box.size.width;
+          if (extent > bestExtent) {
+            bestExtent = extent;
+            best = state;
           }
         }
       }
@@ -2275,28 +2291,51 @@ class UiDriver {
 
     final root = WidgetsBinding.instance.rootElement;
     if (root != null) visitor(root);
+    return best;
+  }
 
-    if (withinKey != null && best == null) {
-      // Fallback: scrollable that is a descendant of the keyed ancestor.
-      void keyedVisitor(Element element) {
-        if (_isFannyHudMeta(element.widget)) return;
-        if (!_hasAncestorKey(element, withinKey) &&
-            !_matchesKey(element.widget.key, withinKey)) {
-          element.visitChildren(keyedVisitor);
-          return;
-        }
-        if (element is StatefulElement && element.state is ScrollableState) {
-          final state = element.state as ScrollableState;
-          if (state.position.axis == axis) {
+  /// Smallest (innermost) scrollable under a keyed ancestor.
+  static ScrollableState? _findScrollableUnderKey(String keyName, Axis axis) {
+    final root = WidgetsBinding.instance.rootElement;
+    if (root == null) return null;
+
+    Element? keyed;
+    void findKey(Element element) {
+      if (keyed != null || _isFannyHudMeta(element.widget)) return;
+      if (_matchesKey(element.widget.key, keyName)) {
+        keyed = element;
+        return;
+      }
+      element.visitChildren(findKey);
+    }
+
+    findKey(root);
+    final scope = keyed;
+    if (scope == null) return null;
+
+    ScrollableState? best;
+    var bestExtent = double.infinity;
+    void visitor(Element element) {
+      if (_isFannyHudMeta(element.widget)) return;
+      if (element is StatefulElement && element.state is ScrollableState) {
+        final state = element.state as ScrollableState;
+        final box = element.renderObject;
+        if (box is RenderBox && box.hasSize && state.position.axis == axis) {
+          final extent = axis == Axis.vertical
+              ? box.size.height
+              : box.size.width;
+          // Innermost: prefer the smallest viewport under the key.
+          if (extent < bestExtent) {
+            bestExtent = extent;
             best = state;
-            return;
           }
         }
-        element.visitChildren(keyedVisitor);
       }
-
-      if (root != null) keyedVisitor(root);
+      element.visitChildren(visitor);
     }
+
+    // Include the keyed node itself (key on ListView / ScrollView).
+    visitor(scope);
     return best;
   }
 

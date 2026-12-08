@@ -1,7 +1,15 @@
+## 0.5.7
+
+- Fix: `ui.scrollUntilVisible` with `withinKey` nudges the innermost
+  scrollable under that key (nested lists). Clearer error when the target
+  exists outside the scope.
+- Example: `app.resetBoard` at the start of Build setlist so re-runs find
+  Ember/Vinyl in Ideas again.
+
 ## 0.5.6
 
-- Example: MW flow fetches a real HTTP catalog; UI flow scrolls a tall Ideas
-  list, drags two tracks, publishes, and reads the Live label.
+- Example: Network flow fetches a real HTTP catalog; UI flow scrolls a tall
+  Ideas list, drags two tracks, publishes, and reads the Live label.
 - Layer chip label: `mw` shows as **Network** (JSON layer id unchanged).
 
 ## 0.5.5
