@@ -220,9 +220,10 @@ capture does nothing.
 
 The [`example/`](example/) app shows:
 
-- A dark **setlist** board (`ui.drag`, `scrollUntilVisible`, `$vars`, dialog)
+- A dark **setlist** board: scroll a tall Ideas list, drag tracks, `$vars`,
+  dialog, and `ui.readText`
 - Follow pace by default so the HUD is watchable
-- An `app.stamp` flow (non-UI layer) beside the main demo
+- A **Network** (`layer: mw`) flow that loads the catalog over HTTP
 
 Live: [lovemydocs.github.io/fanny](https://lovemydocs.github.io/fanny/)
 

@@ -130,7 +130,7 @@ class _FlowListPanelState extends State<FlowListPanel> {
 
   List<(String id, String label)> get _availableLayers => [
     (_allLayer, 'All layers'),
-    (FlowLayer.mw, 'MW'),
+    (FlowLayer.mw, 'Network'),
     (FlowLayer.ui, 'UI'),
   ];
 
@@ -441,6 +441,10 @@ class _FlowListPanelState extends State<FlowListPanel> {
                               if (flow.layer == FlowLayer.ui) ...[
                                 const SizedBox(width: 6),
                                 const _LayerBadge(label: 'UI'),
+                              ],
+                              if (flow.layer == FlowLayer.mw) ...[
+                                const SizedBox(width: 6),
+                                const _LayerBadge(label: 'Network'),
                               ],
                               if (flow.mutates) ...[
                                 const SizedBox(width: 4),

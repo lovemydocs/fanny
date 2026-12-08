@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:fanny/fanny.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
 final _navigatorKey = GlobalKey<NavigatorState>();
 
@@ -10,6 +13,62 @@ const _line = Color(0xFF343C52);
 const _muted = Color(0xFF9AA3B5);
 const _cream = Color(0xFFF4F1EA);
 const _amber = Color(0xFFE8A838);
+
+const _defaultCatalog = <_Track>[
+  _Track(
+    id: 'vinyl',
+    title: 'Vinyl dust',
+    subtitle: 'Warm opener',
+    icon: Icons.album_rounded,
+  ),
+  _Track(
+    id: 'jazz',
+    title: 'Late jazz',
+    subtitle: 'Brass + night',
+    icon: Icons.nightlife_rounded,
+  ),
+  _Track(
+    id: 'pulse',
+    title: 'City pulse',
+    subtitle: 'Percussive drop',
+    icon: Icons.graphic_eq_rounded,
+  ),
+  _Track(
+    id: 'neon',
+    title: 'Neon alley',
+    subtitle: 'Synth stroll',
+    icon: Icons.lightbulb_outline_rounded,
+  ),
+  _Track(
+    id: 'haze',
+    title: 'Harbor haze',
+    subtitle: 'Slow swell',
+    icon: Icons.waves_rounded,
+  ),
+  _Track(
+    id: 'groove',
+    title: 'Basement groove',
+    subtitle: 'Low-end swing',
+    icon: Icons.speaker_rounded,
+  ),
+  _Track(
+    id: 'chrome',
+    title: 'Chrome skyline',
+    subtitle: 'Glossy pads',
+    icon: Icons.apartment_rounded,
+  ),
+  _Track(
+    id: 'ember',
+    title: 'Ember coda',
+    subtitle: 'Soft closer',
+    icon: Icons.local_fire_department_rounded,
+  ),
+];
+
+/// Shared Ideas shelf. MW `app.loadCatalog` replaces this after a fetch.
+final catalogStore = ValueNotifier<List<_Track>>(
+  List<_Track>.of(_defaultCatalog),
+);
 
 void main() {
   registerFannyUiHandlers(FlowHandlerRegistry.instance);
@@ -23,6 +82,9 @@ void main() {
   });
   FlowHandlerRegistry.instance.register('app.suggest', (params) async {
     return {'title': 'Blue note'};
+  });
+  FlowHandlerRegistry.instance.register('app.loadCatalog', (_) async {
+    return _loadCatalog();
   });
 
   UiDriver.registerWidgetType('AlertDialog', (widget) => widget is AlertDialog);
@@ -49,6 +111,72 @@ void main() {
   );
 
   runApp(const FannyExampleApp());
+}
+
+Future<Map<String, dynamic>> _loadCatalog() async {
+  try {
+    final response = await http
+        .get(Uri.parse('https://dummyjson.com/products?limit=8'))
+        .timeout(const Duration(seconds: 8));
+    if (response.statusCode != 200) {
+      throw StateError('HTTP ${response.statusCode}');
+    }
+    final body = jsonDecode(response.body) as Map<String, dynamic>;
+    final products = (body['products'] as List<dynamic>? ?? const []);
+    final tracks = <_Track>[];
+    for (var i = 0; i < products.length; i++) {
+      final product = products[i] as Map<String, dynamic>;
+      final title = product['title']?.toString() ?? 'Track ${i + 1}';
+      final brand = product['brand']?.toString();
+      final category = product['category']?.toString() ?? 'catalog';
+      tracks.add(
+        _Track(
+          id: 'item${i + 1}',
+          title: title,
+          subtitle: brand == null || brand.isEmpty ? category : brand,
+          icon: _iconForIndex(i),
+        ),
+      );
+    }
+    if (tracks.isEmpty) {
+      throw StateError('Empty catalog');
+    }
+    catalogStore.value = List<_Track>.of(tracks);
+    return _catalogResult(tracks, source: 'network');
+  } catch (_) {
+    final fallback = List<_Track>.of(_defaultCatalog);
+    catalogStore.value = fallback;
+    return _catalogResult(fallback, source: 'fallback');
+  }
+}
+
+Map<String, dynamic> _catalogResult(
+  List<_Track> tracks, {
+  required String source,
+}) {
+  return {
+    'count': tracks.length,
+    'firstTitle': tracks.first.title,
+    'source': source,
+    'tracks': [
+      for (final track in tracks)
+        {'id': track.id, 'title': track.title, 'subtitle': track.subtitle},
+    ],
+  };
+}
+
+IconData _iconForIndex(int index) {
+  const icons = <IconData>[
+    Icons.album_rounded,
+    Icons.nightlife_rounded,
+    Icons.graphic_eq_rounded,
+    Icons.lightbulb_outline_rounded,
+    Icons.waves_rounded,
+    Icons.speaker_rounded,
+    Icons.apartment_rounded,
+    Icons.local_fire_department_rounded,
+  ];
+  return icons[index % icons.length];
 }
 
 class FannyExampleApp extends StatelessWidget {
@@ -121,35 +249,31 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   final _noteController = TextEditingController();
-
-  final _ideas = <_Track>[
-    const _Track(
-      id: 'vinyl',
-      title: 'Vinyl dust',
-      subtitle: 'Warm opener',
-      icon: Icons.album_rounded,
-    ),
-    const _Track(
-      id: 'jazz',
-      title: 'Late jazz',
-      subtitle: 'Brass + night',
-      icon: Icons.nightlife_rounded,
-    ),
-    const _Track(
-      id: 'pulse',
-      title: 'City pulse',
-      subtitle: 'Percussive drop',
-      icon: Icons.graphic_eq_rounded,
-    ),
-  ];
-
+  late List<_Track> _ideas;
   final _setlist = <_Track>[];
   String? _liveLine;
 
   @override
+  void initState() {
+    super.initState();
+    _ideas = List<_Track>.of(catalogStore.value);
+    catalogStore.addListener(_onCatalogChanged);
+  }
+
+  @override
   void dispose() {
+    catalogStore.removeListener(_onCatalogChanged);
     _noteController.dispose();
     super.dispose();
+  }
+
+  void _onCatalogChanged() {
+    final setIds = _setlist.map((t) => t.id).toSet();
+    setState(() {
+      _ideas = catalogStore.value
+          .where((track) => !setIds.contains(track.id))
+          .toList();
+    });
   }
 
   void _moveToSetlist(_Track track) {
@@ -214,7 +338,7 @@ class _HomePageState extends State<HomePage> {
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
         children: [
           Text(
-            'Drag a track into the setlist, then publish.',
+            'Scroll the Ideas shelf, drag tracks into the setlist, then publish.',
             style: Theme.of(
               context,
             ).textTheme.bodyMedium?.copyWith(color: _muted),
@@ -230,6 +354,7 @@ class _HomePageState extends State<HomePage> {
                     title: 'Ideas',
                     emptyHint: 'Empty shelf',
                     tracks: _ideas,
+                    listKey: const ValueKey('laneIdeas'),
                     onAccept: null,
                   ),
                 ),
@@ -247,7 +372,7 @@ class _HomePageState extends State<HomePage> {
               ],
             ),
           ),
-          // Push publish controls below the fold so scrollUntilVisible matters.
+          // Push publish controls below the fold so page scroll matters.
           const SizedBox(height: 420),
           Text(
             'Show note',
@@ -316,6 +441,7 @@ class _Lane extends StatelessWidget {
     required this.tracks,
     required this.onAccept,
     this.dropKey,
+    this.listKey,
     this.accented = false,
   });
 
@@ -324,6 +450,7 @@ class _Lane extends StatelessWidget {
   final List<_Track> tracks;
   final ValueChanged<_Track>? onAccept;
   final Key? dropKey;
+  final Key? listKey;
   final bool accented;
 
   @override
@@ -358,6 +485,7 @@ class _Lane extends StatelessWidget {
                     ),
                   )
                 : ListView.separated(
+                    key: listKey,
                     itemCount: tracks.length,
                     separatorBuilder: (_, __) => const SizedBox(height: 8),
                     itemBuilder: (context, index) {
