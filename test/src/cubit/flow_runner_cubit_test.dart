@@ -1,6 +1,31 @@
-import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fanny/fanny.dart';
+
+void runnerTest(
+  String description, {
+  void Function()? setUp,
+  required Future<void> Function(FlowRunnerCubit cubit) act,
+  List<dynamic> Function()? expected,
+  void Function(FlowRunnerCubit cubit)? verify,
+}) {
+  test(description, () async {
+    setUp?.call();
+    final cubit = FlowRunnerCubit();
+    final states = <FlowRunnerState>[];
+    void onChange() => states.add(cubit.state);
+    cubit.addListener(onChange);
+    try {
+      await act(cubit);
+      if (expected != null) {
+        expect(states, expected());
+      }
+      verify?.call(cubit);
+    } finally {
+      cubit.removeListener(onChange);
+      await cubit.close();
+    }
+  });
+}
 
 void main() {
   final singleStepFlow = FlowDefinition(
@@ -48,7 +73,7 @@ void main() {
       cubit.close();
     });
 
-    blocTest<FlowRunnerCubit, FlowRunnerState>(
+    runnerTest(
       'single-step success: emits running → stepCompleted → flowCompleted',
       setUp: () {
         FlowHandlerRegistry.instance.register(
@@ -56,9 +81,8 @@ void main() {
           (_) async => {'value': 'done'},
         );
       },
-      build: () => FlowRunnerCubit(),
       act: (c) => c.runFlow(singleStepFlow),
-      expect: () => [
+      expected: () => [
         FlowRunnerState.running(
           flow: singleStepFlow,
           currentStepIndex: 0,
@@ -75,7 +99,7 @@ void main() {
       ],
     );
 
-    blocTest<FlowRunnerCubit, FlowRunnerState>(
+    runnerTest(
       'step params are interpolated before calling handler',
       setUp: () {
         FlowHandlerRegistry.instance.register(
@@ -87,7 +111,6 @@ void main() {
           (params) async => {'echo': params['refId']},
         );
       },
-      build: () => FlowRunnerCubit(),
       act: (c) => c.runFlow(twoStepFlow),
       verify: (c) {
         final completed =
@@ -96,7 +119,7 @@ void main() {
       },
     );
 
-    blocTest<FlowRunnerCubit, FlowRunnerState>(
+    runnerTest(
       'emits error state when handler throws, stops execution',
       setUp: () {
         FlowHandlerRegistry.instance.register(
@@ -104,9 +127,8 @@ void main() {
           (_) async => throw Exception('MW 500 error'),
         );
       },
-      build: () => FlowRunnerCubit(),
       act: (c) => c.runFlow(singleStepFlow),
-      expect: () => [
+      expected: () => [
         isA<FlowRunnerStateRunning>(),
         isA<FlowRunnerStateError>()
             .having((s) => s.failedStepIndex, 'failedStepIndex', 0)
@@ -118,11 +140,10 @@ void main() {
       ],
     );
 
-    blocTest<FlowRunnerCubit, FlowRunnerState>(
+    runnerTest(
       'emits error state for unregistered action',
-      build: () => FlowRunnerCubit(),
       act: (c) => c.runFlow(singleStepFlow),
-      expect: () => [
+      expected: () => [
         isA<FlowRunnerStateRunning>(),
         isA<FlowRunnerStateError>().having(
           (s) => s.errorMessage,
@@ -132,7 +153,7 @@ void main() {
       ],
     );
 
-    blocTest<FlowRunnerCubit, FlowRunnerState>(
+    runnerTest(
       'resetFlow emits idle',
       setUp: () {
         FlowHandlerRegistry.instance.register(
@@ -140,12 +161,11 @@ void main() {
           (_) async => {'value': 'done'},
         );
       },
-      build: () => FlowRunnerCubit(),
       act: (c) async {
         await c.runFlow(singleStepFlow);
         c.resetFlow();
       },
-      expect: () => [
+      expected: () => [
         isA<FlowRunnerStateRunning>(),
         isA<FlowRunnerStateStepCompleted>(),
         isA<FlowRunnerStateFlowCompleted>(),
@@ -153,7 +173,7 @@ void main() {
       ],
     );
 
-    blocTest<FlowRunnerCubit, FlowRunnerState>(
+    runnerTest(
       'blocks step on failed require and skips remaining steps',
       setUp: () {
         FlowHandlerRegistry.instance.register(
@@ -165,7 +185,6 @@ void main() {
           (_) async => {'should': 'not-run'},
         );
       },
-      build: () => FlowRunnerCubit(),
       act: (c) => c.runFlow(
         FlowDefinition(
           id: 'blocked',
@@ -204,7 +223,7 @@ void main() {
       },
     );
 
-    blocTest<FlowRunnerCubit, FlowRunnerState>(
+    runnerTest(
       'fails step when expect does not match result',
       setUp: () {
         FlowHandlerRegistry.instance.register(
@@ -214,7 +233,6 @@ void main() {
           },
         );
       },
-      build: () => FlowRunnerCubit(),
       act: (c) => c.runFlow(
         FlowDefinition(
           id: 'expect-fail',
@@ -236,7 +254,7 @@ void main() {
           ],
         ),
       ),
-      expect: () => [
+      expected: () => [
         isA<FlowRunnerStateRunning>(),
         isA<FlowRunnerStateError>()
             .having((s) => s.failedStepIndex, 'failedStepIndex', 0)
@@ -253,7 +271,7 @@ void main() {
       },
     );
 
-    blocTest<FlowRunnerCubit, FlowRunnerState>(
+    runnerTest(
       'stop skips remaining steps after current index',
       setUp: () {
         FlowHandlerRegistry.instance.register('test.first', (_) async {
@@ -265,7 +283,6 @@ void main() {
           (_) async => {'value': 'b'},
         );
       },
-      build: () => FlowRunnerCubit(),
       act: (c) async {
         final run = c.runFlow(twoStepFlow);
         await Future<void>.delayed(const Duration(milliseconds: 5));
@@ -286,7 +303,7 @@ void main() {
       },
     );
 
-    blocTest<FlowRunnerCubit, FlowRunnerState>(
+    runnerTest(
       'rerunFrom reuses prior step extracted values',
       setUp: () {
         var secondCalls = 0;
@@ -302,7 +319,6 @@ void main() {
           return {'echo': params['refId']};
         });
       },
-      build: () => FlowRunnerCubit(),
       act: (c) async {
         await c.runFlow(twoStepFlow);
         await c.rerunFrom(1);
@@ -318,7 +334,7 @@ void main() {
       },
     );
 
-    blocTest<FlowRunnerCubit, FlowRunnerState>(
+    runnerTest(
       'continueOnFail records the failure and runs the next step',
       setUp: () {
         FlowHandlerRegistry.instance.register(
@@ -334,7 +350,6 @@ void main() {
           (_) async => {'kept': true},
         );
       },
-      build: () => FlowRunnerCubit(),
       act: (c) => c.runFlow(
         FlowDefinition(
           id: 'continue-fail',
@@ -375,7 +390,7 @@ void main() {
       },
     );
 
-    blocTest<FlowRunnerCubit, FlowRunnerState>(
+    runnerTest(
       'continueOnFail records a blocked step and runs the next step',
       setUp: () {
         FlowHandlerRegistry.instance.register(
@@ -391,7 +406,6 @@ void main() {
           (_) async => {'kept': true},
         );
       },
-      build: () => FlowRunnerCubit(),
       act: (c) => c.runFlow(
         FlowDefinition(
           id: 'continue-blocked',
@@ -440,7 +454,7 @@ void main() {
       },
     );
 
-    blocTest<FlowRunnerCubit, FlowRunnerState>(
+    runnerTest(
       'alwaysRun executes after a hard failure and other steps are skipped',
       setUp: () {
         FlowHandlerRegistry.instance.register(
@@ -456,7 +470,6 @@ void main() {
           (_) async => {'cleaned': true},
         );
       },
-      build: () => FlowRunnerCubit(),
       act: (c) => c.runFlow(
         FlowDefinition(
           id: 'cleanup-on-fail',
@@ -498,7 +511,7 @@ void main() {
       },
     );
 
-    blocTest<FlowRunnerCubit, FlowRunnerState>(
+    runnerTest(
       'alwaysRun executes after stop and other steps are skipped',
       setUp: () {
         FlowHandlerRegistry.instance.register('test.first', (_) async {
@@ -514,7 +527,6 @@ void main() {
           (_) async => {'cleaned': true},
         );
       },
-      build: () => FlowRunnerCubit(),
       act: (c) async {
         final run = c.runFlow(
           FlowDefinition(
@@ -560,7 +572,7 @@ void main() {
       },
     );
 
-    blocTest<FlowRunnerCubit, FlowRunnerState>(
+    runnerTest(
       'skipGroup marks later steps in the same group as skipped',
       setUp: () {
         FlowHandlerRegistry.instance.register(
@@ -580,7 +592,6 @@ void main() {
           (_) async => {'ok': true},
         );
       },
-      build: () => FlowRunnerCubit(),
       act: (c) => c.runFlow(
         FlowDefinition(
           id: 'skip-group',
@@ -637,7 +648,7 @@ void main() {
       },
     );
 
-    blocTest<FlowRunnerCubit, FlowRunnerState>(
+    runnerTest(
       'skipGroup skips alwaysRun peers during drain after a failure',
       setUp: () {
         FlowHandlerRegistry.instance.register(
@@ -657,7 +668,6 @@ void main() {
           (_) async => throw Exception('should not run'),
         );
       },
-      build: () => FlowRunnerCubit(),
       act: (c) => c.runFlow(
         FlowDefinition(
           id: 'skip-group-drain',

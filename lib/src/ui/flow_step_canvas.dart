@@ -463,11 +463,7 @@ class _FitAllButton extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                Icons.fit_screen,
-                size: 16,
-                color: FannyPalette.blue,
-              ),
+              Icon(Icons.fit_screen, size: 16, color: FannyPalette.blue),
               const SizedBox(width: 6),
               Text(
                 'Fit all',
@@ -849,9 +845,7 @@ class _StepNode extends StatelessWidget {
                     reason,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: FannyStyles.caption.copyWith(
-                      color: titleColor,
-                    ),
+                    style: FannyStyles.caption.copyWith(color: titleColor),
                   ),
                 ),
               if (result?.screenshot != null &&

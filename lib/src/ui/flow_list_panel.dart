@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:fanny/src/ui/flow_runner_scope.dart';
 import 'package:fanny/src/ui/fanny_palette.dart';
-import 'package:fanny/src/cubit/flow_runner_cubit.dart';
 import 'package:fanny/src/cubit/flow_runner_state.dart';
 import 'package:fanny/src/models/flow_definition.dart';
 import 'package:fanny/src/models/step_outcome.dart';
@@ -298,266 +297,258 @@ class _FlowListPanelState extends State<FlowListPanel> {
       );
     }
 
-    return BlocBuilder<FlowRunnerCubit, FlowRunnerState>(
-      builder: (context, state) {
-        final isRunning =
-            state is FlowRunnerStateRunning || widget.isRunningAllFlows;
-        final domainFlows = _domainFlows;
-        final filtered = _filteredFlows;
-        final (passed, failed, blocked) = _counts(domainFlows);
-        final runnable = _runAllFlows;
-        final failedFlows = _failedFlows;
-        final domains = _availableDomains;
-        final entries = _listEntries;
-        final hasRunResults = passed > 0 || failed > 0 || blocked > 0;
-        final manualInView = domainFlows
-            .where((flow) => flow.excludeFromRunAll)
-            .length;
-        final manualsExcluded = !_filtersNarrowed && manualInView > 0;
+    final state = FlowRunnerScope.watch(context).state;
+    final isRunning =
+        state is FlowRunnerStateRunning || widget.isRunningAllFlows;
+    final domainFlows = _domainFlows;
+    final filtered = _filteredFlows;
+    final (passed, failed, blocked) = _counts(domainFlows);
+    final runnable = _runAllFlows;
+    final failedFlows = _failedFlows;
+    final domains = _availableDomains;
+    final entries = _listEntries;
+    final hasRunResults = passed > 0 || failed > 0 || blocked > 0;
+    final manualInView = domainFlows
+        .where((flow) => flow.excludeFromRunAll)
+        .length;
+    final manualsExcluded = !_filtersNarrowed && manualInView > 0;
 
-        return Column(
-          children: [
-            if (domains.length > 1 || _hasMultipleLayers || hasRunResults)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (domains.length > 1)
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final (id, label) in domains)
-                            _DomainChip(
-                              label: label,
-                              count: _countForDomainChip(id),
-                              selected: _selectedDomain == id,
-                              onTap: isRunning
-                                  ? null
-                                  : () => _applyFilters(
-                                      () => _selectedDomain = id,
-                                    ),
-                            ),
-                        ],
-                      ),
-                    if (_hasMultipleLayers) ...[
-                      if (domains.length > 1) const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final (id, label) in _availableLayers)
-                            _DomainChip(
-                              label: label,
-                              count: _countForLayerChip(id),
-                              selected: _selectedLayer == id,
-                              onTap: isRunning
-                                  ? null
-                                  : () => _applyFilters(
-                                      () => _selectedLayer = id,
-                                    ),
-                            ),
-                        ],
-                      ),
-                    ],
-                    if (hasRunResults) ...[
-                      if (domains.length > 1 || _hasMultipleLayers)
-                        const SizedBox(height: 8),
-                      _ResultSummary(
-                        passed: passed,
-                        failed: failed,
-                        blocked: blocked,
-                        failedSelected: _outcomeFilter == _OutcomeFilter.failed,
-                        blockedSelected:
-                            _outcomeFilter == _OutcomeFilter.blocked,
-                        onFailedTap: isRunning || failed == 0
-                            ? null
-                            : () => _toggleOutcome(_OutcomeFilter.failed),
-                        onBlockedTap: isRunning || blocked == 0
-                            ? null
-                            : () => _toggleOutcome(_OutcomeFilter.blocked),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            if (domains.length > 1 || _hasMultipleLayers || hasRunResults)
-              const Divider(height: 1),
-            Expanded(
-              child: filtered.isEmpty
-                  ? Center(
-                      child: Text(
-                        'No flows match the current filters.',
-                        style: FannyStyles.bodySmall.copyWith(
-                          color: FannyPalette.muted,
+    return Column(
+      children: [
+        if (domains.length > 1 || _hasMultipleLayers || hasRunResults)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (domains.length > 1)
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final (id, label) in domains)
+                        _DomainChip(
+                          label: label,
+                          count: _countForDomainChip(id),
+                          selected: _selectedDomain == id,
+                          onTap: isRunning
+                              ? null
+                              : () => _applyFilters(() => _selectedDomain = id),
                         ),
+                    ],
+                  ),
+                if (_hasMultipleLayers) ...[
+                  if (domains.length > 1) const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final (id, label) in _availableLayers)
+                        _DomainChip(
+                          label: label,
+                          count: _countForLayerChip(id),
+                          selected: _selectedLayer == id,
+                          onTap: isRunning
+                              ? null
+                              : () => _applyFilters(() => _selectedLayer = id),
+                        ),
+                    ],
+                  ),
+                ],
+                if (hasRunResults) ...[
+                  if (domains.length > 1 || _hasMultipleLayers)
+                    const SizedBox(height: 8),
+                  _ResultSummary(
+                    passed: passed,
+                    failed: failed,
+                    blocked: blocked,
+                    failedSelected: _outcomeFilter == _OutcomeFilter.failed,
+                    blockedSelected: _outcomeFilter == _OutcomeFilter.blocked,
+                    onFailedTap: isRunning || failed == 0
+                        ? null
+                        : () => _toggleOutcome(_OutcomeFilter.failed),
+                    onBlockedTap: isRunning || blocked == 0
+                        ? null
+                        : () => _toggleOutcome(_OutcomeFilter.blocked),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        if (domains.length > 1 || _hasMultipleLayers || hasRunResults)
+          const Divider(height: 1),
+        Expanded(
+          child: filtered.isEmpty
+              ? Center(
+                  child: Text(
+                    'No flows match the current filters.',
+                    style: FannyStyles.bodySmall.copyWith(
+                      color: FannyPalette.muted,
+                    ),
+                  ),
+                )
+              : ListView.builder(
+                  controller: _scrollController,
+                  clipBehavior: Clip.hardEdge,
+                  itemCount: entries.length,
+                  itemBuilder: (context, i) {
+                    final entry = entries[i];
+                    if (entry.isHeader) {
+                      return _DomainHeader(
+                        label: entry.headerLabel!,
+                        count: entry.headerCount!,
+                      );
+                    }
+                    final flow = entry.flow!;
+                    final isSelected = flow.id == widget.selectedFlow?.id;
+                    return ListTile(
+                      key: _keyFor(flow.id),
+                      selected: isSelected,
+                      selectedColor: FannyPalette.blue,
+                      selectedTileColor: FannyPalette.blue.withValues(
+                        alpha: 0.12,
                       ),
-                    )
-                  : ListView.builder(
-                      controller: _scrollController,
-                      clipBehavior: Clip.hardEdge,
-                      itemCount: entries.length,
-                      itemBuilder: (context, i) {
-                        final entry = entries[i];
-                        if (entry.isHeader) {
-                          return _DomainHeader(
-                            label: entry.headerLabel!,
-                            count: entry.headerCount!,
-                          );
-                        }
-                        final flow = entry.flow!;
-                        final isSelected = flow.id == widget.selectedFlow?.id;
-                        return ListTile(
-                          key: _keyFor(flow.id),
-                          selected: isSelected,
-                          selectedColor: FannyPalette.blue,
-                          selectedTileColor: FannyPalette.blue.withValues(
-                            alpha: 0.12,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 2,
+                      ),
+                      title: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            flow.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: FannyStyles.bodySmall.copyWith(
+                              color: FannyPalette.ink,
+                              fontSize: 15,
+                              fontWeight: isSelected
+                                  ? FontWeight.bold
+                                  : FontWeight.w600,
+                            ),
                           ),
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 2,
-                          ),
-                          title: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                          const SizedBox(height: 2),
+                          Row(
                             children: [
                               Text(
-                                flow.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                                '${flow.steps.length} '
+                                '${flow.steps.length == 1 ? 'step' : 'steps'}',
                                 style: FannyStyles.bodySmall.copyWith(
-                                  color: FannyPalette.ink,
-                                  fontSize: 15,
-                                  fontWeight: isSelected
-                                      ? FontWeight.bold
-                                      : FontWeight.w600,
+                                  color: FannyPalette.muted,
+                                  fontSize: 12,
                                 ),
                               ),
-                              const SizedBox(height: 2),
-                              Row(
-                                children: [
-                                  Text(
-                                    '${flow.steps.length} '
-                                    '${flow.steps.length == 1 ? 'step' : 'steps'}',
-                                    style: FannyStyles.bodySmall.copyWith(
-                                      color: FannyPalette.muted,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                  if (flow.layer == FlowLayer.ui) ...[
-                                    const SizedBox(width: 6),
-                                    const _LayerBadge(label: 'UI'),
-                                  ],
-                                  if (flow.mutates) ...[
-                                    const SizedBox(width: 4),
-                                    const _WriteBadge(),
-                                  ],
-                                  if (flow.excludeFromRunAll) ...[
-                                    const SizedBox(width: 4),
-                                    const _ManualBadge(),
-                                  ],
-                                ],
-                              ),
-                              if (flow.description.isNotEmpty) ...[
-                                const SizedBox(height: 2),
-                                Text(
-                                  flow.description,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: FannyStyles.bodySmall.copyWith(
-                                    color: FannyPalette.muted,
-                                    fontSize: 12,
-                                    height: 1.3,
-                                  ),
-                                ),
+                              if (flow.layer == FlowLayer.ui) ...[
+                                const SizedBox(width: 6),
+                                const _LayerBadge(label: 'UI'),
+                              ],
+                              if (flow.mutates) ...[
+                                const SizedBox(width: 4),
+                                const _WriteBadge(),
+                              ],
+                              if (flow.excludeFromRunAll) ...[
+                                const SizedBox(width: 4),
+                                const _ManualBadge(),
                               ],
                             ],
                           ),
-                          trailing: _FlowStatusIcon(
-                            state: widget.flowStatesById[flow.id],
-                          ),
-                          onTap: () => widget.onFlowSelected(flow),
-                        );
-                      },
-                    ),
-            ),
-            const Divider(height: 1),
-            Material(
-              color: FannyPalette.paper,
-              elevation: 8,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                          if (flow.description.isNotEmpty) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              flow.description,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: FannyStyles.bodySmall.copyWith(
+                                color: FannyPalette.muted,
+                                fontSize: 12,
+                                height: 1.3,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      trailing: _FlowStatusIcon(
+                        state: widget.flowStatesById[flow.id],
+                      ),
+                      onTap: () => widget.onFlowSelected(flow),
+                    );
+                  },
+                ),
+        ),
+        const Divider(height: 1),
+        Material(
+          color: FannyPalette.paper,
+          elevation: 8,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: FannyAction(
-                            text: widget.isRunningAllFlows
-                                ? 'Running...'
-                                : 'Run All (${runnable.length})',
-                            icon: Icons.playlist_play,
-                            onPressed: isRunning || runnable.isEmpty
-                                ? null
-                                : () => widget.onRunAllFlows(runnable),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        FannyAction(
-                          text: 'Reset',
-                          icon: Icons.refresh,
-                          filled: false,
-                          onPressed: isRunning || !widget.hasAnyFlowData
-                              ? null
-                              : widget.onResetAllData,
-                        ),
-                      ],
-                    ),
-                    if (widget.onRunFailedFlows != null &&
-                        failedFlows.isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      FannyAction(
-                        text: 'Run failed (${failedFlows.length})',
-                        icon: Icons.replay,
-                        filled: false,
-                        onPressed: isRunning
+                    Expanded(
+                      child: FannyAction(
+                        text: widget.isRunningAllFlows
+                            ? 'Running...'
+                            : 'Run All (${runnable.length})',
+                        icon: Icons.playlist_play,
+                        onPressed: isRunning || runnable.isEmpty
                             ? null
-                            : () => widget.onRunFailedFlows!(failedFlows),
+                            : () => widget.onRunAllFlows(runnable),
                       ),
-                    ],
-                    if (manualsExcluded)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(
-                          '$manualInView Manual flow(s) excluded from '
-                          'Run All · filter UI or a domain to include them',
-                          style: FannyStyles.bodySmall.copyWith(
-                            color: FannyPalette.muted,
-                            fontSize: 11,
-                          ),
-                        ),
-                      )
-                    else if (manualInView > 0 && _filtersNarrowed)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(
-                          'Including $manualInView Manual flow(s) '
-                          'in this filter',
-                          style: FannyStyles.bodySmall.copyWith(
-                            color: FannyPalette.muted,
-                            fontSize: 11,
-                          ),
-                        ),
-                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    FannyAction(
+                      text: 'Reset',
+                      icon: Icons.refresh,
+                      filled: false,
+                      onPressed: isRunning || !widget.hasAnyFlowData
+                          ? null
+                          : widget.onResetAllData,
+                    ),
                   ],
                 ),
-              ),
+                if (widget.onRunFailedFlows != null &&
+                    failedFlows.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  FannyAction(
+                    text: 'Run failed (${failedFlows.length})',
+                    icon: Icons.replay,
+                    filled: false,
+                    onPressed: isRunning
+                        ? null
+                        : () => widget.onRunFailedFlows!(failedFlows),
+                  ),
+                ],
+                if (manualsExcluded)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      '$manualInView Manual flow(s) excluded from '
+                      'Run All · filter UI or a domain to include them',
+                      style: FannyStyles.bodySmall.copyWith(
+                        color: FannyPalette.muted,
+                        fontSize: 11,
+                      ),
+                    ),
+                  )
+                else if (manualInView > 0 && _filtersNarrowed)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      'Including $manualInView Manual flow(s) '
+                      'in this filter',
+                      style: FannyStyles.bodySmall.copyWith(
+                        color: FannyPalette.muted,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ),
+              ],
             ),
-          ],
-        );
-      },
+          ),
+        ),
+      ],
     );
   }
 }

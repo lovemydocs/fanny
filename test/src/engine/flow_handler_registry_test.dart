@@ -20,8 +20,11 @@ void main() {
       expect(
         () => FlowHandlerRegistry.instance.get('missing.action'),
         throwsA(
-          isA<UnregisteredActionException>()
-              .having((e) => e.action, 'action', 'missing.action'),
+          isA<UnregisteredActionException>().having(
+            (e) => e.action,
+            'action',
+            'missing.action',
+          ),
         ),
       );
     });
@@ -31,13 +34,14 @@ void main() {
       expect(e.toString(), contains('foo.bar'));
     });
 
-    test('registering the same action twice overwrites the previous handler',
-        () async {
-      FlowHandlerRegistry.instance.register('a', (_) async => {'v': 1});
-      FlowHandlerRegistry.instance.register('a', (_) async => {'v': 2});
-      final result =
-          await FlowHandlerRegistry.instance.get('a')({});
-      expect(result['v'], 2);
-    });
+    test(
+      'registering the same action twice overwrites the previous handler',
+      () async {
+        FlowHandlerRegistry.instance.register('a', (_) async => {'v': 1});
+        FlowHandlerRegistry.instance.register('a', (_) async => {'v': 2});
+        final result = await FlowHandlerRegistry.instance.get('a')({});
+        expect(result['v'], 2);
+      },
+    );
   });
 }

@@ -73,16 +73,16 @@ class FlowStepDetailPanel extends StatelessWidget {
                     children: [
                       Text(
                         step.name,
-                        style: FannyStyles.title.copyWith(
-                          color: titleColor,
-                        ),
+                        style: FannyStyles.title.copyWith(color: titleColor),
                       ),
                       Text(
                         StepPresentation.subtitle(
                           status: status,
                           action: step.action,
                         ),
-                        style: FannyStyles.bodySmall.copyWith(color: titleColor),
+                        style: FannyStyles.bodySmall.copyWith(
+                          color: titleColor,
+                        ),
                       ),
                       if (policy != null)
                         Text(

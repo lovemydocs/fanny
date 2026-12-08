@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:fanny/src/cubit/flow_runner_state.dart';
 import 'package:fanny/src/engine/flow_traffic.dart';
 import 'package:fanny/src/engine/flow_execution_context.dart';
@@ -14,8 +13,13 @@ import 'package:fanny/src/models/flow_definition.dart';
 import 'package:fanny/src/models/step_outcome.dart';
 import 'package:fanny/src/models/step_result.dart';
 
-class FlowRunnerCubit extends Cubit<FlowRunnerState> {
-  FlowRunnerCubit() : super(const FlowRunnerState.idle());
+/// Runs JSON flows and notifies listeners when [state] changes.
+///
+/// Named Cubit for historical reasons; it is a [ChangeNotifier], not a
+/// `package:bloc` Cubit.
+class FlowRunnerCubit extends ChangeNotifier {
+  FlowRunnerState _state = const FlowRunnerState.idle();
+  bool _closed = false;
 
   bool _stopRequested = false;
   FlowDefinition? _lastFlow;
@@ -23,6 +27,8 @@ class FlowRunnerCubit extends Cubit<FlowRunnerState> {
 
   /// True as soon as [stop] is called; HUD shows "Stopping…" immediately.
   final ValueNotifier<bool> stopSignal = ValueNotifier(false);
+
+  FlowRunnerState get state => _state;
 
   bool get isStopRequested => _stopRequested;
 
@@ -42,11 +48,19 @@ class FlowRunnerCubit extends Cubit<FlowRunnerState> {
     stopSignal.value = false;
   }
 
-  @override
-  Future<void> close() {
+  void _emit(FlowRunnerState next) {
+    if (_closed || next == _state) return;
+    _state = next;
+    notifyListeners();
+  }
+
+  /// Releases driver hooks and disposes [stopSignal]. Safe to call once.
+  Future<void> close() async {
+    if (_closed) return;
+    _closed = true;
     UiDriver.resume();
     stopSignal.dispose();
-    return super.close();
+    dispose();
   }
 
   Future<void> runFlow(FlowDefinition flow) async {
@@ -58,7 +72,7 @@ class FlowRunnerCubit extends Cubit<FlowRunnerState> {
     } catch (e) {
       _lastFlow = flow;
       _lastContext = context;
-      emit(
+      _emit(
         FlowRunnerState.error(
           flow: flow,
           failedStepIndex: 0,
@@ -99,7 +113,7 @@ class FlowRunnerCubit extends Cubit<FlowRunnerState> {
     if (state is! FlowRunnerStateError) return;
     final next = state.failedStepIndex + 1;
     if (next >= state.flow.steps.length) {
-      emit(
+      _emit(
         FlowRunnerState.flowCompleted(
           flow: state.flow,
           completedSteps: state.completedSteps,
@@ -123,7 +137,7 @@ class FlowRunnerCubit extends Cubit<FlowRunnerState> {
     } catch (e) {
       _lastFlow = flow;
       _lastContext = FlowExecutionContext();
-      emit(
+      _emit(
         FlowRunnerState.error(
           flow: flow,
           failedStepIndex: 0,
@@ -291,7 +305,7 @@ class FlowRunnerCubit extends Cubit<FlowRunnerState> {
     required bool replacePrevious,
     required bool markFlakyOnSuccess,
   }) async {
-    emit(
+    _emit(
       FlowRunnerState.running(
         flow: flow,
         currentStepIndex: index,
@@ -682,7 +696,7 @@ class FlowRunnerCubit extends Cubit<FlowRunnerState> {
     int index,
     List<StepResult> completed,
   ) {
-    emit(
+    _emit(
       FlowRunnerState.stepCompleted(
         flow: flow,
         completedStepIndex: index,
@@ -700,7 +714,7 @@ class FlowRunnerCubit extends Cubit<FlowRunnerState> {
   }) {
     _lastContext = context;
     if (halt != null && halt.asError) {
-      emit(
+      _emit(
         FlowRunnerState.error(
           flow: flow,
           failedStepIndex: failedIndex!,
@@ -710,7 +724,7 @@ class FlowRunnerCubit extends Cubit<FlowRunnerState> {
       );
       return;
     }
-    emit(
+    _emit(
       FlowRunnerState.flowCompleted(
         flow: flow,
         completedSteps: List.unmodifiable(completed),
@@ -723,7 +737,7 @@ class FlowRunnerCubit extends Cubit<FlowRunnerState> {
     UiDriver.resume();
     _lastFlow = null;
     _lastContext = null;
-    emit(const FlowRunnerState.idle());
+    _emit(const FlowRunnerState.idle());
   }
 
   /// Restores a finished run so Fanny flow can show it and rerun from a step.
@@ -752,7 +766,7 @@ class FlowRunnerCubit extends Cubit<FlowRunnerState> {
       context.addResult(step);
     }
     _lastContext = context;
-    emit(state);
+    _emit(state);
   }
 
   /// Formats HTTP client errors that expose `response` and `message`.

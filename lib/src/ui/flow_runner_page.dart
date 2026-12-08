@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:fanny/src/ui/flow_runner_scope.dart';
 import 'package:fanny/src/ui/fanny_palette.dart';
 import 'package:fanny/src/cubit/flow_runner_cubit.dart';
 import 'package:fanny/src/cubit/flow_runner_state.dart';
@@ -57,8 +57,33 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
   @override
   void dispose() {
     UiFlowHandoff.generation.removeListener(_onHandoff);
+    final cubit = _cubit;
+    if (cubit != null) {
+      cubit.removeListener(_onCubitState);
+      cubit.close();
+    }
     _cubit = null;
     super.dispose();
+  }
+
+  FlowRunnerCubit _ensureCubit() {
+    final existing = _cubit;
+    if (existing != null) return existing;
+    final cubit = FlowRunnerCubit();
+    _cubit = cubit;
+    cubit.addListener(_onCubitState);
+    final pending = _adoptOnCreate;
+    if (pending != null) cubit.adopt(pending);
+    return cubit;
+  }
+
+  void _onCubitState() {
+    final cubit = _cubit;
+    if (cubit == null || !mounted) return;
+    final state = cubit.state;
+    final flowId = _flowIdFromState(state);
+    if (flowId == null) return;
+    setState(() => _flowStateById[flowId] = state);
   }
 
   void _onHandoff() {
@@ -468,14 +493,8 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
     return Theme(
       data: flowTheme,
       child: Scaffold(
-        body: BlocProvider(
-          create: (_) {
-            final cubit = FlowRunnerCubit();
-            _cubit = cubit;
-            final pending = _adoptOnCreate;
-            if (pending != null) cubit.adopt(pending);
-            return cubit;
-          },
+        body: FlowRunnerScope(
+          cubit: _ensureCubit(),
           child: FutureBuilder<List<FlowDefinition>>(
             future: _loadFlows,
             builder: (context, snapshot) {
@@ -502,21 +521,14 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
                 );
               }
               final flows = snapshot.data!;
-              return BlocListener<FlowRunnerCubit, FlowRunnerState>(
-                listener: (context, state) {
-                  final flowId = _flowIdFromState(state);
-                  if (flowId == null) return;
-                  setState(() => _flowStateById[flowId] = state);
+              return LayoutBuilder(
+                builder: (context, constraints) {
+                  final isNarrow = constraints.maxWidth < _narrowBreakpoint;
+                  if (isNarrow) {
+                    return _buildNarrowBody(context, flows);
+                  }
+                  return _buildWideBody(context, flows);
                 },
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final isNarrow = constraints.maxWidth < _narrowBreakpoint;
-                    if (isNarrow) {
-                      return _buildNarrowBody(context, flows);
-                    }
-                    return _buildWideBody(context, flows);
-                  },
-                ),
               );
             },
           ),
@@ -605,15 +617,14 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
       onRunAllFlows: (runnable) => _runAllFlowsSequentially(
         context,
         runnable,
-        context.read<FlowRunnerCubit>(),
+        FlowRunnerScope.read(context),
       ),
       onRunFailedFlows: (failed) => _runAllFlowsSequentially(
         context,
         failed,
-        context.read<FlowRunnerCubit>(),
+        FlowRunnerScope.read(context),
       ),
-      onResetAllData: () =>
-          _confirmAndResetAll(context.read<FlowRunnerCubit>()),
+      onResetAllData: () => _confirmAndResetAll(FlowRunnerScope.read(context)),
       isRunningAllFlows: _isRunningAllFlows,
       hasAnyFlowData: _flowStateById.isNotEmpty,
     );
@@ -624,39 +635,36 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
     required bool compact,
     VoidCallback? onBack,
   }) {
-    return BlocBuilder<FlowRunnerCubit, FlowRunnerState>(
-      builder: (context, state) {
-        final cubit = context.read<FlowRunnerCubit>();
-        final isRunning = state is FlowRunnerStateRunning || _isRunningAllFlows;
-        final selected = _selectedFlow!;
-        final resolved = _resolveStateForSelectedFlow(state, selected);
-        return FlowExecutionPanel(
-          flow: _displayFlow(selected, resolved),
-          state: resolved,
-          isRunning: isRunning,
-          runAllCurrentIndex: _runAllCurrentIndex,
-          runAllTotal: _runAllTotal,
-          compact: compact,
-          onBack: onBack,
-          onRun: () => _confirmAndRun(selected, cubit),
-          onStop: () => _requestStop(cubit),
-          onRerunFrom: (index) async {
-            if (_isRunningAllFlows) return;
-            if (selected.isUiFlow) {
-              if (UiFlowLauncher.isActive) return;
-              final prior = _priorStepsForRerun(resolved, index);
-              await UiFlowLauncher.launch(
-                context: context,
-                flow: selected,
-                startIndex: index,
-                priorSteps: prior,
-              );
-              return;
-            }
-            await cubit.rerunFrom(index);
-            _cacheCurrentStateForFlow(selected.id, cubit.state);
-          },
-        );
+    final cubit = FlowRunnerScope.watch(context);
+    final state = cubit.state;
+    final isRunning = state is FlowRunnerStateRunning || _isRunningAllFlows;
+    final selected = _selectedFlow!;
+    final resolved = _resolveStateForSelectedFlow(state, selected);
+    return FlowExecutionPanel(
+      flow: _displayFlow(selected, resolved),
+      state: resolved,
+      isRunning: isRunning,
+      runAllCurrentIndex: _runAllCurrentIndex,
+      runAllTotal: _runAllTotal,
+      compact: compact,
+      onBack: onBack,
+      onRun: () => _confirmAndRun(selected, cubit),
+      onStop: () => _requestStop(cubit),
+      onRerunFrom: (index) async {
+        if (_isRunningAllFlows) return;
+        if (selected.isUiFlow) {
+          if (UiFlowLauncher.isActive) return;
+          final prior = _priorStepsForRerun(resolved, index);
+          await UiFlowLauncher.launch(
+            context: context,
+            flow: selected,
+            startIndex: index,
+            priorSteps: prior,
+          );
+          return;
+        }
+        await cubit.rerunFrom(index);
+        _cacheCurrentStateForFlow(selected.id, cubit.state);
       },
     );
   }
