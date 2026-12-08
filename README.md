@@ -4,7 +4,7 @@ In-app JSON flow runner for Flutter. A small HUD drives the **live** widget
 tree — taps, text, dialogs, waits — without a separate driver process.
 
 **[Live demo](https://lovemydocs.github.io/fanny/)** — Open flows → run
-**Save profile** to watch the HUD drive the page.
+**Build setlist** (Follow pace): drag, scroll, `$vars`, dialog.
 
 ![Fanny demo](doc/fanny_demo.gif)
 
@@ -29,7 +29,7 @@ them.
 
 ```yaml
 dependencies:
-  fanny: ^0.5.3
+  fanny: ^0.5.4
 ```
 
 No `flutter_bloc` or code generation required.
@@ -64,25 +64,37 @@ Example UI flow (see `example/`):
 {
   "flows": [
     {
-      "id": "demo_save_profile",
-      "name": "Save profile",
+      "id": "build_setlist",
+      "name": "Build setlist",
       "layer": "ui",
       "steps": [
         {
-          "id": "enter_name",
-          "name": "Enter display name",
+          "id": "suggest",
+          "action": "app.suggest",
+          "extract": { "title": "title" }
+        },
+        {
+          "id": "drag_vinyl",
+          "action": "ui.drag",
+          "params": { "fromKey": "ideaVinyl", "toKey": "laneSetlist" }
+        },
+        {
+          "id": "scroll_note",
+          "action": "ui.scrollUntilVisible",
+          "params": { "key": "noteField", "direction": "down" }
+        },
+        {
+          "id": "enter_note",
           "action": "ui.enterText",
-          "params": { "key": "nameField", "text": "Ada Lovelace" }
+          "params": { "key": "noteField", "text": "$vars.title" }
         },
         {
-          "id": "tap_save",
-          "name": "Tap Save",
+          "id": "tap_publish",
           "action": "ui.tap",
-          "params": { "key": "saveButton" }
+          "params": { "key": "publishButton" }
         },
         {
-          "id": "confirm_save",
-          "name": "Confirm dialog",
+          "id": "confirm_live",
           "action": "ui.confirmDialog",
           "params": {
             "dialogType": "AlertDialog",
@@ -91,10 +103,9 @@ Example UI flow (see `example/`):
           }
         },
         {
-          "id": "wait_saved",
-          "name": "Wait for Saved label",
+          "id": "wait_live",
           "action": "ui.waitFor",
-          "params": { "key": "savedLabel", "visible": true }
+          "params": { "key": "liveLabel", "visible": true }
         }
       ]
     }
@@ -110,9 +121,9 @@ Or run locally:
 cd example && flutter run -d chrome
 ```
 
-Open **Open flows** → run **Save profile**. Fanny leaves the runner, shows
-the HUD on the home screen, types the name, confirms the dialog, and waits
-for `Saved: …`.
+Open **Open flows** → run **Build setlist**. The demo starts in Follow
+pace so you can watch the HUD drag a track, scroll, type `$vars.title`,
+confirm, and wait for **Live: …**.
 
 ## UI actions
 
@@ -209,9 +220,9 @@ capture does nothing.
 
 The [`example/`](example/) app shows:
 
-- A small profile form (`enterText` → `tap` → `confirmDialog` → `waitFor`)
-- An `app.stamp` flow with `$vars` extract (non-UI layer)
-- Host wiring for `AlertDialog` / `FilledButton` and `UiFlowConfig`
+- A dark **setlist** board (`ui.drag`, `scrollUntilVisible`, `$vars`, dialog)
+- Follow pace by default so the HUD is watchable
+- An `app.stamp` flow (non-UI layer) beside the main demo
 
 Live: [lovemydocs.github.io/fanny](https://lovemydocs.github.io/fanny/)
 

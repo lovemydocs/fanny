@@ -1,3 +1,9 @@
+## 0.5.4
+
+- Example: dark setlist demo with drag, scroll, `$vars`, and Follow pace.
+- `UiFlowConfig.resetPace` restores the pace from `configure` (demo stays
+  slow across runs).
+
 ## 0.5.3
 
 - Docs: live Flutter web demo on GitHub Pages

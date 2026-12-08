@@ -1,0 +1,80 @@
+{
+  "flows": [
+    {
+      "id": "build_setlist",
+      "name": "Build setlist",
+      "layer": "ui",
+      "steps": [
+        {
+          "id": "suggest",
+          "name": "Suggest night title",
+          "action": "app.suggest",
+          "params": {},
+          "extract": {
+            "title": "title"
+          }
+        },
+        {
+          "id": "drag_vinyl",
+          "name": "Drag Vinyl dust into setlist",
+          "action": "ui.drag",
+          "params": {
+            "fromKey": "ideaVinyl",
+            "toKey": "laneSetlist",
+            "holdMs": 450,
+            "timeoutSeconds": 15
+          }
+        },
+        {
+          "id": "scroll_note",
+          "name": "Scroll to show note",
+          "action": "ui.scrollUntilVisible",
+          "params": {
+            "key": "noteField",
+            "direction": "down",
+            "timeoutSeconds": 20
+          }
+        },
+        {
+          "id": "enter_note",
+          "name": "Enter suggested title",
+          "action": "ui.enterText",
+          "params": {
+            "key": "noteField",
+            "text": "$vars.title"
+          }
+        },
+        {
+          "id": "tap_publish",
+          "name": "Tap Publish set",
+          "action": "ui.tap",
+          "params": {
+            "key": "publishButton"
+          }
+        },
+        {
+          "id": "confirm_live",
+          "name": "Confirm go live",
+          "action": "ui.confirmDialog",
+          "params": {
+            "dialogType": "AlertDialog",
+            "primaryType": "FilledButton",
+            "secondaryType": "TextButton",
+            "button": "primary",
+            "timeoutSeconds": 15
+          }
+        },
+        {
+          "id": "wait_live",
+          "name": "Wait for Live label",
+          "action": "ui.waitFor",
+          "params": {
+            "key": "liveLabel",
+            "visible": true,
+            "timeoutSeconds": 15
+          }
+        }
+      ]
+    }
+  ]
+}
