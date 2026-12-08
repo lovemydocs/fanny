@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 
-import 'package:dropdown_button2/dropdown_button2.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -79,7 +78,10 @@ enum _VisibilityReject { none, zeroSize, offscreen, covered, notHitTestable }
 
 enum _HitOutcome { none, self, other }
 
-/// Finds widgets in the live tree and injects gestures (no test binding).
+/// Drives the live Flutter widget tree from JSON `ui.*` flow steps.
+///
+/// Host apps register design-system hooks ([registerWidgetType],
+/// [buttonTapResolver], [dropdownButtonTest], …) before running flows.
 class UiDriver {
   UiDriver._();
 
@@ -124,11 +126,20 @@ class UiDriver {
   /// when the hit test lands on a parent viewer.
   static bool Function(Widget widget)? pinTest;
 
+  /// Host dropdown button widgets (for example `DropdownButton2`).
+  ///
+  /// When null, Fanny never treats a widget as that button. Menu popups are
+  /// still detected via [PopupRoute].
+  static bool Function(Widget widget)? dropdownButtonTest;
+
   static bool _isPin(Widget widget) => pinTest?.call(widget) ?? false;
 
-  static final widgetTypes = <String, bool Function(Widget)>{
-    'DropdownButton2': (widget) => widget is DropdownButton2,
-  };
+  static bool _isDropdownButton(Widget widget) =>
+      dropdownButtonTest?.call(widget) ?? false;
+
+  /// Registered `type` finder names. Empty until the host calls
+  /// [registerWidgetType].
+  static final widgetTypes = <String, bool Function(Widget)>{};
 
   /// Registers a `type` finder name. Later registrations replace earlier ones.
   static void registerWidgetType(
@@ -358,9 +369,9 @@ class UiDriver {
         };
 
         await _captureBeforeFrame();
-        // Menu items need a real pointer so dropdown_button2's InkWell runs
-        // _handleOnTap (select + Navigator.pop). Invoking a random ancestor
-        // GestureDetector can "succeed" without closing the route.
+        // Menu items need a real pointer so the popup InkWell runs select +
+        // Navigator.pop. Invoking a random ancestor GestureDetector can
+        // "succeed" without closing the route.
         await _tapElement(element, useGestureCallback: !tappedMenuItem);
         await _settleUi();
 
@@ -989,7 +1000,7 @@ class UiDriver {
         final index = _indexFrom(params);
         final inMenu = existsMatches.where(_isInsideDropdownMenu).toList();
         // The closed button paints the same label as the open menu.
-        // Tapping that button again asserts in dropdown_button2.
+        // Tapping that button again can assert in some dropdown packages.
         final waitForMenuItem = params['text'] != null && _dropdownMenuIsOpen();
         final existsPool = inMenu.isNotEmpty
             ? inMenu
@@ -1820,7 +1831,7 @@ class UiDriver {
     }
   }
 
-  /// dropdown_button2's route/`_DropdownMenu` are private. Treat non-dialog
+  /// Dropdown menu routes are often private types. Treat non-dialog
   /// [PopupRoute]s as the open menu (release-safe; no runtimeType strings).
   static bool _isDropdownPopupRoute(Route<dynamic>? route) {
     if (route is! PopupRoute) return false;
@@ -1857,7 +1868,7 @@ class UiDriver {
 
   static bool _dropdownMenuIsOpen() => _topRouteIsDropdown();
 
-  /// Closes a dropdown_button2 menu left covering the page (Search, etc.).
+  /// Closes a dropdown popup menu left covering the page (Search, etc.).
   static Future<void> _ensureDropdownMenuClosed() async {
     if (!_dropdownMenuIsOpen() && !_topRouteIsDropdown()) return;
 
@@ -1924,13 +1935,13 @@ class UiDriver {
     return found;
   }
 
-  /// onTap of the DropdownButton2 under [element], if this target is the
+  /// onTap of a host dropdown button under [element], if this target is the
   /// button rather than an item in the open menu.
   static VoidCallback? _dropdownButtonTap(Element element) {
     if (_isInsideDropdownMenu(element)) return null;
+    if (dropdownButtonTest == null) return null;
     final button =
-        _findDescendant(element, 'DropdownButton2') ??
-        _findAncestor(element, 'DropdownButton2');
+        _findDropdownDescendant(element) ?? _findDropdownAncestor(element);
     if (button == null) return null;
 
     GestureDetector? detector;
@@ -1948,10 +1959,10 @@ class UiDriver {
     return detector?.onTap;
   }
 
-  static Element? _findAncestor(Element element, String typeFragment) {
+  static Element? _findDropdownAncestor(Element element) {
     Element? found;
     _visitAncestors(element, (ancestor) {
-      if (_typeContains(ancestor.widget, typeFragment)) {
+      if (_isDropdownButton(ancestor.widget)) {
         found = ancestor;
         return false;
       }
@@ -1960,11 +1971,11 @@ class UiDriver {
     return found;
   }
 
-  static Element? _findDescendant(Element element, String typeFragment) {
+  static Element? _findDropdownDescendant(Element element) {
     Element? found;
     void visitor(Element current) {
       if (found != null) return;
-      if (_typeContains(current.widget, typeFragment)) {
+      if (_isDropdownButton(current.widget)) {
         found = current;
         return;
       }
@@ -1973,14 +1984,6 @@ class UiDriver {
 
     visitor(element);
     return found;
-  }
-
-  static bool _typeContains(Widget widget, String fragment) {
-    if (fragment == 'DropdownButton2') {
-      return widget is DropdownButton2;
-    }
-    if (kReleaseMode) return false;
-    return widget.runtimeType.toString().contains(fragment);
   }
 
   /// Exists: in the tree with a non-empty render box.

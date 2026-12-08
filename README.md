@@ -8,7 +8,7 @@ driver process.
 
 ```yaml
 dependencies:
-  fanny: ^0.1.0
+  fanny: ^0.2.0
 ```
 
 ## Run a flow
@@ -58,6 +58,25 @@ flutter:
     - assets/dev_flows/
 ```
 
+## UI actions
+
+`registerFannyUiHandlers` installs these `ui.*` actions:
+
+| Action | Role |
+| --- | --- |
+| `ui.tap` | Tap a matched widget |
+| `ui.waitFor` | Wait until a widget exists (optionally visible / enabled) |
+| `ui.waitUntilGone` | Wait until a match disappears |
+| `ui.enterText` | Type into a text field |
+| `ui.readText` | Read visible text under a match |
+| `ui.selectOption` | Open a dropdown by `key`, then tap the item `text` |
+| `ui.confirmDialog` | Wait for `dialogType`, tap primary or secondary |
+| `ui.scrollUntilVisible` | Scroll until a match is visible |
+| `ui.drag` / `ui.swipe` | Pointer gestures |
+| `ui.longPress` / `ui.doubleTap` | Extra gestures |
+| `ui.hideKeyboard` | Unfocus the keyboard |
+| `ui.back` | Pop the current route |
+
 ## Find widgets
 
 `ui.tap`, `ui.enterText`, `ui.waitFor`, and the other `ui.*` actions accept:
@@ -75,9 +94,7 @@ flutter:
 `confirmDialog` needs `dialogType` and `primaryType` (and `secondaryType`
 when `button` is `secondary`).
 
-## Date params
-
-Step params can use relative dates:
+## Parameter interpolation
 
 | Expression | Result |
 | --- | --- |
@@ -85,6 +102,9 @@ Step params can use relative dates:
 | `$today+2d` | ISO date two days ahead |
 | `$today-1d.day` | Day-of-month number (no padding) |
 | `$today.year` | Current year |
+| `$vars.field` | Value extracted earlier in the flow |
+| `$steps[0].field` | Extracted field from step index `0` |
+| `$timestamp` | Run timestamp substituted in strings |
 
 Use `$today+2d.day` as `text` when tapping a calendar day cell.
 
@@ -97,6 +117,7 @@ UiDriver.registerWidgetType('PrimaryButton', (widget) => widget is PrimaryButton
 UiDriver.buttonTapResolver = (element) { /* return onPressed, or null */ };
 UiDriver.enabledTest = (element) => true;
 UiDriver.loaderTest = (widget) => widget is CircularProgressIndicator;
+UiDriver.dropdownButtonTest = (widget) => widget is MyDropdown;
 UiTextResolver.lookup = (key) => myLocalizations.lookup(key);
 ```
 
