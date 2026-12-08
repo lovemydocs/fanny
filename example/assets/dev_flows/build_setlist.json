@@ -15,6 +15,39 @@
           }
         },
         {
+          "id": "scroll_ember",
+          "name": "Scroll Ideas to Ember coda",
+          "action": "ui.scrollUntilVisible",
+          "params": {
+            "key": "ideaEmber",
+            "withinKey": "laneIdeas",
+            "direction": "down",
+            "timeoutSeconds": 20
+          }
+        },
+        {
+          "id": "drag_ember",
+          "name": "Drag Ember coda into setlist",
+          "action": "ui.drag",
+          "params": {
+            "fromKey": "ideaEmber",
+            "toKey": "laneSetlist",
+            "holdMs": 450,
+            "timeoutSeconds": 15
+          }
+        },
+        {
+          "id": "scroll_vinyl",
+          "name": "Scroll Ideas back to Vinyl dust",
+          "action": "ui.scrollUntilVisible",
+          "params": {
+            "key": "ideaVinyl",
+            "withinKey": "laneIdeas",
+            "direction": "up",
+            "timeoutSeconds": 20
+          }
+        },
+        {
           "id": "drag_vinyl",
           "name": "Drag Vinyl dust into setlist",
           "action": "ui.drag",
@@ -27,7 +60,7 @@
         },
         {
           "id": "scroll_note",
-          "name": "Scroll to show note",
+          "name": "Scroll page to show note",
           "action": "ui.scrollUntilVisible",
           "params": {
             "key": "noteField",
@@ -72,6 +105,17 @@
             "key": "liveLabel",
             "visible": true,
             "timeoutSeconds": 15
+          }
+        },
+        {
+          "id": "read_live",
+          "name": "Read Live label",
+          "action": "ui.readText",
+          "params": {
+            "key": "liveLabel"
+          },
+          "extract": {
+            "liveText": "text"
           }
         }
       ]

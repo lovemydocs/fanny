@@ -1,0 +1,34 @@
+{
+  "flows": [
+    {
+      "id": "load_catalog",
+      "name": "Load catalog (HTTP)",
+      "layer": "mw",
+      "description": "Fetches tonight's Ideas shelf over HTTP, then stamps the first title.",
+      "steps": [
+        {
+          "id": "fetch",
+          "name": "Fetch product catalog",
+          "action": "app.loadCatalog",
+          "params": {},
+          "extract": {
+            "count": "count",
+            "firstTitle": "firstTitle",
+            "source": "source"
+          }
+        },
+        {
+          "id": "stamp_first",
+          "name": "Stamp first title",
+          "action": "app.stamp",
+          "params": {
+            "label": "$vars.firstTitle"
+          },
+          "extract": {
+            "stamp": "stamp"
+          }
+        }
+      ]
+    }
+  ]
+}
