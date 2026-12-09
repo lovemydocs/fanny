@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:fanny/src/ui/flow_runner_scope.dart';
 import 'package:fanny/src/ui/fanny_palette.dart';
@@ -83,7 +84,19 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
     final state = cubit.state;
     final flowId = _flowIdFromState(state);
     if (flowId == null) return;
-    setState(() => _flowStateById[flowId] = state);
+    void apply() {
+      if (!mounted) return;
+      setState(() => _flowStateById[flowId] = state);
+    }
+
+    // adopt() from _ensureCubit can notify during build (theme builder).
+    final phase = SchedulerBinding.instance.schedulerPhase;
+    if (phase == SchedulerPhase.idle ||
+        phase == SchedulerPhase.postFrameCallbacks) {
+      apply();
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) => apply());
+    }
   }
 
   void _onHandoff() {
@@ -516,83 +529,111 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
 
   @override
   Widget build(BuildContext context) {
-    // Fanny paints with its own light paper surfaces. Do not inherit a dark
-    // host ThemeData or translucent status fills wash out over dark scaffolds.
-    final flowTheme = ThemeData(
-      useMaterial3: true,
-      brightness: Brightness.light,
-      scaffoldBackgroundColor: FannyPalette.paper,
-      colorScheme: ColorScheme.light(
-        primary: FannyTheme.primary,
-        onPrimary: FannyPalette.paper,
-        surface: FannyPalette.paper,
-        onSurface: FannyPalette.ink,
-      ),
-      dividerColor: FannyPalette.line,
-      appBarTheme: AppBarTheme(
-        backgroundColor: FannyPalette.paper,
-        foregroundColor: FannyPalette.ink,
-        elevation: 0,
-      ),
-    );
-
-    return Theme(
-      data: flowTheme,
-      child: Scaffold(
-        backgroundColor: FannyPalette.paper,
-        body: FlowRunnerScope(
-          cubit: _ensureCubit(),
-          child: FutureBuilder<List<FlowDefinition>>(
-            future: _loadFlows,
-            builder: (context, snapshot) {
-              if (snapshot.hasError) {
-                return Center(
-                  child: Text(
-                    'Failed to load flows: ${snapshot.error}',
-                    style: FannyStyles.bodySmall.copyWith(
-                      color: FannyPalette.warm,
-                    ),
-                  ),
-                );
-              }
-              if (!snapshot.hasData) {
-                return Center(
-                  child: SizedBox(
-                    width: 28,
-                    height: 28,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: FannyPalette.blue,
-                    ),
-                  ),
-                );
-              }
-              final flows = snapshot.data!;
-              return LayoutBuilder(
-                builder: (context, constraints) {
-                  final isNarrow = constraints.maxWidth < _narrowBreakpoint;
-                  if (isNarrow) {
-                    return _buildNarrowBody(context, flows);
-                  }
-                  return _buildWideBody(context, flows);
-                },
-              );
-            },
+    return FannyThemeBuilder(
+      builder: (context, preset) {
+        final isTerminal = preset == FannyThemePreset.terminal;
+        final onPrimary = isTerminal
+            ? FannyPalette.paper
+            : FannyPalette.paper;
+        final flowTheme = ThemeData(
+          useMaterial3: true,
+          brightness: FannyTheme.brightness,
+          scaffoldBackgroundColor: FannyPalette.paper,
+          colorScheme: ColorScheme(
+            brightness: FannyTheme.brightness,
+            primary: FannyTheme.primary,
+            onPrimary: onPrimary,
+            secondary: FannyTheme.primary,
+            onSecondary: onPrimary,
+            error: FannyPalette.warm,
+            onError: FannyPalette.paper,
+            surface: isTerminal ? FannyPalette.surface : FannyPalette.paper,
+            onSurface: FannyPalette.ink,
           ),
-        ),
-      ),
+          dividerColor: FannyPalette.line,
+          appBarTheme: AppBarTheme(
+            backgroundColor: FannyPalette.paper,
+            foregroundColor: FannyPalette.ink,
+            elevation: 0,
+          ),
+        );
+
+        return Theme(
+          data: flowTheme,
+          child: Scaffold(
+            backgroundColor: FannyPalette.paper,
+            body: FlowRunnerScope(
+              cubit: _ensureCubit(),
+              child: FutureBuilder<List<FlowDefinition>>(
+                future: _loadFlows,
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return Center(
+                      child: Text(
+                        'Failed to load flows: ${snapshot.error}',
+                        style: FannyStyles.bodySmall.copyWith(
+                          color: FannyPalette.warm,
+                        ),
+                      ),
+                    );
+                  }
+                  if (!snapshot.hasData) {
+                    return Center(
+                      child: SizedBox(
+                        width: isTerminal ? double.infinity : 28,
+                        height: isTerminal ? 2 : 28,
+                        child: isTerminal
+                            ? LinearProgressIndicator(
+                                minHeight: 2,
+                                color: FannyPalette.blue,
+                                backgroundColor: FannyPalette.line,
+                              )
+                            : CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: FannyPalette.blue,
+                              ),
+                      ),
+                    );
+                  }
+                  final flows = snapshot.data!;
+                  return LayoutBuilder(
+                    builder: (context, constraints) {
+                      final isNarrow =
+                          constraints.maxWidth < _narrowBreakpoint;
+                      if (isNarrow) {
+                        return _buildNarrowBody(context, flows);
+                      }
+                      return _buildWideBody(context, flows);
+                    },
+                  );
+                },
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
   Widget _buildWideBody(BuildContext context, List<FlowDefinition> flows) {
-    return Row(
+    return Column(
       children: [
-        SizedBox(width: 360, child: _buildFlowList(context, flows)),
-        const VerticalDivider(width: 1, thickness: 1),
+        const _RunnerChromeBar(narrow: false),
+        Divider(height: 1, color: FannyPalette.line),
         Expanded(
-          child: _selectedFlow == null
-              ? _EmptySelection(flowCount: flows.where((f) => !f.hidden).length)
-              : _buildExecutionPanel(context, compact: false),
+          child: Row(
+            children: [
+              SizedBox(width: 360, child: _buildFlowList(context, flows)),
+              VerticalDivider(width: 1, thickness: 1, color: FannyPalette.line),
+              Expanded(
+                child: _selectedFlow == null
+                    ? _EmptySelection(
+                        flowCount: flows.where((f) => !f.hidden).length,
+                      )
+                    : _buildExecutionPanel(context, compact: false),
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -603,16 +644,24 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
       return ColoredBox(
         color: FannyPalette.paper,
         child: SafeArea(
-          child: _buildExecutionPanel(
-            context,
-            compact: true,
-            onBack: () {
-              if (_isRunningAllFlows) {
-                setState(() => _selectedFlow = null);
-                return;
-              }
-              setState(() => _selectedFlow = null);
-            },
+          child: Column(
+            children: [
+              const _RunnerChromeBar(narrow: true),
+              Divider(height: 1, color: FannyPalette.line),
+              Expanded(
+                child: _buildExecutionPanel(
+                  context,
+                  compact: true,
+                  onBack: () {
+                    if (_isRunningAllFlows) {
+                      setState(() => _selectedFlow = null);
+                      return;
+                    }
+                    setState(() => _selectedFlow = null);
+                  },
+                ),
+              ),
+            ],
           ),
         ),
       );
@@ -641,12 +690,13 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
                       ),
                     ),
                   ),
+                  const FannyThemeSwitcher(),
                 ],
               ),
             ),
           ),
         ),
-        const Divider(height: 1),
+        Divider(height: 1, color: FannyPalette.line),
         Expanded(child: _buildFlowList(context, flows)),
       ],
     );
@@ -717,6 +767,41 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
   }
 }
 
+class _RunnerChromeBar extends StatelessWidget {
+  const _RunnerChromeBar({required this.narrow});
+
+  final bool narrow;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: FannyPalette.paper,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(narrow ? 8 : 12, 8, 12, 8),
+          child: Row(
+            children: [
+              if (!narrow)
+                Text(
+                  'Fanny',
+                  style: FannyStyles.captionStrong.copyWith(
+                    color: FannyPalette.muted,
+                    fontSize: 11,
+                    letterSpacing: 0.4,
+                  ),
+                ),
+              if (!narrow) const Spacer(),
+              if (narrow) const Spacer(),
+              const FannyThemeSwitcher(),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _EmptySelection extends StatelessWidget {
   final int flowCount;
 
@@ -724,6 +809,18 @@ class _EmptySelection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (FannyTheme.isTerminal) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Text(
+            'Select a flow · $flowCount available',
+            textAlign: TextAlign.center,
+            style: FannyStyles.proseSmall.copyWith(color: FannyPalette.muted),
+          ),
+        ),
+      );
+    }
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),

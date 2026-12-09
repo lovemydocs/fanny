@@ -353,10 +353,16 @@ class _Header extends StatelessWidget {
               text: runAllTotal != null ? 'Stop all' : 'Stop',
               icon: Icons.stop,
               filled: false,
+              keycap: 's',
               onPressed: onStop,
             )
           else
-            FannyAction(text: 'Run', icon: Icons.play_arrow, onPressed: onRun),
+            FannyAction(
+              text: 'Run',
+              icon: Icons.play_arrow,
+              keycap: 'r',
+              onPressed: onRun,
+            ),
         ],
       ),
     );
@@ -373,7 +379,7 @@ class _HeaderWriteBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(FannyTheme.radiusPill),
         border: Border.all(color: color.withValues(alpha: 0.35)),
       ),
       child: Text(

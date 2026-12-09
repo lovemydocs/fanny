@@ -1,3 +1,13 @@
+## 0.5.27
+
+- Optional `terminal` theme preset (Catppuccin Mocha, TUI chrome) beside
+  the default `paper` look. Switch with Paper | Terminal in the runner;
+  choice lasts for the session only.
+- `FannyTheme` adds `surface`, `inset`, chrome tokens, and
+  `FannyTheme.setPreset` / `presetNotifier` for live rebuilds.
+- Console and HUD follow the active preset; host `apply` colors remain
+  the paper snapshot.
+
 ## 0.5.26
 
 - Flow list rows have a leading checkbox (on by default). Run All and
