@@ -1,3 +1,10 @@
+## 0.5.26
+
+- Flow list rows have a leading checkbox (on by default). Run All and
+  Run failed only launch the checked flows, so a batch can skip ones
+  the user unchecked. Manual flows stay off until filters narrow or
+  the user checks them.
+
 ## 0.5.25
 
 - `suspendOverlays` removes the HUD only when the scheduler is idle, or
