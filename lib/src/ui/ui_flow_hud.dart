@@ -369,78 +369,90 @@ class _HudChipState extends State<_HudChip> {
     final hasBatchIssues = widget.batchIssues.isNotEmpty;
     final stepProgress = _stepProgress(state, displayFlow);
     final statusIcon = _statusIcon(state);
-    final surface = FannyPalette.ink.withValues(alpha: widget.surfaceAlpha);
-    final border = Border.all(
-      color: FannyPalette.paper.withValues(alpha: 0.22),
-    );
 
-    return SizedBox(
-      width: width,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (_expanded) ...[
-            if (hasBatchIssues) ...[
-              _BatchIssuesPanel(
-                issues: widget.batchIssues,
-                maxHeight: _issuesMaxHeight,
-                width: width,
-              ),
-              const SizedBox(height: 8),
-            ],
-            _StepsPanel(
-              flow: displayFlow,
-              state: state,
-              maxHeight: widget.panelMaxHeight,
-              width: width,
-              surfaceAlpha: widget.surfaceAlpha,
-            ),
-            _Filmstrip(
-              flow: displayFlow,
-              state: state,
-              width: width,
-              surfaceAlpha: widget.surfaceAlpha,
-            ),
-            const SizedBox(height: 8),
-          ],
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: surface,
-              borderRadius: BorderRadius.circular(16),
-              border: border,
-              boxShadow: [
-                BoxShadow(
-                  color: FannyPalette.ink.withValues(alpha: 0.18),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
+    return FannyThemeBuilder(
+      builder: (context, preset) {
+        final isTerminal = preset == FannyThemePreset.terminal;
+        final surface = FannyPalette.overlaySurface.withValues(
+          alpha: widget.surfaceAlpha,
+        );
+        final fg = FannyPalette.overlayForeground;
+        final radius = isTerminal ? FannyTheme.radius : 16.0;
+        final border = Border.all(
+          color: isTerminal
+              ? FannyPalette.line
+              : fg.withValues(alpha: 0.22),
+        );
+
+        return SizedBox(
+          width: width,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_expanded) ...[
+                if (hasBatchIssues) ...[
+                  _BatchIssuesPanel(
+                    issues: widget.batchIssues,
+                    maxHeight: _issuesMaxHeight,
+                    width: width,
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                _StepsPanel(
+                  flow: displayFlow,
+                  state: state,
+                  maxHeight: widget.panelMaxHeight,
+                  width: width,
+                  surfaceAlpha: widget.surfaceAlpha,
                 ),
+                _Filmstrip(
+                  flow: displayFlow,
+                  state: state,
+                  width: width,
+                  surfaceAlpha: widget.surfaceAlpha,
+                ),
+                const SizedBox(height: 8),
               ],
-            ),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(8, 10, 6, 10),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onPanUpdate: (details) {
-                          widget.onDragDelta(details.delta);
-                        },
-                        child: SizedBox(
-                          width: 28,
-                          height: 40,
-                          child: Icon(
-                            Icons.drag_indicator,
-                            size: 20,
-                            color: FannyPalette.paper.withValues(alpha: 0.75),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: surface,
+                  borderRadius: BorderRadius.circular(radius),
+                  border: border,
+                  boxShadow: isTerminal
+                      ? null
+                      : [
+                          BoxShadow(
+                            color: FannyPalette.ink.withValues(alpha: 0.18),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
                           ),
-                        ),
-                      ),
+                        ],
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 10, 6, 10),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onPanUpdate: (details) {
+                              widget.onDragDelta(details.delta);
+                            },
+                            child: SizedBox(
+                              width: 28,
+                              height: 40,
+                              child: Icon(
+                                Icons.drag_indicator,
+                                size: 20,
+                                color: fg.withValues(alpha: 0.75),
+                              ),
+                            ),
+                          ),
                       Expanded(
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
@@ -487,7 +499,7 @@ class _HudChipState extends State<_HudChip> {
                                                   children: [
                                                     Icon(
                                                       statusIcon,
-                                                      color: FannyPalette.paper,
+                                                      color: fg,
                                                       size: 18,
                                                     ),
                                                     const SizedBox(width: 8),
@@ -500,9 +512,7 @@ class _HudChipState extends State<_HudChip> {
                                                         style: FannyStyles
                                                             .bodySmall
                                                             .copyWith(
-                                                              color:
-                                                                  FannyPalette
-                                                                      .paper,
+                                                              color: fg,
                                                               fontWeight:
                                                                   FontWeight
                                                                       .w600,
@@ -522,10 +532,9 @@ class _HudChipState extends State<_HudChip> {
                                                       _expanded
                                                           ? Icons.expand_more
                                                           : Icons.expand_less,
-                                                      color: FannyPalette.paper
-                                                          .withValues(
-                                                            alpha: 0.85,
-                                                          ),
+                                                      color: fg.withValues(
+                                                        alpha: 0.85,
+                                                      ),
                                                       size: 18,
                                                     ),
                                                   ],
@@ -538,11 +547,9 @@ class _HudChipState extends State<_HudChip> {
                                                       TextOverflow.ellipsis,
                                                   style: FannyStyles.bodySmall
                                                       .copyWith(
-                                                        color: FannyPalette
-                                                            .paper
-                                                            .withValues(
-                                                              alpha: 0.92,
-                                                            ),
+                                                        color: fg.withValues(
+                                                          alpha: 0.92,
+                                                        ),
                                                         fontWeight:
                                                             FontWeight.w500,
                                                         fontSize: 11,
@@ -560,12 +567,9 @@ class _HudChipState extends State<_HudChip> {
                                                           color: hasBatchIssues
                                                               ? FannyPalette
                                                                     .warm
-                                                              : FannyPalette
-                                                                    .paper
-                                                                    .withValues(
-                                                                      alpha:
-                                                                          0.72,
-                                                                    ),
+                                                              : fg.withValues(
+                                                                  alpha: 0.72,
+                                                                ),
                                                           fontWeight:
                                                               hasBatchIssues
                                                               ? FontWeight.w600
@@ -641,11 +645,9 @@ class _HudChipState extends State<_HudChip> {
                         borderRadius: BorderRadius.circular(2),
                         child: LinearProgressIndicator(
                           value: stepProgress,
-                          minHeight: 3,
-                          backgroundColor: FannyPalette.paper.withValues(
-                            alpha: 0.24,
-                          ),
-                          color: FannyPalette.paper,
+                          minHeight: isTerminal ? 2 : 3,
+                          backgroundColor: fg.withValues(alpha: 0.24),
+                          color: isTerminal ? FannyPalette.blue : fg,
                         ),
                       ),
                     ),
@@ -656,6 +658,8 @@ class _HudChipState extends State<_HudChip> {
           ),
         ],
       ),
+        );
+      },
     );
   }
 
@@ -797,18 +801,24 @@ class _BatchIssuesPanel extends StatelessWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: FannyPalette.warmSoft,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(
+              FannyTheme.isTerminal ? FannyTheme.radius : 16,
+            ),
             border: Border.all(color: FannyPalette.warm.withValues(alpha: 0.5)),
-            boxShadow: [
-              BoxShadow(
-                color: FannyPalette.ink.withValues(alpha: 0.12),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ],
+            boxShadow: FannyTheme.useElevation
+                ? [
+                    BoxShadow(
+                      color: FannyPalette.ink.withValues(alpha: 0.12),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ]
+                : null,
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(
+              FannyTheme.isTerminal ? FannyTheme.radius : 16,
+            ),
             child: ListView.builder(
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
               shrinkWrap: true,
@@ -917,17 +927,18 @@ class _BatchBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final fg = FannyPalette.overlayForeground;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: FannyPalette.paper.withValues(alpha: 0.16),
-        borderRadius: BorderRadius.circular(8),
+        color: fg.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(FannyTheme.radius),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
         child: Text(
           label,
           style: FannyStyles.bodySmall.copyWith(
-            color: FannyPalette.paper,
+            color: fg,
             fontWeight: FontWeight.w600,
             fontSize: 10,
           ),
@@ -1150,8 +1161,8 @@ class _HudIconButton extends StatelessWidget {
         icon: Icon(
           icon,
           color: muted
-              ? FannyPalette.paper.withValues(alpha: 0.5)
-              : FannyPalette.paper,
+              ? FannyPalette.overlayForeground.withValues(alpha: 0.5)
+              : FannyPalette.overlayForeground,
           size: 20,
         ),
       ),
@@ -1189,9 +1200,17 @@ class _Filmstrip extends StatelessWidget {
         height: 72,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: FannyPalette.paper.withValues(alpha: surfaceAlpha),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: FannyPalette.ink.withValues(alpha: 0.12)),
+            color: FannyTheme.isTerminal
+                ? FannyPalette.surface.withValues(alpha: surfaceAlpha)
+                : FannyPalette.paper.withValues(alpha: surfaceAlpha),
+            borderRadius: BorderRadius.circular(
+              FannyTheme.isTerminal ? FannyTheme.radius : 12,
+            ),
+            border: Border.all(
+              color: FannyTheme.isTerminal
+                  ? FannyPalette.line
+                  : FannyPalette.ink.withValues(alpha: 0.12),
+            ),
           ),
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
@@ -1323,19 +1342,31 @@ class _StepsPanelState extends State<_StepsPanel> {
         constraints: BoxConstraints(maxHeight: widget.maxHeight),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: FannyPalette.paper.withValues(alpha: widget.surfaceAlpha),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: FannyPalette.ink.withValues(alpha: 0.12)),
-            boxShadow: [
-              BoxShadow(
-                color: FannyPalette.ink.withValues(alpha: 0.12),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ],
+            color: FannyTheme.isTerminal
+                ? FannyPalette.surface.withValues(alpha: widget.surfaceAlpha)
+                : FannyPalette.paper.withValues(alpha: widget.surfaceAlpha),
+            borderRadius: BorderRadius.circular(
+              FannyTheme.isTerminal ? FannyTheme.radius : 16,
+            ),
+            border: Border.all(
+              color: FannyTheme.isTerminal
+                  ? FannyPalette.line
+                  : FannyPalette.ink.withValues(alpha: 0.12),
+            ),
+            boxShadow: FannyTheme.useElevation
+                ? [
+                    BoxShadow(
+                      color: FannyPalette.ink.withValues(alpha: 0.12),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ]
+                : null,
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(
+              FannyTheme.isTerminal ? FannyTheme.radius : 16,
+            ),
             child: ListView.builder(
               controller: _controller,
               primary: false,

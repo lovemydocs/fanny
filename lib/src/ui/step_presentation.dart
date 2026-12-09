@@ -693,14 +693,18 @@ class StepScrollableCodeBlock extends StatelessWidget {
               width: double.infinity,
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: FannyPalette.line.withValues(alpha: 0.35),
-                borderRadius: BorderRadius.circular(8),
+                color: FannyTheme.isTerminal
+                    ? FannyPalette.inset
+                    : FannyPalette.line.withValues(alpha: 0.35),
+                borderRadius: BorderRadius.circular(FannyTheme.radius),
+                border: FannyTheme.isTerminal
+                    ? Border.all(color: FannyPalette.line)
+                    : null,
               ),
               child: SingleChildScrollView(
                 child: SelectableText(
                   content,
-                  style: FannyStyles.bodySmall.copyWith(
-                    fontFamily: 'monospace',
+                  style: FannyStyles.mono.copyWith(
                     fontSize: 11,
                     color: textColor ?? FannyPalette.ink,
                   ),

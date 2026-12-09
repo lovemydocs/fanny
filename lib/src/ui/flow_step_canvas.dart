@@ -396,8 +396,8 @@ class _StatusLegend extends StatelessWidget {
 
     return Material(
       color: FannyPalette.paper,
-      elevation: 1,
-      borderRadius: BorderRadius.circular(8),
+      elevation: FannyTheme.useElevation ? 1 : 0,
+      borderRadius: BorderRadius.circular(FannyTheme.radius),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         child: scrollable
@@ -453,11 +453,11 @@ class _FitAllButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: FannyPalette.paper,
-      elevation: 1,
-      borderRadius: BorderRadius.circular(8),
+      elevation: FannyTheme.useElevation ? 1 : 0,
+      borderRadius: BorderRadius.circular(FannyTheme.radius),
       child: InkWell(
         onTap: onPressed,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(FannyTheme.radius),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           child: Row(
@@ -508,8 +508,8 @@ class _FlowMinimap extends StatelessWidget {
       message: 'Jump to step',
       child: Material(
         color: FannyPalette.paper.withValues(alpha: 0.94),
-        elevation: 2,
-        borderRadius: BorderRadius.circular(8),
+        elevation: FannyTheme.useElevation ? 2 : 0,
+        borderRadius: BorderRadius.circular(FannyTheme.radius),
         clipBehavior: Clip.antiAlias,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -775,16 +775,16 @@ class _StepNode extends StatelessWidget {
 
     return Material(
       color: background,
-      elevation: selected ? 1 : 0,
-      borderRadius: BorderRadius.circular(10),
+      elevation: selected && FannyTheme.useElevation ? 1 : 0,
+      borderRadius: BorderRadius.circular(FannyTheme.radiusCompact),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(FannyTheme.radiusCompact),
         child: Container(
           width: 300,
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(FannyTheme.radiusCompact),
             border: Border.all(color: borderColor, width: selected ? 2 : 1),
           ),
           child: Column(
