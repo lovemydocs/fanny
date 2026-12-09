@@ -1,3 +1,9 @@
+## 0.5.12
+
+- HUD: translucent card (alpha 0.62), drag handle to move it, smaller
+  on compact screens and collapsed by default on mobile. Still ignored
+  by finders and hit-tests via `hudHitTestToken`.
+
 ## 0.5.11
 
 - Example: no page scroll between lanes and publish; room dropdown;
