@@ -317,9 +317,6 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
     final passed = results.where((r) => r.kind == _SummaryKind.passed).length;
     final failed = results.where((r) => r.kind == _SummaryKind.failed).length;
     final blocked = results.where((r) => r.kind == _SummaryKind.blocked).length;
-    final issues = results
-        .where((r) => r.kind != _SummaryKind.passed)
-        .toList(growable: false);
     final copyText = _formatRunAllSummaryCopy(
       passed: passed,
       failed: failed,
@@ -357,7 +354,7 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
           passed: passed,
           failed: failed,
           blocked: blocked,
-          issues: issues,
+          results: results,
           stoppedAfter: stoppedAfter,
           total: total,
           elapsed: elapsed,
@@ -433,7 +430,20 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
         _SummaryKind.blocked => 'BLOCKED',
         _SummaryKind.stopped => 'STOPPED',
       };
-      buffer.writeln('[$label] ${result.flowName}: ${result.message}');
+      final meta = [
+        result.layerLabel,
+        result.domain,
+        '${result.stepTotal} steps',
+        if (result.duration != null) _formatRunElapsed(result.duration!),
+      ].join(' · ');
+      buffer.writeln('[$label] ${result.flowName} ($meta)');
+      if (result.kind != _SummaryKind.passed) {
+        final detail = [
+          if (result.failedStepName != null) result.failedStepName!,
+          result.message,
+        ].join(' · ');
+        buffer.writeln('  $detail');
+      }
     }
     return buffer.toString().trimRight();
   }
@@ -751,57 +761,140 @@ class _FlowRunSummary {
   final FlowDefinition flow;
   final FlowRunnerState? state;
   final String flowName;
+  final String domain;
+  final String layerLabel;
   final _SummaryKind kind;
   final String message;
+  final String? failedStepName;
+  final int okCount;
+  final int flakyCount;
+  final int failedCount;
+  final int blockedCount;
+  final int skippedCount;
+  final int stepTotal;
+  final Duration? duration;
 
   const _FlowRunSummary({
     required this.flow,
     required this.state,
     required this.flowName,
+    required this.domain,
+    required this.layerLabel,
     required this.kind,
     required this.message,
+    this.failedStepName,
+    this.okCount = 0,
+    this.flakyCount = 0,
+    this.failedCount = 0,
+    this.blockedCount = 0,
+    this.skippedCount = 0,
+    this.stepTotal = 0,
+    this.duration,
   });
 
   factory _FlowRunSummary.fromState(
     FlowDefinition flow,
     FlowRunnerState state,
   ) {
-    if (state is FlowRunnerStateError) {
-      return _FlowRunSummary(
-        flow: flow,
-        state: state,
-        flowName: flow.name,
-        kind: _SummaryKind.failed,
-        message: state.errorMessage,
-      );
-    }
-
     final steps = switch (state) {
+      FlowRunnerStateError(completedSteps: final s) => s,
       FlowRunnerStateFlowCompleted(completedSteps: final s) => s,
       FlowRunnerStateStepCompleted(completedSteps: final s) => s,
       FlowRunnerStateRunning(completedSteps: final s) => s,
       _ => const <StepResult>[],
     };
 
-    final blocked = steps.where((s) => s.outcome == StepOutcome.blocked);
-    if (blocked.isNotEmpty) {
+    var ok = 0;
+    var flaky = 0;
+    var failedN = 0;
+    var blockedN = 0;
+    var skipped = 0;
+    var elapsedMs = 0;
+    for (final step in steps) {
+      switch (step.outcome) {
+        case StepOutcome.success:
+          ok++;
+        case StepOutcome.flaky:
+          flaky++;
+        case StepOutcome.failed:
+          failedN++;
+        case StepOutcome.blocked:
+          blockedN++;
+        case StepOutcome.skipped:
+          skipped++;
+      }
+      final d = step.duration;
+      if (d != null) elapsedMs += d.inMilliseconds;
+    }
+    final duration = elapsedMs > 0 ? Duration(milliseconds: elapsedMs) : null;
+    final layerLabel = flow.layer == FlowLayer.ui ? 'UI' : 'Network';
+
+    String? stepNameAt(int index) {
+      if (index < 0 || index >= flow.steps.length) return null;
+      return flow.steps[index].name;
+    }
+
+    if (state is FlowRunnerStateError) {
       return _FlowRunSummary(
         flow: flow,
         state: state,
         flowName: flow.name,
+        domain: flow.domain,
+        layerLabel: layerLabel,
+        kind: _SummaryKind.failed,
+        message: state.errorMessage,
+        failedStepName: stepNameAt(state.failedStepIndex),
+        okCount: ok,
+        flakyCount: flaky,
+        failedCount: failedN > 0 ? failedN : 1,
+        blockedCount: blockedN,
+        skippedCount: skipped,
+        stepTotal: flow.steps.length,
+        duration: duration,
+      );
+    }
+
+    final blocked = steps.where((s) => s.outcome == StepOutcome.blocked);
+    if (blocked.isNotEmpty) {
+      final index = steps.indexWhere((s) => s.outcome == StepOutcome.blocked);
+      return _FlowRunSummary(
+        flow: flow,
+        state: state,
+        flowName: flow.name,
+        domain: flow.domain,
+        layerLabel: layerLabel,
         kind: _SummaryKind.blocked,
         message: blocked.first.errorMessage ?? 'Blocked',
+        failedStepName: stepNameAt(index),
+        okCount: ok,
+        flakyCount: flaky,
+        failedCount: failedN,
+        blockedCount: blockedN,
+        skippedCount: skipped,
+        stepTotal: flow.steps.length,
+        duration: duration,
       );
     }
 
     final failed = steps.where((s) => s.outcome == StepOutcome.failed);
     if (failed.isNotEmpty) {
+      final index = steps.indexWhere((s) => s.outcome == StepOutcome.failed);
       return _FlowRunSummary(
         flow: flow,
         state: state,
         flowName: flow.name,
+        domain: flow.domain,
+        layerLabel: layerLabel,
         kind: _SummaryKind.failed,
         message: failed.first.errorMessage ?? 'Failed',
+        failedStepName: stepNameAt(index),
+        okCount: ok,
+        flakyCount: flaky,
+        failedCount: failedN,
+        blockedCount: blockedN,
+        skippedCount: skipped,
+        stepTotal: flow.steps.length,
+        duration: duration,
       );
     }
 
@@ -811,8 +904,17 @@ class _FlowRunSummary {
         flow: flow,
         state: state,
         flowName: flow.name,
+        domain: flow.domain,
+        layerLabel: layerLabel,
         kind: _SummaryKind.stopped,
         message: 'Stopped by user',
+        okCount: ok,
+        flakyCount: flaky,
+        failedCount: failedN,
+        blockedCount: blockedN,
+        skippedCount: skipped,
+        stepTotal: flow.steps.length,
+        duration: duration,
       );
     }
 
@@ -820,8 +922,17 @@ class _FlowRunSummary {
       flow: flow,
       state: state,
       flowName: flow.name,
+      domain: flow.domain,
+      layerLabel: layerLabel,
       kind: _SummaryKind.passed,
       message: 'Passed',
+      okCount: ok,
+      flakyCount: flaky,
+      failedCount: failedN,
+      blockedCount: blockedN,
+      skippedCount: skipped,
+      stepTotal: flow.steps.length,
+      duration: duration,
     );
   }
 }
@@ -830,7 +941,7 @@ class _RunAllSummaryBody extends StatelessWidget {
   final int passed;
   final int failed;
   final int blocked;
-  final List<_FlowRunSummary> issues;
+  final List<_FlowRunSummary> results;
   final int? stoppedAfter;
   final int total;
   final Duration? elapsed;
@@ -839,7 +950,7 @@ class _RunAllSummaryBody extends StatelessWidget {
     required this.passed,
     required this.failed,
     required this.blocked,
-    required this.issues,
+    required this.results,
     required this.stoppedAfter,
     required this.total,
     this.elapsed,
@@ -847,105 +958,111 @@ class _RunAllSummaryBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final allPassed = issues.isEmpty && failed == 0 && blocked == 0;
-    final (verdictIcon, verdictColor, verdictBg, verdictText) = allPassed
-        ? (
-            Icons.check_circle_rounded,
-            FannyPalette.green,
-            FannyPalette.green.withValues(alpha: 0.12),
-            'All runnable flows passed.',
-          )
+    final allPassed = failed == 0 && blocked == 0;
+    final hasStopped = results.any((r) => r.kind == _SummaryKind.stopped);
+    final (verdictIcon, verdictColor, verdictText) = allPassed && !hasStopped
+        ? (Icons.check_circle_rounded, FannyPalette.green, 'All passed')
         : failed > 0
         ? (
             Icons.error_rounded,
             FannyPalette.warm,
-            FannyPalette.warmSoft,
-            '$failed flow${failed == 1 ? '' : 's'} failed.',
+            '$failed failed',
           )
+        : hasStopped
+        ? (Icons.pause_circle_filled_rounded, FannyPalette.muted, 'Stopped')
         : (
             Icons.block_rounded,
-            FannyPalette.ink,
-            FannyPalette.lemon,
-            '$blocked flow${blocked == 1 ? '' : 's'} blocked.',
+            FannyPalette.warning,
+            '$blocked blocked',
           );
+
+    final metaParts = <String>[
+      if (elapsed != null)
+        _FlowRunnerPageState._formatRunElapsed(elapsed!),
+      if (stoppedAfter != null) '$stoppedAfter of $total',
+      '${results.length} flow${results.length == 1 ? '' : 's'}',
+    ];
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (stoppedAfter != null) ...[
-          _SummaryBanner(
-            icon: Icons.pause_circle_filled_rounded,
-            color: FannyPalette.muted,
-            background: FannyPalette.line,
-            text: 'Stopped after $stoppedAfter of $total.',
-          ),
-          const SizedBox(height: 16),
-        ],
         Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
+            Icon(verdictIcon, color: verdictColor, size: 22),
+            const SizedBox(width: 8),
             Expanded(
-              child: _SummaryStatCard(
-                label: 'Passed',
-                count: passed,
-                color: FannyPalette.green,
-                background: FannyPalette.green.withValues(alpha: 0.12),
-                icon: Icons.check_circle_outline_rounded,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _SummaryStatCard(
-                label: 'Failed',
-                count: failed,
-                color: FannyPalette.warm,
-                background: FannyPalette.warmSoft,
-                icon: Icons.cancel_outlined,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _SummaryStatCard(
-                label: 'Blocked',
-                count: blocked,
-                color: FannyPalette.ink,
-                background: FannyPalette.lemon,
-                icon: Icons.block_flipped,
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: verdictText,
+                      style: FannyStyles.title.copyWith(color: verdictColor),
+                    ),
+                    if (metaParts.isNotEmpty)
+                      TextSpan(
+                        text: '  ·  ${metaParts.join(' · ')}',
+                        style: FannyStyles.caption.copyWith(
+                          color: FannyPalette.muted,
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 16),
-        _SummaryBanner(
-          icon: verdictIcon,
-          color: verdictColor,
-          background: verdictBg,
-          text: verdictText,
+        const SizedBox(height: 8),
+        Text.rich(
+          TextSpan(
+            style: FannyStyles.bodySmall.copyWith(color: FannyPalette.muted),
+            children: [
+              TextSpan(
+                text: '$passed',
+                style: TextStyle(
+                  color: FannyPalette.green,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const TextSpan(text: ' passed  ·  '),
+              TextSpan(
+                text: '$failed',
+                style: TextStyle(
+                  color: failed > 0 ? FannyPalette.warm : FannyPalette.muted,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const TextSpan(text: ' failed  ·  '),
+              TextSpan(
+                text: '$blocked',
+                style: TextStyle(
+                  color: blocked > 0
+                      ? FannyPalette.warning
+                      : FannyPalette.muted,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const TextSpan(text: ' blocked'),
+            ],
+          ),
         ),
-        if (elapsed != null) ...[
-          const SizedBox(height: 12),
-          _SummaryBanner(
-            icon: Icons.timer_outlined,
-            color: FannyPalette.ink,
-            background: FannyPalette.paper,
-            text: 'Elapsed ${_FlowRunnerPageState._formatRunElapsed(elapsed!)}',
-          ),
-        ],
-        if (issues.isNotEmpty) ...[
-          const SizedBox(height: 24),
-          Text(
-            'Issues',
-            style: FannyStyles.title.copyWith(color: FannyPalette.ink),
-          ),
-          const SizedBox(height: 12),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 280),
+        if (results.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          // AlertDialog measures intrinsic height; a bare shrink-wrap
+          // ListView cannot answer that. Bound the viewport instead.
+          SizedBox(
+            width: double.maxFinite,
+            height: (results.length * 72.0).clamp(56.0, 320.0),
             child: ListView.separated(
-              shrinkWrap: true,
-              itemCount: issues.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 12),
+              itemCount: results.length,
+              separatorBuilder: (_, __) => Divider(
+                height: 1,
+                thickness: 1,
+                color: FannyPalette.line.withValues(alpha: 0.85),
+              ),
               itemBuilder: (context, index) {
-                return _SummaryIssueTile(issue: issues[index]);
+                return _SummaryFlowRow(result: results[index]);
               },
             ),
           ),
@@ -955,178 +1072,106 @@ class _RunAllSummaryBody extends StatelessWidget {
   }
 }
 
-class _SummaryBanner extends StatelessWidget {
-  const _SummaryBanner({
-    required this.icon,
-    required this.color,
-    required this.background,
-    required this.text,
-  });
+class _SummaryFlowRow extends StatelessWidget {
+  final _FlowRunSummary result;
 
-  final IconData icon;
-  final Color color;
-  final Color background;
-  final String text;
+  const _SummaryFlowRow({required this.result});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
+    final (icon, color) = switch (result.kind) {
+      _SummaryKind.passed => (
+        Icons.check_circle_outline_rounded,
+        FannyPalette.green,
       ),
+      _SummaryKind.failed => (Icons.cancel_outlined, FannyPalette.warm),
+      _SummaryKind.blocked => (Icons.block_flipped, FannyPalette.warning),
+      _SummaryKind.stopped => (
+        Icons.pause_circle_outline_rounded,
+        FannyPalette.muted,
+      ),
+    };
+
+    final trailing = [
+      if (result.stepTotal > 0)
+        '${result.stepTotal} '
+        'step${result.stepTotal == 1 ? '' : 's'}',
+      if (result.duration != null)
+        _FlowRunnerPageState._formatRunElapsed(result.duration!),
+    ].join(' · ');
+
+    final detail = result.kind == _SummaryKind.passed
+        ? null
+        : [
+            if (result.failedStepName != null) result.failedStepName!,
+            result.message,
+          ].join(' · ');
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: color, size: 20),
-          const SizedBox(width: 12),
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Icon(icon, size: 16, color: color),
+          ),
+          const SizedBox(width: 8),
           Expanded(
-            child: Text(
-              text,
-              style: FannyStyles.bodyMedium.copyWith(color: color),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SummaryStatCard extends StatelessWidget {
-  final String label;
-  final int count;
-  final Color color;
-  final Color background;
-  final IconData icon;
-
-  const _SummaryStatCard({
-    required this.label,
-    required this.count,
-    required this.color,
-    required this.background,
-    required this.icon,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, color: color, size: 18),
-          const SizedBox(height: 8),
-          Text('$count', style: FannyStyles.headline.copyWith(color: color)),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            style: FannyStyles.caption.copyWith(
-              color: FannyPalette.ink.withValues(alpha: 0.72),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SummaryIssueTile extends StatelessWidget {
-  final _FlowRunSummary issue;
-
-  const _SummaryIssueTile({required this.issue});
-
-  @override
-  Widget build(BuildContext context) {
-    final isFailed = issue.kind == _SummaryKind.failed;
-    final isStopped = issue.kind == _SummaryKind.stopped;
-    final accent = isFailed
-        ? FannyPalette.warm
-        : isStopped
-        ? FannyPalette.muted
-        : FannyPalette.warning;
-    final background = isFailed
-        ? FannyPalette.warmSoft
-        : isStopped
-        ? FannyPalette.line
-        : FannyPalette.lemon;
-    final label = isFailed
-        ? 'Failed'
-        : isStopped
-        ? 'Stopped'
-        : 'Blocked';
-    final icon = isFailed
-        ? Icons.cancel_outlined
-        : isStopped
-        ? Icons.pause_circle_outline_rounded
-        : Icons.block_flipped;
-
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: accent.withValues(alpha: 0.35)),
-      ),
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(
-              width: 4,
-              decoration: BoxDecoration(
-                color: accent,
-                borderRadius: const BorderRadius.horizontal(
-                  left: Radius.circular(8),
-                ),
-              ),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   children: [
-                    Row(
-                      children: [
-                        Icon(icon, size: 16, color: accent),
-                        const SizedBox(width: 8),
-                        Text(
-                          label.toUpperCase(),
-                          style: FannyStyles.captionStrong.copyWith(
-                            color: accent,
-                            letterSpacing: 0.4,
-                          ),
+                    Expanded(
+                      child: Text(
+                        result.flowName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: FannyStyles.bodySmall.copyWith(
+                          color: FannyPalette.ink,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      issue.flowName,
-                      style: FannyStyles.title.copyWith(
-                        color: FannyPalette.ink,
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    SelectableText(
-                      issue.message,
-                      style: FannyStyles.caption.copyWith(
-                        color: FannyPalette.ink.withValues(alpha: 0.85),
+                    if (trailing.isNotEmpty) ...[
+                      const SizedBox(width: 8),
+                      Text(
+                        trailing,
+                        style: FannyStyles.caption.copyWith(
+                          color: FannyPalette.muted,
+                        ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
-              ),
+                const SizedBox(height: 2),
+                Text(
+                  '${result.layerLabel} · ${result.domain}'
+                  '${result.okCount + result.flakyCount > 0 ? ' · ${result.okCount + result.flakyCount} ok' : ''}'
+                  '${result.flakyCount > 0 ? ' · ${result.flakyCount} flaky' : ''}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: FannyStyles.caption.copyWith(
+                    color: FannyPalette.muted,
+                  ),
+                ),
+                if (detail != null && detail.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  SelectableText(
+                    detail,
+                    maxLines: 2,
+                    style: FannyStyles.caption.copyWith(
+                      color: color.withValues(alpha: 0.95),
+                      height: 1.3,
+                    ),
+                  ),
+                ],
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

@@ -1,3 +1,9 @@
+## 0.5.14
+
+- Run All summary dialog is denser: no color stat cards, one verdict
+  line with elapsed, and a compact list of every flow with layer,
+  domain, step counts, duration, and failure detail.
+
 ## 0.5.13
 
 - Example: `app.resetBoard` waits for frames and clears Setlist before

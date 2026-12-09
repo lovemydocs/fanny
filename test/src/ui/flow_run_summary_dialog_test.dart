@@ -12,6 +12,7 @@ void main() {
       id: 'desk',
       name: 'Book desk',
       layer: FlowLayer.ui,
+      domain: 'board',
       steps: const [
         FlowStep(id: 'open', name: 'Open', action: 'ui.tap', params: {}),
       ],
@@ -19,7 +20,13 @@ void main() {
     UiFlowHandoff.openWithBatch({
       flow.id: FlowRunnerState.flowCompleted(
         flow: flow,
-        completedSteps: const [],
+        completedSteps: [
+          StepResult(
+            rawResult: const {'status': 'ok'},
+            extracted: const {},
+            duration: const Duration(milliseconds: 420),
+          ),
+        ],
       ),
     }, elapsed: const Duration(seconds: 12));
 
@@ -27,7 +34,11 @@ void main() {
     await tester.pump();
 
     expect(find.text('Run All summary'), findsOneWidget);
-    expect(find.text('Elapsed 12s'), findsOneWidget);
-    expect(find.text('All runnable flows passed.'), findsOneWidget);
+    expect(find.textContaining('All passed'), findsOneWidget);
+    expect(find.textContaining('12s'), findsOneWidget);
+    expect(find.textContaining('1 passed'), findsOneWidget);
+    expect(find.text('Book desk'), findsOneWidget);
+    expect(find.textContaining('UI · board'), findsOneWidget);
+    expect(find.textContaining('1 step'), findsOneWidget);
   });
 }
