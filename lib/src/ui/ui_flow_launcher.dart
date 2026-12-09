@@ -279,21 +279,20 @@ class UiFlowLauncher {
       _removeHighlight();
       _highlightDismissing = dismissing;
       _highlightEntry = OverlayEntry(
-        builder: (_) => UiFlowHighlightOverlay(
-          rectGetter: rectGetter,
-          leadIn: leadIn,
-          fadeOut: UiFlowConfig.highlightFadeOut,
-          dismissing: dismissing,
+        // IgnorePointer keeps the ring visual without stealing taps from the
+        // HUD. Avoid remove+reinsert of the HUD entry — that orphans
+        // InheritedWidget dependents and asserts under MaterialApp rebuilds
+        // (locale / LanguagesCubit) while a flow is running.
+        builder: (_) => IgnorePointer(
+          child: UiFlowHighlightOverlay(
+            rectGetter: rectGetter,
+            leadIn: leadIn,
+            fadeOut: UiFlowConfig.highlightFadeOut,
+            dismissing: dismissing,
+          ),
         ),
       );
       overlay.insert(_highlightEntry!);
-      // Highlight inserts above the HUD; put the chip back on top so Stop
-      // stays tappable during the highlight window.
-      final hud = _hudEntry;
-      if (hud != null) {
-        hud.remove();
-        overlay.insert(hud);
-      }
     });
     await Future<void>.delayed(leadIn);
   }
