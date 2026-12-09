@@ -14,6 +14,16 @@
           "params": {}
         },
         {
+          "id": "wait_ember_in_ideas",
+          "name": "Wait Ember back in Ideas",
+          "action": "ui.waitFor",
+          "params": {
+            "key": "ideaEmber",
+            "withinKey": "laneIdeas",
+            "timeoutSeconds": 10
+          }
+        },
+        {
           "id": "suggest",
           "name": "Suggest night title",
           "action": "app.suggest",

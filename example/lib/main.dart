@@ -96,10 +96,15 @@ void main() {
   });
   FlowHandlerRegistry.instance.register('app.http', exampleHttpCall);
   FlowHandlerRegistry.instance.register('app.resetBoard', (_) async {
-    catalogStore.value = List<_Track>.of(_defaultCatalog);
+    // Clear the board first, then refresh the catalog, so a catalog
+    // listener cannot keep Ember/Vinyl filtered into Setlist.
     boardResetTick.value++;
-    // Let HomePage setState before the next UI step.
-    await Future<void>.delayed(Duration.zero);
+    catalogStore.value = List<_Track>.of(_defaultCatalog);
+    // Wait for HomePage setState to hit the tree. Duration.zero is not
+    // enough: the next ui.scrollUntilVisible can still see tracks in
+    // Setlist and report them as outside withinKey=laneIdeas.
+    await WidgetsBinding.instance.endOfFrame;
+    await WidgetsBinding.instance.endOfFrame;
     return {'status': 'ok', 'count': _defaultCatalog.length};
   });
 
@@ -288,6 +293,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _onCatalogChanged() {
+    if (!mounted) return;
     final setIds = _setlist.map((t) => t.id).toSet();
     setState(() {
       _ideas = catalogStore.value
@@ -297,9 +303,12 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _onBoardReset() {
+    if (!mounted) return;
+    // Clear setlist before rebuilding ideas so a catalog notify in the
+    // same turn cannot keep Ember/Vinyl filtered into the setlist lane.
     setState(() {
-      _ideas = List<_Track>.of(catalogStore.value);
       _setlist.clear();
+      _ideas = List<_Track>.of(catalogStore.value);
       _venue = _venues.first;
       _liveLine = null;
       _noteController.clear();

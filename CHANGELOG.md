@@ -1,3 +1,9 @@
+## 0.5.13
+
+- Example: `app.resetBoard` waits for frames and clears Setlist before
+  refreshing Ideas, so Rehearse night no longer scrolls for Ember while
+  it still sits in the setlist lane.
+
 ## 0.5.12
 
 - HUD: translucent card (alpha 0.62), drag handle to move it, smaller
