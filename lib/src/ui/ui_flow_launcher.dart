@@ -26,6 +26,9 @@ class UiFlowLauncher {
   static bool _returnedToFanny = false;
   static bool _batchStopRequested = false;
 
+  /// Survives HUD rebuilds across batch flows and highlight re-inserts.
+  static Offset? hudOrigin;
+
   static bool get isActive => _isActive;
 
   static Future<void> launch({
@@ -214,6 +217,8 @@ class UiFlowLauncher {
       builder: (overlayContext) => UiFlowHud(
         cubit: cubit,
         flow: flow,
+        initialOrigin: hudOrigin,
+        onOriginChanged: (origin) => hudOrigin = origin,
         batchIndex: batchIndex,
         batchTotal: batchTotal,
         batchPassed: batchPassed,
