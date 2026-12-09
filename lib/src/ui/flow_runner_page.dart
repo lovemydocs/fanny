@@ -616,24 +616,16 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
   }
 
   Widget _buildWideBody(BuildContext context, List<FlowDefinition> flows) {
-    return Column(
+    return Row(
       children: [
-        const _RunnerChromeBar(narrow: false),
-        Divider(height: 1, color: FannyPalette.line),
+        SizedBox(width: 360, child: _buildFlowList(context, flows)),
+        VerticalDivider(width: 1, thickness: 1, color: FannyPalette.line),
         Expanded(
-          child: Row(
-            children: [
-              SizedBox(width: 360, child: _buildFlowList(context, flows)),
-              VerticalDivider(width: 1, thickness: 1, color: FannyPalette.line),
-              Expanded(
-                child: _selectedFlow == null
-                    ? _EmptySelection(
-                        flowCount: flows.where((f) => !f.hidden).length,
-                      )
-                    : _buildExecutionPanel(context, compact: false),
-              ),
-            ],
-          ),
+          child: _selectedFlow == null
+              ? _EmptySelection(
+                  flowCount: flows.where((f) => !f.hidden).length,
+                )
+              : _buildExecutionPanel(context, compact: false),
         ),
       ],
     );
@@ -644,24 +636,16 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
       return ColoredBox(
         color: FannyPalette.paper,
         child: SafeArea(
-          child: Column(
-            children: [
-              const _RunnerChromeBar(narrow: true),
-              Divider(height: 1, color: FannyPalette.line),
-              Expanded(
-                child: _buildExecutionPanel(
-                  context,
-                  compact: true,
-                  onBack: () {
-                    if (_isRunningAllFlows) {
-                      setState(() => _selectedFlow = null);
-                      return;
-                    }
-                    setState(() => _selectedFlow = null);
-                  },
-                ),
-              ),
-            ],
+          child: _buildExecutionPanel(
+            context,
+            compact: true,
+            onBack: () {
+              if (_isRunningAllFlows) {
+                setState(() => _selectedFlow = null);
+                return;
+              }
+              setState(() => _selectedFlow = null);
+            },
           ),
         ),
       );
@@ -690,7 +674,6 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
                       ),
                     ),
                   ),
-                  const FannyThemeSwitcher(),
                 ],
               ),
             ),
@@ -763,41 +746,6 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
         await cubit.rerunFrom(index);
         _cacheCurrentStateForFlow(selected.id, cubit.state);
       },
-    );
-  }
-}
-
-class _RunnerChromeBar extends StatelessWidget {
-  const _RunnerChromeBar({required this.narrow});
-
-  final bool narrow;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: FannyPalette.paper,
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(narrow ? 8 : 12, 8, 12, 8),
-          child: Row(
-            children: [
-              if (!narrow)
-                Text(
-                  'Fanny',
-                  style: FannyStyles.captionStrong.copyWith(
-                    color: FannyPalette.muted,
-                    fontSize: 11,
-                    letterSpacing: 0.4,
-                  ),
-                ),
-              if (!narrow) const Spacer(),
-              if (narrow) const Spacer(),
-              const FannyThemeSwitcher(),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
