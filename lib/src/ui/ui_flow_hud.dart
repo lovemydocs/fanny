@@ -408,13 +408,13 @@ class _HudChipState extends State<_HudChip> {
                         ),
                       ),
                       Expanded(
-                        child: InkWell(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
                           onTap: () => setState(() {
                             _expanded = !_expanded;
                             // Manual expand while paused owns the panel.
                             if (_expanded) _collapsedByPause = false;
                           }),
-                          borderRadius: BorderRadius.circular(12),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 2,
@@ -853,7 +853,8 @@ class _BatchIssuesPanel extends StatelessWidget {
                   ),
                 );
                 if (!issue.hasScreenshot) return row;
-                return InkWell(
+                return GestureDetector(
+                  behavior: HitTestBehavior.opaque,
                   onTap: () {
                     final shot = issue.viewerScreenshot;
                     if (shot == null) return;
@@ -864,7 +865,6 @@ class _BatchIssuesPanel extends StatelessWidget {
                       title: '${issue.flowName} · ${issue.stepName}',
                     );
                   },
-                  borderRadius: BorderRadius.circular(8),
                   child: row,
                 );
               },
