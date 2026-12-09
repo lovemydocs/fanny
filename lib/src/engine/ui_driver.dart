@@ -90,6 +90,8 @@ class UiDriver {
   static const _maxMatchCandidates = 8;
   static const _maxFrameworkErrors = 3;
   static const _maxAncestorChain = 6;
+  static const _maxScopeKeys = 8;
+  static const _maxScopeTexts = 8;
   static const _filmstripPixelRatio = 0.4;
 
   static UiHighlightCallback? onHighlight;
@@ -1104,11 +1106,79 @@ class UiDriver {
     final winnerPart = winner == null ? '' : ', hitBy=$winner';
     final chain = nearMiss == null ? null : _ancestorChain(nearMiss);
     final chainPart = chain == null ? '' : ', ancestors=$chain';
+    final scopePart = nearMiss == null && existsCount == 0
+        ? _scopeMissPart(params)
+        : '';
     return 'Timed out after ${timeout.inSeconds}s waiting for '
         '${_describeMatch(params)} '
         '(exists=$existsCount, visible=$visibleCount, needed $needed '
-        'index $index, nearMiss=$reason$winnerPart$chainPart)'
+        'index $index, nearMiss=$reason$winnerPart$chainPart)$scopePart'
         '${_formatRejected(rejected)}';
+  }
+
+  /// When nothing matched inside a scope, list what the parent still holds.
+  static String _scopeMissPart(Map<String, dynamic> params) {
+    final withinKey = params['withinKey'] as String?;
+    final withinType = params['withinType'] as String?;
+    final hasKey = withinKey != null && withinKey.isNotEmpty;
+    final hasType = withinType != null && withinType.isNotEmpty;
+    if (!hasKey && !hasType) return '';
+
+    final scopes = <Element>[];
+    if (hasKey) {
+      scopes.addAll(_findAll({'key': withinKey}));
+    } else {
+      scopes.addAll(_elementsOfType(withinType!, existsOnly: false));
+    }
+    if (scopes.isEmpty) {
+      final label = hasKey
+          ? 'withinKey=$withinKey'
+          : 'withinType=$withinType';
+      return ', scope missing ($label)';
+    }
+
+    final scope = scopes.first;
+    final keys = _collectKeysUnder(scope, limit: _maxScopeKeys);
+    final texts = _collectTextsUnder(scope, limit: _maxScopeTexts);
+    final keyPart = keys.isEmpty ? 'none' : keys.join(',');
+    final textPart = texts.isEmpty ? 'none' : texts.join(',');
+    return ', scope=[keys=$keyPart; texts=$textPart]';
+  }
+
+  static List<String> _collectKeysUnder(Element root, {required int limit}) {
+    final keys = <String>[];
+    void visitor(Element element) {
+      if (keys.length >= limit) return;
+      if (_isFannyHudMeta(element.widget)) return;
+      final widgetKey = element.widget.key;
+      if (widgetKey is ValueKey) {
+        final value = widgetKey.value?.toString();
+        if (value != null && value.isNotEmpty) {
+          keys.add(value);
+        }
+      }
+      element.visitChildren(visitor);
+    }
+
+    visitor(root);
+    return keys;
+  }
+
+  static List<String> _collectTextsUnder(Element root, {required int limit}) {
+    final texts = <String>[];
+    final seen = <String>{};
+    void visitor(Element element) {
+      if (texts.length >= limit) return;
+      if (_isFannyHudMeta(element.widget)) return;
+      final data = _textOf(element.widget)?.trim();
+      if (data != null && data.isNotEmpty && seen.add(data)) {
+        texts.add(data.length > 40 ? '${data.substring(0, 40)}…' : data);
+      }
+      element.visitChildren(visitor);
+    }
+
+    visitor(root);
+    return texts;
   }
 
   /// Spot-style: name each rejected candidate and why it was skipped.
@@ -1118,7 +1188,7 @@ class UiDriver {
     for (final element in rejected.take(5)) {
       final reason = _visibilityReject(element).name;
       final label =
-          _shortTextUnder(element) ?? element.widget.runtimeType.toString();
+          _shortTextUnder(element) ?? _widgetTypeLabel(element.widget);
       final winner = reason == 'covered' ? _hitTestWinnerLabel(element) : null;
       final chain = _ancestorChain(element);
       final base = winner == null
@@ -1135,7 +1205,7 @@ class UiDriver {
     final parts = <String>[];
     _visitAncestors(element, (ancestor) {
       if (parts.length >= _maxAncestorChain) return false;
-      final type = ancestor.widget.runtimeType.toString();
+      final type = _widgetTypeLabel(ancestor.widget);
       if (type.startsWith('_')) return true;
       final key = ancestor.widget.key;
       final keyLabel = key is ValueKey ? key.value?.toString() : null;
@@ -1146,6 +1216,14 @@ class UiDriver {
     });
     if (parts.isEmpty) return null;
     return parts.reversed.join(' > ');
+  }
+
+  /// Prefer [registerWidgetType] names over minified [runtimeType] strings.
+  static String _widgetTypeLabel(Widget widget) {
+    for (final entry in widgetTypes.entries) {
+      if (entry.value(widget)) return entry.key;
+    }
+    return widget.runtimeType.toString();
   }
 
   /// Widget that wins the hit-test at [element]'s center (when covered).
@@ -1186,7 +1264,7 @@ class UiDriver {
     final element = host;
     if (element == null) return target.runtimeType.toString();
 
-    final type = element.widget.runtimeType.toString();
+    final type = _widgetTypeLabel(element.widget);
     final text = _shortTextUnder(element);
     final key = element.widget.key;
     final keyPart = key is ValueKey ? ' key=${key.value}' : '';
@@ -1591,15 +1669,26 @@ class UiDriver {
   }) {
     final data = _textOf(widget);
     if (data == null) return false;
-    final trimmed = data.trim();
     if (exact) {
+      final trimmed = data.trim();
       if (!ignoreCase) return trimmed == expected;
       return trimmed.toLowerCase() == expected.toLowerCase();
     }
+    final normalizedData = _normalizeVisibleText(data);
+    final normalizedExpected = _normalizeVisibleText(expected);
+    final trimmed = normalizedData.trim();
     if (!ignoreCase) {
-      return trimmed == expected || data.contains(expected);
+      return trimmed == normalizedExpected ||
+          normalizedData.contains(normalizedExpected);
     }
-    return data.toLowerCase().contains(expected.toLowerCase());
+    return normalizedData.toLowerCase().contains(
+      normalizedExpected.toLowerCase(),
+    );
+  }
+
+  /// NBSP and zero-width space often appear in copy from the web/CMS.
+  static String _normalizeVisibleText(String value) {
+    return value.replaceAll('\u00A0', ' ').replaceAll('\u200B', '');
   }
 
   static String? _textOf(Widget widget) {

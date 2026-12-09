@@ -2,8 +2,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fanny/fanny.dart';
 
 void main() {
-  setUp(() => FlowHandlerRegistry.instance.clear());
-  tearDown(() => FlowHandlerRegistry.instance.clear());
+  setUp(() {
+    FlowHandlerRegistry.instance.clear();
+    FlowCatalog.replace(const []);
+  });
+  tearDown(() {
+    FlowHandlerRegistry.instance.clear();
+    FlowCatalog.replace(const []);
+  });
 
   group('FlowHandlerRegistry', () {
     test('get returns registered handler', () async {
@@ -43,5 +49,71 @@ void main() {
         expect(result['v'], 2);
       },
     );
+
+    test('unknownActionsIn lists typos before run', () {
+      FlowHandlerRegistry.instance.register(
+        'ui.tap',
+        (_) async => {'ok': true},
+      );
+      final flows = [
+        FlowDefinition(
+          id: 'book',
+          name: 'Book',
+          steps: const [
+            FlowStep(
+              id: '1',
+              name: 'Tap',
+              action: 'ui.tap',
+              params: {},
+            ),
+            FlowStep(
+              id: '2',
+              name: 'Typo',
+              action: 'ui.tpa',
+              params: {},
+            ),
+          ],
+        ),
+      ];
+      FlowCatalog.replace(flows);
+      expect(FlowCatalog.unknownActions, ['ui.tpa']);
+    });
+
+    test('unknownActionsIn walks ui.runFlow children', () {
+      FlowHandlerRegistry.instance.register(
+        'ui.tap',
+        (_) async => {'ok': true},
+      );
+      final flows = [
+        FlowDefinition(
+          id: 'parent',
+          name: 'Parent',
+          steps: const [
+            FlowStep(
+              id: 'run',
+              name: 'Run child',
+              action: 'ui.runFlow',
+              params: {'flowId': 'child'},
+            ),
+          ],
+        ),
+        FlowDefinition(
+          id: 'child',
+          name: 'Child',
+          hidden: true,
+          steps: const [
+            FlowStep(
+              id: 'bad',
+              name: 'Bad',
+              action: 'ui.tpa',
+              params: {},
+            ),
+          ],
+        ),
+      ];
+      FlowCatalog.replace(flows);
+      expect(FlowCatalog.unknownActions, ['ui.tpa']);
+      expect(FlowCatalog.unknownActions, isNot(contains('ui.runFlow')));
+    });
   });
 }
