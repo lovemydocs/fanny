@@ -1,3 +1,8 @@
+## 0.5.28
+
+- Hosts can set the live HUD surface opacity via
+  `UiFlowConfig.configure(hudOpacity: …)` (0–1, default `0.62`).
+
 ## 0.5.27
 
 - Optional `terminal` theme preset (Catppuccin Mocha, TUI chrome) beside

@@ -51,7 +51,6 @@ class UiFlowHud extends StatefulWidget {
 
 class _UiFlowHudState extends State<UiFlowHud> {
   static const _edgeInset = 8.0;
-  static const _surfaceAlpha = 0.62;
 
   final _chipKey = GlobalKey();
   late Offset? _topLeft = widget.initialOrigin;
@@ -217,7 +216,7 @@ class _UiFlowHudState extends State<UiFlowHud> {
                                 padding,
                                 origin,
                               ),
-                              surfaceAlpha: _surfaceAlpha,
+                              surfaceAlpha: UiFlowConfig.hudOpacity,
                               startExpanded: !compact,
                               onDragDelta: _onDragDelta,
                             ),
