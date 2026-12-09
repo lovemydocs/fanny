@@ -4,14 +4,14 @@ import 'package:flutter/material.dart';
 ///
 /// [paper] is the default (host colors from [FannyTheme.apply], Material
 /// chrome). [terminal] is Catppuccin Mocha with TUI chrome (lazygit / k9s /
-/// btop). Session-only: reopening the app starts on [paper] again.
+/// btop). Hosts choose with [FannyTheme.setPreset]; default is [paper].
 enum FannyThemePreset { paper, terminal }
 
 /// Host-overridable colors and dialog chrome for Fanny's own UI.
 ///
 /// Defaults keep Fanny host-agnostic. Call [apply] (or set fields) from the
-/// host before opening [FlowRunnerPage]. Use [setPreset] from the runner to
-/// switch skins without losing the host dialog builder.
+/// host before opening [FlowRunnerPage]. Hosts may call [setPreset] once at
+/// startup; there is no in-runner switcher.
 abstract final class FannyTheme {
   static Color ink = _PaperDefaults.ink;
   static Color paper = _PaperDefaults.paper;
@@ -321,85 +321,6 @@ class FannyThemeBuilder extends StatelessWidget {
     return ValueListenableBuilder<FannyThemePreset>(
       valueListenable: FannyTheme.presetNotifier,
       builder: (context, preset, _) => builder(context, preset),
-    );
-  }
-}
-
-/// Compact Paper | Terminal control for the flow runner chrome.
-class FannyThemeSwitcher extends StatelessWidget {
-  const FannyThemeSwitcher({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return FannyThemeBuilder(
-      builder: (context, preset) {
-        return DecoratedBox(
-          decoration: BoxDecoration(
-            color: FannyTheme.isTerminal
-                ? FannyPalette.inset
-                : FannyPalette.paper,
-            borderRadius: BorderRadius.circular(FannyTheme.radiusCompact),
-            border: Border.all(
-              color: FannyPalette.line,
-              width: FannyTheme.borderWidth,
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _PresetChip(
-                label: 'Paper',
-                selected: preset == FannyThemePreset.paper,
-                onTap: () => FannyTheme.setPreset(FannyThemePreset.paper),
-              ),
-              _PresetChip(
-                label: 'Terminal',
-                selected: preset == FannyThemePreset.terminal,
-                onTap: () => FannyTheme.setPreset(FannyThemePreset.terminal),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _PresetChip extends StatelessWidget {
-  const _PresetChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final fg = selected
-        ? (FannyTheme.isTerminal ? FannyPalette.paper : FannyPalette.paper)
-        : FannyPalette.muted;
-    final bg = selected ? FannyPalette.blue : Colors.transparent;
-    return Material(
-      color: bg,
-      borderRadius: BorderRadius.circular(FannyTheme.radiusCompact - 1),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(FannyTheme.radiusCompact - 1),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          child: Text(
-            label,
-            style: FannyStyles.captionStrong.copyWith(
-              color: selected ? fg : FannyPalette.muted,
-              fontSize: 11,
-              fontFamily: null,
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

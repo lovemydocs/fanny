@@ -1,3 +1,9 @@
+## 0.5.29
+
+- Removes the Paper | Terminal switcher and its chrome bar from the
+  flow runner. The host picks the preset with `FannyTheme.setPreset`
+  (default remains paper).
+
 ## 0.5.28
 
 - Hosts can set the live HUD surface opacity via
