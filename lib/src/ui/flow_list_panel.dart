@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:fanny/src/engine/flow_catalog.dart';
 import 'package:fanny/src/ui/flow_runner_scope.dart';
 import 'package:fanny/src/ui/fanny_palette.dart';
 import 'package:fanny/src/cubit/flow_runner_state.dart';
@@ -312,9 +313,38 @@ class _FlowListPanelState extends State<FlowListPanel> {
         .where((flow) => flow.excludeFromRunAll)
         .length;
     final manualsExcluded = !_filtersNarrowed && manualInView > 0;
+    final unknownActions = FlowCatalog.unknownActions;
 
     return Column(
       children: [
+        if (unknownActions.isNotEmpty)
+          Material(
+            color: FannyPalette.warning.withValues(alpha: 0.18),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.warning_amber_rounded,
+                    size: 18,
+                    color: FannyPalette.warning,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Unknown actions: ${unknownActions.join(', ')}',
+                      style: FannyStyles.bodySmall.copyWith(
+                        color: FannyPalette.ink,
+                        fontSize: 12,
+                        height: 1.35,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         if (domains.length > 1 || _hasMultipleLayers || hasRunResults)
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),

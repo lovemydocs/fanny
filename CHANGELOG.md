@@ -1,3 +1,15 @@
+## 0.5.10
+
+- Timeout with `withinKey` / `withinType` and zero matches lists up to 8
+  keys and texts under that parent, or `scope missing` when the parent is
+  gone.
+- Visible text matching normalizes NBSP and zero-width space (`exactText`
+  stays literal).
+- Timeout / hit reports prefer `registerWidgetType` names over minified
+  `runtimeType` strings.
+- Loading the catalog lists actions that are not in `FlowHandlerRegistry`
+  (including nested `ui.runFlow`) before Run.
+
 ## 0.5.9
 
 - Fix: the Run All summary (elapsed time and pass/fail) shows after UI
