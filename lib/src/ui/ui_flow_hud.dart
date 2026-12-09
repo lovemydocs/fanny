@@ -21,6 +21,8 @@ class UiFlowHud extends StatefulWidget {
     required this.onClose,
     required this.onOpenFannyFlow,
     this.onRerun,
+    this.initialOrigin,
+    this.onOriginChanged,
     this.batchIndex,
     this.batchTotal,
     this.batchPassed,
@@ -33,6 +35,10 @@ class UiFlowHud extends StatefulWidget {
   final VoidCallback onClose;
   final VoidCallback onOpenFannyFlow;
   final Future<void> Function()? onRerun;
+
+  /// Last drag position from a previous HUD instance (batch / highlight).
+  final Offset? initialOrigin;
+  final ValueChanged<Offset>? onOriginChanged;
   final int? batchIndex;
   final int? batchTotal;
   final int? batchPassed;
@@ -47,7 +53,7 @@ class _UiFlowHudState extends State<UiFlowHud> {
   static const _surfaceAlpha = 0.62;
 
   final _chipKey = GlobalKey();
-  Offset? _topLeft;
+  late Offset? _topLeft = widget.initialOrigin;
   Size _chipSize = const Size(280, 72);
 
   bool _isCompact(Size screen) => screen.shortestSide < 600;
@@ -83,6 +89,11 @@ class _UiFlowHudState extends State<UiFlowHud> {
     );
   }
 
+  void _setOrigin(Offset origin) {
+    _topLeft = origin;
+    widget.onOriginChanged?.call(origin);
+  }
+
   void _syncChipLayout(Size screen, EdgeInsets padding) {
     final box = _chipKey.currentContext?.findRenderObject() as RenderBox?;
     if (box == null || !box.hasSize) return;
@@ -93,7 +104,7 @@ class _UiFlowHudState extends State<UiFlowHud> {
     setState(() {
       _chipSize = size;
       final current = _topLeft ?? _defaultOrigin(screen, padding, size.width);
-      _topLeft = _clamp(current, screen, padding);
+      _setOrigin(_clamp(current, screen, padding));
     });
   }
 
@@ -103,7 +114,7 @@ class _UiFlowHudState extends State<UiFlowHud> {
         _topLeft ??
         _defaultOrigin(media.size, media.padding, _cardWidth(media.size));
     setState(() {
-      _topLeft = _clamp(current + delta, media.size, media.padding);
+      _setOrigin(_clamp(current + delta, media.size, media.padding));
     });
   }
 

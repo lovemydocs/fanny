@@ -1,3 +1,11 @@
+## 0.5.15
+
+- HUD keeps the position the user dragged it to across flow changes,
+  batch runs, and highlight re-inserts.
+- Demo GIF refreshed for the current setlist example.
+- pub.dev topics aligned with UI-test discovery (`testing`, `ui-test`,
+  `e2e`, `integration-test`, `automation`).
+
 ## 0.5.14
 
 - Run All summary dialog is denser: no color stat cards, one verdict

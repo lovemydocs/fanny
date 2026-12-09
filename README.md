@@ -29,7 +29,7 @@ them.
 
 ```yaml
 dependencies:
-  fanny: ^0.5.4
+  fanny: ^0.5.15
 ```
 
 No `flutter_bloc` or code generation required.
