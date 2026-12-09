@@ -1,3 +1,9 @@
+## 0.5.24
+
+- `UiFlowLauncher.suspendOverlays` / `restoreOverlays` detach the HUD
+  before a host locale rebuild and put it back afterward, so MaterialApp
+  Localizations cannot assert on stale overlay dependents.
+
 ## 0.5.23
 
 - HUD roots a full-screen `Stack` and anchors the chip with `Positioned`

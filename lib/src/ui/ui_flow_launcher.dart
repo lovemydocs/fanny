@@ -23,6 +23,7 @@ class UiFlowLauncher {
   static ValueNotifier<bool>? _highlightDismissing;
   static int _highlightGeneration = 0;
   static FlowRunnerCubit? _cubit;
+  static OverlayState? _overlay;
   static bool _isActive = false;
   static bool _returnedToFanny = false;
   static bool _batchStopRequested = false;
@@ -41,6 +42,40 @@ class UiFlowLauncher {
 
   static bool get isActive => _isActive;
 
+  /// Removes HUD / highlight from the overlay without ending the flow.
+  ///
+  /// Call before a host [MaterialApp] locale rebuild so overlay elements
+  /// are not left as stale InheritedWidget dependents.
+  static void suspendOverlays() {
+    if (!_isActive) return;
+    _removeHighlight();
+    _hudEntry?.remove();
+    _hudEntry = null;
+    // Re-snapshot host style on restore (locale / media may have changed).
+    _hudMedia = null;
+    _hudTheme = null;
+    _hudTextDirection = null;
+  }
+
+  /// Re-inserts the HUD after [suspendOverlays], keeping cubit and drag origin.
+  static void restoreOverlays() {
+    if (!_isActive || _returnedToFanny) return;
+    final overlay = _overlay;
+    final session = _hudSession.value;
+    if (overlay == null || !overlay.mounted || session == null) return;
+    if (_hudEntry != null) return;
+    _insertHud(
+      overlay,
+      session.cubit,
+      session.flow,
+      batchIndex: session.batchIndex,
+      batchTotal: session.batchTotal,
+      batchPassed: session.batchPassed,
+      batchIssues: session.batchIssues,
+      onRerun: session.onRerun,
+    );
+  }
+
   static Future<void> launch({
     required BuildContext context,
     required FlowDefinition flow,
@@ -55,6 +90,7 @@ class UiFlowLauncher {
     // the same Localizations that change locale, so leftover lookups cannot
     // orphan the HUD as a non-descendant.
     final overlay = Overlay.of(context);
+    _overlay = overlay;
 
     _isActive = true;
     _returnedToFanny = false;
@@ -134,6 +170,7 @@ class UiFlowLauncher {
     if (flows.isEmpty) return;
 
     final overlay = Overlay.of(context);
+    _overlay = overlay;
     final hostContext = context;
 
     _isActive = true;
@@ -538,6 +575,7 @@ class UiFlowLauncher {
     _hudMedia = null;
     _hudTheme = null;
     _hudTextDirection = null;
+    _overlay = null;
     _cubit?.close();
     _cubit = null;
     _isActive = false;
