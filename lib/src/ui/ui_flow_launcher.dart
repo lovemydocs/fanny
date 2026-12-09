@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -51,7 +52,10 @@ class UiFlowLauncher {
       throw StateError('A UI flow is already running');
     }
 
-    final overlay = Overlay.of(context, rootOverlay: true);
+    // Nearest app Overlay (not the DevicePreview / outer root): stays under
+    // the same Localizations that change locale, so leftover lookups cannot
+    // orphan the HUD as a non-descendant.
+    final overlay = Overlay.of(context);
 
     _isActive = true;
     _returnedToFanny = false;
@@ -130,7 +134,7 @@ class UiFlowLauncher {
     }
     if (flows.isEmpty) return;
 
-    final overlay = Overlay.of(context, rootOverlay: true);
+    final overlay = Overlay.of(context);
     final hostContext = context;
 
     _isActive = true;
@@ -317,37 +321,47 @@ class UiFlowLauncher {
     return (media: media, theme: theme, textDirection: textDirection);
   }
 
-  /// Keeps Fanny overlays out of the host MaterialApp inherited-notify graph.
+  /// Closed inherited shell so HUD widgets never register on the host app.
   ///
-  /// Standalone [Localizations] (fixed `en`) so Material widgets in the HUD
-  /// never call [Localizations.of] on the app scope. When the app locale
-  /// changes (e.g. language flow → `it`), that scope notifies and a HUD
-  /// dependent that is no longer a descendant asserts.
+  /// [Theme.build] looks *up* for [InheritedCupertinoTheme] and
+  /// [DefaultSelectionStyle], then [CupertinoThemeData.resolveFrom] may
+  /// touch [MediaQuery]. Those providers sit **above** [Theme] with values
+  /// that stop the walk. Fixed-`en` [Localizations] covers Material strings.
   ///
-  /// No [ExcludeFocus]: its [Focus] node subscribes to the navigator
-  /// FocusScope and notifies while the entry is removed.
+  /// No [TickerMode]: its State calls [TickerMode.of] and would subscribe to
+  /// the host. No [ExcludeFocus]: Focus walks the navigator FocusScope.
   static Widget _isolateFromHost({
     required MediaQueryData media,
     required ThemeData theme,
     required TextDirection textDirection,
     required Widget child,
   }) {
-    return TickerMode(
-      enabled: true,
-      child: Directionality(
-        textDirection: textDirection,
-        child: Localizations(
-          locale: const Locale('en'),
-          delegates: const [
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          child: Theme(
-            data: theme,
-            child: MediaQuery(
-              data: media,
-              child: child,
+    final primary = theme.colorScheme.primary;
+    return MediaQuery(
+      data: media,
+      child: DefaultSelectionStyle(
+        selectionColor: primary.withValues(alpha: 0.40),
+        cursorColor: primary,
+        child: CupertinoTheme(
+          // Explicit brightness + plain Color: resolveFrom must not climb
+          // past this shell into the host Cupertino / Material scopes.
+          data: CupertinoThemeData(
+            brightness: Brightness.light,
+            primaryColor: primary,
+          ),
+          child: Localizations(
+            locale: const Locale('en'),
+            delegates: const [
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            child: Directionality(
+              textDirection: textDirection,
+              child: Theme(
+                data: theme,
+                child: child,
+              ),
             ),
           ),
         ),
