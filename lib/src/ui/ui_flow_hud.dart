@@ -12,7 +12,7 @@ import 'package:fanny/src/ui/flow_run_report.dart';
 import 'package:fanny/src/ui/step_presentation.dart';
 import 'package:fanny/src/ui/ui_batch_issue.dart';
 
-class UiFlowHud extends StatelessWidget {
+class UiFlowHud extends StatefulWidget {
   const UiFlowHud({
     super.key,
     required this.cubit,
@@ -39,35 +39,123 @@ class UiFlowHud extends StatelessWidget {
   final List<UiBatchIssue> batchIssues;
 
   @override
+  State<UiFlowHud> createState() => _UiFlowHudState();
+}
+
+class _UiFlowHudState extends State<UiFlowHud> {
+  static const _edgeInset = 8.0;
+  static const _surfaceAlpha = 0.62;
+
+  final _chipKey = GlobalKey();
+  Offset? _topLeft;
+  Size _chipSize = const Size(280, 72);
+
+  bool _isCompact(Size screen) => screen.shortestSide < 600;
+
+  double _cardWidth(Size screen) {
+    final maxWidth = _isCompact(screen) ? 280.0 : 380.0;
+    final available = screen.width - (_edgeInset * 2);
+    return available < maxWidth ? available : maxWidth;
+  }
+
+  double _panelMaxHeight(Size screen) {
+    if (_isCompact(screen)) {
+      return (screen.height * 0.38).clamp(120.0, 280.0);
+    }
+    return 320;
+  }
+
+  Offset _defaultOrigin(Size screen, EdgeInsets padding, double width) {
+    return Offset(
+      screen.width - width - _edgeInset - padding.right,
+      screen.height - _chipSize.height - _edgeInset - padding.bottom,
+    );
+  }
+
+  Offset _clamp(Offset origin, Size screen, EdgeInsets padding) {
+    final minX = padding.left + _edgeInset;
+    final minY = padding.top + _edgeInset;
+    final maxX = screen.width - padding.right - _chipSize.width - _edgeInset;
+    final maxY = screen.height - padding.bottom - _chipSize.height - _edgeInset;
+    return Offset(
+      origin.dx.clamp(minX, maxX < minX ? minX : maxX),
+      origin.dy.clamp(minY, maxY < minY ? minY : maxY),
+    );
+  }
+
+  void _syncChipLayout(Size screen, EdgeInsets padding) {
+    final box = _chipKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return;
+    final size = box.size;
+    final needsPlace = _topLeft == null;
+    final sizeChanged = size != _chipSize;
+    if (!needsPlace && !sizeChanged) return;
+    setState(() {
+      _chipSize = size;
+      final current = _topLeft ?? _defaultOrigin(screen, padding, size.width);
+      _topLeft = _clamp(current, screen, padding);
+    });
+  }
+
+  void _onDragDelta(Offset delta) {
+    final media = MediaQuery.of(context);
+    final current =
+        _topLeft ??
+        _defaultOrigin(media.size, media.padding, _cardWidth(media.size));
+    setState(() {
+      _topLeft = _clamp(current + delta, media.size, media.padding);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final screen = media.size;
+    final padding = media.padding;
+    final compact = _isCompact(screen);
+    final width = _cardWidth(screen);
+    final origin =
+        _topLeft ?? _defaultOrigin(screen, padding, width);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _syncChipLayout(screen, padding);
+    });
+
     return Positioned(
-      right: 16,
-      bottom: 16,
+      left: origin.dx,
+      top: origin.dy,
       child: MetaData(
         metaData: UiFlowConfig.hudHitTestToken,
         behavior: HitTestBehavior.deferToChild,
-        child: SafeArea(
-          child: Material(
-            type: MaterialType.transparency,
-            child: ListenableBuilder(
-              listenable: cubit,
-              builder: (context, _) {
-                return _HudChip(
-                  cubit: cubit,
-                  flow: flow,
-                  state: cubit.state,
-                  stopSignal: cubit.stopSignal,
-                  onStop: onStop,
-                  onClose: onClose,
-                  onOpenFannyFlow: onOpenFannyFlow,
-                  onRerun: onRerun,
-                  batchIndex: batchIndex,
-                  batchTotal: batchTotal,
-                  batchPassed: batchPassed,
-                  batchIssues: batchIssues,
-                );
-              },
-            ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: ListenableBuilder(
+            listenable: widget.cubit,
+            builder: (context, _) {
+              return KeyedSubtree(
+                key: _chipKey,
+                child: _HudChip(
+                  cubit: widget.cubit,
+                  flow: widget.flow,
+                  state: widget.cubit.state,
+                  stopSignal: widget.cubit.stopSignal,
+                  onStop: widget.onStop,
+                  onClose: widget.onClose,
+                  onOpenFannyFlow: widget.onOpenFannyFlow,
+                  onRerun: widget.onRerun,
+                  batchIndex: widget.batchIndex,
+                  batchTotal: widget.batchTotal,
+                  batchPassed: widget.batchPassed,
+                  batchIssues: widget.batchIssues,
+                  cardWidth: width,
+                  panelMaxHeight: _panelMaxHeight(screen),
+                  surfaceAlpha: _surfaceAlpha,
+                  startExpanded: !compact,
+                  onDragDelta: _onDragDelta,
+                ),
+              );
+            },
           ),
         ),
       ),
@@ -84,6 +172,11 @@ class _HudChip extends StatefulWidget {
     required this.onStop,
     required this.onClose,
     required this.onOpenFannyFlow,
+    required this.cardWidth,
+    required this.panelMaxHeight,
+    required this.surfaceAlpha,
+    required this.startExpanded,
+    required this.onDragDelta,
     this.onRerun,
     this.batchIndex,
     this.batchTotal,
@@ -103,26 +196,24 @@ class _HudChip extends StatefulWidget {
   final int? batchTotal;
   final int? batchPassed;
   final List<UiBatchIssue> batchIssues;
+  final double cardWidth;
+  final double panelMaxHeight;
+  final double surfaceAlpha;
+  final bool startExpanded;
+  final ValueChanged<Offset> onDragDelta;
 
   @override
   State<_HudChip> createState() => _HudChipState();
 }
 
 class _HudChipState extends State<_HudChip> {
-  static const _cardMaxWidth = 380.0;
-  static const _panelMaxHeight = 320.0;
   static const _issuesMaxHeight = 140.0;
   static const _actionHitSize = 40.0;
 
-  bool _expanded = true;
+  late bool _expanded = widget.startExpanded;
   bool _expandedBeforePause = true;
   bool _collapsedByPause = false;
   bool _rerunning = false;
-
-  double _cardWidth(BuildContext context) {
-    final screen = MediaQuery.sizeOf(context).width;
-    return screen - 32 < _cardMaxWidth ? screen - 32 : _cardMaxWidth;
-  }
 
   void _onPauseChanged() {
     if (!mounted) return;
@@ -157,6 +248,7 @@ class _HudChipState extends State<_HudChip> {
   @override
   void initState() {
     super.initState();
+    _expandedBeforePause = widget.startExpanded;
     UiDriver.isPaused.addListener(_onPauseChanged);
   }
 
@@ -175,12 +267,16 @@ class _HudChipState extends State<_HudChip> {
     final isFinished =
         state is FlowRunnerStateFlowCompleted || state is FlowRunnerStateError;
     final displayFlow = _flowFromState(state) ?? widget.flow;
-    final width = _cardWidth(context);
+    final width = widget.cardWidth;
     final batchBadge = _batchBadge();
     final batchTally = _batchTally();
     final hasBatchIssues = widget.batchIssues.isNotEmpty;
     final stepProgress = _stepProgress(state, displayFlow);
     final statusIcon = _statusIcon(state);
+    final surface = FannyPalette.ink.withValues(alpha: widget.surfaceAlpha);
+    final border = Border.all(
+      color: FannyPalette.paper.withValues(alpha: 0.22),
+    );
 
     return SizedBox(
       width: width,
@@ -200,16 +296,23 @@ class _HudChipState extends State<_HudChip> {
             _StepsPanel(
               flow: displayFlow,
               state: state,
-              maxHeight: _panelMaxHeight,
+              maxHeight: widget.panelMaxHeight,
               width: width,
+              surfaceAlpha: widget.surfaceAlpha,
             ),
-            _Filmstrip(flow: displayFlow, state: state, width: width),
+            _Filmstrip(
+              flow: displayFlow,
+              state: state,
+              width: width,
+              surfaceAlpha: widget.surfaceAlpha,
+            ),
             const SizedBox(height: 8),
           ],
           DecoratedBox(
             decoration: BoxDecoration(
-              color: FannyPalette.ink.withValues(alpha: 0.92),
+              color: surface,
               borderRadius: BorderRadius.circular(16),
+              border: border,
               boxShadow: [
                 BoxShadow(
                   color: FannyPalette.ink.withValues(alpha: 0.18),
@@ -219,7 +322,7 @@ class _HudChipState extends State<_HudChip> {
               ],
             ),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
+              padding: const EdgeInsets.fromLTRB(8, 10, 6, 10),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -227,6 +330,21 @@ class _HudChipState extends State<_HudChip> {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onPanUpdate: (details) {
+                          widget.onDragDelta(details.delta);
+                        },
+                        child: SizedBox(
+                          width: 28,
+                          height: 40,
+                          child: Icon(
+                            Icons.drag_indicator,
+                            size: 20,
+                            color: FannyPalette.paper.withValues(alpha: 0.75),
+                          ),
+                        ),
+                      ),
                       Expanded(
                         child: InkWell(
                           onTap: () => setState(() {
@@ -237,7 +355,7 @@ class _HudChipState extends State<_HudChip> {
                           borderRadius: BorderRadius.circular(12),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 4,
+                              horizontal: 2,
                               vertical: 2,
                             ),
                             child: ValueListenableBuilder<bool>(
@@ -950,11 +1068,13 @@ class _Filmstrip extends StatelessWidget {
     required this.flow,
     required this.state,
     required this.width,
+    required this.surfaceAlpha,
   });
 
   final FlowDefinition flow;
   final FlowRunnerState state;
   final double width;
+  final double surfaceAlpha;
 
   @override
   Widget build(BuildContext context) {
@@ -973,8 +1093,11 @@ class _Filmstrip extends StatelessWidget {
         height: 72,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: FannyPalette.paper.withValues(alpha: 0.92),
+            color: FannyPalette.paper.withValues(alpha: surfaceAlpha),
             borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: FannyPalette.ink.withValues(alpha: 0.12),
+            ),
           ),
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
@@ -1006,12 +1129,14 @@ class _StepsPanel extends StatefulWidget {
     required this.state,
     required this.maxHeight,
     required this.width,
+    required this.surfaceAlpha,
   });
 
   final FlowDefinition flow;
   final FlowRunnerState state;
   final double maxHeight;
   final double width;
+  final double surfaceAlpha;
 
   @override
   State<_StepsPanel> createState() => _StepsPanelState();
@@ -1104,8 +1229,11 @@ class _StepsPanelState extends State<_StepsPanel> {
         constraints: BoxConstraints(maxHeight: widget.maxHeight),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: FannyPalette.paper.withValues(alpha: 0.92),
+            color: FannyPalette.paper.withValues(alpha: widget.surfaceAlpha),
             borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: FannyPalette.ink.withValues(alpha: 0.12),
+            ),
             boxShadow: [
               BoxShadow(
                 color: FannyPalette.ink.withValues(alpha: 0.12),
