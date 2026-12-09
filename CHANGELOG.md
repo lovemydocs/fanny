@@ -1,3 +1,9 @@
+## 0.5.21
+
+- HUD overlays use a closed inherited shell (MediaQuery, selection,
+  CupertinoTheme, fixed-`en` Localizations, Theme) and the nearest app
+  Overlay so a host locale change cannot assert on MaterialApp.
+
 ## 0.5.15
 
 - HUD keeps the position the user dragged it to across flow changes,
