@@ -26,6 +26,15 @@ class UiFlowLauncher {
   static bool _returnedToFanny = false;
   static bool _batchStopRequested = false;
 
+  /// Drives HUD content without remove+reinsert of the OverlayEntry.
+  static final ValueNotifier<_HudSession?> _hudSession =
+      ValueNotifier<_HudSession?>(null);
+
+  /// Snapshotted host inherited data for overlay isolation.
+  static MediaQueryData? _hudMedia;
+  static ThemeData? _hudTheme;
+  static TextDirection? _hudTextDirection;
+
   /// Survives HUD rebuilds across batch flows and highlight re-inserts.
   static Offset? hudOrigin;
 
@@ -212,27 +221,98 @@ class UiFlowLauncher {
     List<UiBatchIssue> batchIssues = const [],
     Future<void> Function()? onRerun,
   }) {
-    _hudEntry?.remove();
+    // Snapshot host inherited data once per HUD mount. Overlay builders that
+    // call MediaQuery/Theme/TickerMode.of(overlay) register as dependents of
+    // MaterialApp; when a route rebuilds (e.g. LanguagesCubit) those
+    // dependents can go stale and assert under InheritedElement.notifyClients.
+    if (_hudEntry == null) {
+      final host = overlay.context;
+      _hudMedia = MediaQuery.of(host);
+      _hudTheme = Theme.of(host);
+      _hudTextDirection = Directionality.of(host);
+    }
+
+    _hudSession.value = _HudSession(
+      cubit: cubit,
+      flow: flow,
+      batchIndex: batchIndex,
+      batchTotal: batchTotal,
+      batchPassed: batchPassed,
+      batchIssues: batchIssues,
+      onRerun: onRerun,
+    );
+
+    if (_hudEntry != null) {
+      // Content updates via _hudSession — keep the same OverlayEntry.
+      return;
+    }
+
     _hudEntry = OverlayEntry(
-      builder: (overlayContext) => UiFlowHud(
-        cubit: cubit,
-        flow: flow,
-        initialOrigin: hudOrigin,
-        onOriginChanged: (origin) => hudOrigin = origin,
-        batchIndex: batchIndex,
-        batchTotal: batchTotal,
-        batchPassed: batchPassed,
-        batchIssues: batchIssues,
-        onStop: () {
-          _batchStopRequested = true;
-          cubit.stop();
-        },
-        onClose: dispose,
-        onOpenFannyFlow: () => _returnToFanny(overlayContext),
-        onRerun: onRerun,
-      ),
+      builder: (overlayContext) {
+        return ListenableBuilder(
+          listenable: _hudSession,
+          builder: (context, _) {
+            final session = _hudSession.value;
+            final media = _hudMedia;
+            final theme = _hudTheme;
+            final textDirection = _hudTextDirection;
+            if (session == null ||
+                media == null ||
+                theme == null ||
+                textDirection == null) {
+              return const SizedBox.shrink();
+            }
+            return _isolateFromHost(
+              media: media,
+              theme: theme,
+              textDirection: textDirection,
+              child: UiFlowHud(
+                cubit: session.cubit,
+                flow: session.flow,
+                initialOrigin: hudOrigin,
+                onOriginChanged: (origin) => hudOrigin = origin,
+                batchIndex: session.batchIndex,
+                batchTotal: session.batchTotal,
+                batchPassed: session.batchPassed,
+                batchIssues: session.batchIssues,
+                onStop: () {
+                  _batchStopRequested = true;
+                  session.cubit.stop();
+                },
+                onClose: dispose,
+                onOpenFannyFlow: () => _returnToFanny(overlayContext),
+                onRerun: session.onRerun,
+              ),
+            );
+          },
+        );
+      },
     );
     overlay.insert(_hudEntry!);
+  }
+
+  /// Keeps Fanny overlays out of the host MaterialApp inherited-notify graph.
+  static Widget _isolateFromHost({
+    required MediaQueryData media,
+    required ThemeData theme,
+    required TextDirection textDirection,
+    required Widget child,
+  }) {
+    return ExcludeFocus(
+      child: TickerMode(
+        enabled: true,
+        child: Directionality(
+          textDirection: textDirection,
+          child: Theme(
+            data: theme,
+            child: MediaQuery(
+              data: media,
+              child: child,
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   static Future<void> _leaveShell(BuildContext context) async {
@@ -275,20 +355,27 @@ class UiFlowLauncher {
     if (leadIn <= Duration.zero) return;
 
     final dismissing = ValueNotifier<bool>(false);
+    final host = overlay.context;
+    final media = MediaQuery.of(host);
+    final theme = Theme.of(host);
+    final textDirection = Directionality.of(host);
     await _runOnFrame(() {
       _removeHighlight();
       _highlightDismissing = dismissing;
       _highlightEntry = OverlayEntry(
-        // IgnorePointer keeps the ring visual without stealing taps from the
-        // HUD. Avoid remove+reinsert of the HUD entry — that orphans
-        // InheritedWidget dependents and asserts under MaterialApp rebuilds
-        // (locale / LanguagesCubit) while a flow is running.
-        builder: (_) => IgnorePointer(
-          child: UiFlowHighlightOverlay(
-            rectGetter: rectGetter,
-            leadIn: leadIn,
-            fadeOut: UiFlowConfig.highlightFadeOut,
-            dismissing: dismissing,
+        // IgnorePointer: ring is visual-only so the HUD keeps receiving taps.
+        // Isolate from host MediaQuery/Theme/TickerMode — see _insertHud.
+        builder: (_) => _isolateFromHost(
+          media: media,
+          theme: theme,
+          textDirection: textDirection,
+          child: IgnorePointer(
+            child: UiFlowHighlightOverlay(
+              rectGetter: rectGetter,
+              leadIn: leadIn,
+              fadeOut: UiFlowConfig.highlightFadeOut,
+              dismissing: dismissing,
+            ),
           ),
         ),
       );
@@ -388,11 +475,35 @@ class UiFlowLauncher {
     UiDriver.resume();
     UiFlowConfig.resetPace();
     _removeHighlight();
+    _hudSession.value = null;
     _hudEntry?.remove();
     _hudEntry = null;
+    _hudMedia = null;
+    _hudTheme = null;
+    _hudTextDirection = null;
     _cubit?.close();
     _cubit = null;
     _isActive = false;
     _batchStopRequested = false;
   }
+}
+
+class _HudSession {
+  const _HudSession({
+    required this.cubit,
+    required this.flow,
+    required this.batchIssues,
+    this.batchIndex,
+    this.batchTotal,
+    this.batchPassed,
+    this.onRerun,
+  });
+
+  final FlowRunnerCubit cubit;
+  final FlowDefinition flow;
+  final int? batchIndex;
+  final int? batchTotal;
+  final int? batchPassed;
+  final List<UiBatchIssue> batchIssues;
+  final Future<void> Function()? onRerun;
 }
