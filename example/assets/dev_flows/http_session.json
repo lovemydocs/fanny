@@ -1,0 +1,80 @@
+{
+  "flows": [
+    {
+      "id": "http_session",
+      "name": "HTTP session (JSONPlaceholder)",
+      "layer": "mw",
+      "domain": "network",
+      "description": "Real GET/POST against jsonplaceholder.typicode.com — each step shows its cURL.",
+      "steps": [
+        {
+          "id": "get_user",
+          "name": "GET user 1",
+          "action": "app.http",
+          "params": {
+            "method": "GET",
+            "url": "https://jsonplaceholder.typicode.com/users/1"
+          },
+          "extract": {
+            "userName": "name"
+          },
+          "expect": [
+            {
+              "path": "statusCode",
+              "equals": 200
+            },
+            {
+              "path": "name",
+              "notEmpty": true
+            }
+          ]
+        },
+        {
+          "id": "get_posts",
+          "name": "GET posts for user 1",
+          "action": "app.http",
+          "params": {
+            "method": "GET",
+            "url": "https://jsonplaceholder.typicode.com/posts?userId=1"
+          },
+          "extract": {
+            "firstPostTitle": "items[0].title"
+          },
+          "expect": [
+            {
+              "path": "statusCode",
+              "equals": 200
+            },
+            {
+              "path": "items",
+              "notEmpty": true
+            }
+          ]
+        },
+        {
+          "id": "create_post",
+          "name": "POST a draft post",
+          "action": "app.http",
+          "params": {
+            "method": "POST",
+            "url": "https://jsonplaceholder.typicode.com/posts",
+            "body": {
+              "title": "$vars.firstPostTitle",
+              "body": "Drafted by Fanny for $vars.userName",
+              "userId": 1
+            }
+          },
+          "extract": {
+            "createdId": "id"
+          },
+          "expect": [
+            {
+              "path": "id",
+              "notEmpty": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

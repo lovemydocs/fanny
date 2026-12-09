@@ -1,0 +1,21 @@
+{
+  "flows": [
+    {
+      "id": "rehearse_night",
+      "name": "Rehearse night",
+      "layer": "ui",
+      "domain": "board",
+      "description": "Runs Build setlist as a nested flow — one entry point for the whole board.",
+      "steps": [
+        {
+          "id": "run_build",
+          "name": "Run build setlist",
+          "action": "ui.runFlow",
+          "params": {
+            "flowId": "build_setlist"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "flows": [
+    {
+      "id": "add_track",
+      "name": "Add track",
+      "layer": "ui",
+      "domain": "board",
+      "hidden": true,
+      "description": "Scroll Ideas to a track and drag it into the setlist.",
+      "steps": [
+        {
+          "id": "scroll",
+          "name": "Scroll Ideas to track",
+          "action": "ui.scrollUntilVisible",
+          "params": {
+            "key": "$params.fromKey",
+            "withinKey": "laneIdeas",
+            "direction": "down",
+            "timeoutSeconds": 20
+          }
+        },
+        {
+          "id": "drag",
+          "name": "Drag track into setlist",
+          "action": "ui.drag",
+          "params": {
+            "fromKey": "$params.fromKey",
+            "toKey": "laneSetlist",
+            "holdMs": 450,
+            "timeoutSeconds": 15
+          }
+        }
+      ]
+    }
+  ]
+}

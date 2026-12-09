@@ -4,6 +4,8 @@
       "id": "build_setlist",
       "name": "Build setlist",
       "layer": "ui",
+      "domain": "board",
+      "description": "Reset, compose tracks via a subflow, pick a room, publish, and read Live.",
       "steps": [
         {
           "id": "reset",
@@ -21,57 +23,37 @@
           }
         },
         {
-          "id": "scroll_ember",
-          "name": "Scroll Ideas to Ember coda",
-          "action": "ui.scrollUntilVisible",
+          "id": "add_ember",
+          "name": "Add Ember coda",
+          "action": "ui.runFlow",
           "params": {
-            "key": "ideaEmber",
-            "withinKey": "laneIdeas",
-            "direction": "down",
-            "timeoutSeconds": 20
+            "flowId": "add_track",
+            "fromKey": "ideaEmber"
           }
         },
         {
-          "id": "drag_ember",
-          "name": "Drag Ember coda into setlist",
-          "action": "ui.drag",
+          "id": "add_vinyl",
+          "name": "Add Vinyl dust",
+          "action": "ui.runFlow",
           "params": {
-            "fromKey": "ideaEmber",
-            "toKey": "laneSetlist",
-            "holdMs": 450,
+            "flowId": "add_track",
+            "fromKey": "ideaVinyl"
+          },
+          "when": {
+            "visible": {
+              "key": "ideaVinyl"
+            },
+            "timeoutSeconds": 2
+          }
+        },
+        {
+          "id": "pick_room",
+          "name": "Pick Rooftop",
+          "action": "ui.selectOption",
+          "params": {
+            "key": "venueField",
+            "text": "Rooftop",
             "timeoutSeconds": 15
-          }
-        },
-        {
-          "id": "scroll_vinyl",
-          "name": "Scroll Ideas back to Vinyl dust",
-          "action": "ui.scrollUntilVisible",
-          "params": {
-            "key": "ideaVinyl",
-            "withinKey": "laneIdeas",
-            "direction": "up",
-            "timeoutSeconds": 20
-          }
-        },
-        {
-          "id": "drag_vinyl",
-          "name": "Drag Vinyl dust into setlist",
-          "action": "ui.drag",
-          "params": {
-            "fromKey": "ideaVinyl",
-            "toKey": "laneSetlist",
-            "holdMs": 450,
-            "timeoutSeconds": 15
-          }
-        },
-        {
-          "id": "scroll_note",
-          "name": "Scroll page to show note",
-          "action": "ui.scrollUntilVisible",
-          "params": {
-            "key": "noteField",
-            "direction": "down",
-            "timeoutSeconds": 20
           }
         },
         {
@@ -82,6 +64,12 @@
             "key": "noteField",
             "text": "$vars.title"
           }
+        },
+        {
+          "id": "hide_keyboard",
+          "name": "Hide keyboard",
+          "action": "ui.hideKeyboard",
+          "params": {}
         },
         {
           "id": "tap_publish",

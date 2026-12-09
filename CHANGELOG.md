@@ -1,3 +1,9 @@
+## 0.5.11
+
+- Example: no page scroll between lanes and publish; room dropdown;
+  Door check-in flow; nested `ui.runFlow` / `when`; JSONPlaceholder
+  session with per-step cURL via `FlowTraffic`.
+
 ## 0.5.10
 
 - Timeout with `withinKey` / `withinType` and zero matches lists up to 8
