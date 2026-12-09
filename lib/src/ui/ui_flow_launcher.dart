@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:fanny/src/cubit/flow_runner_cubit.dart';
 import 'package:fanny/src/cubit/flow_runner_state.dart';
 import 'package:fanny/src/engine/ui_driver.dart';
@@ -318,6 +319,11 @@ class UiFlowLauncher {
 
   /// Keeps Fanny overlays out of the host MaterialApp inherited-notify graph.
   ///
+  /// Standalone [Localizations] (fixed `en`) so Material widgets in the HUD
+  /// never call [Localizations.of] on the app scope. When the app locale
+  /// changes (e.g. language flow → `it`), that scope notifies and a HUD
+  /// dependent that is no longer a descendant asserts.
+  ///
   /// No [ExcludeFocus]: its [Focus] node subscribes to the navigator
   /// FocusScope and notifies while the entry is removed.
   static Widget _isolateFromHost({
@@ -330,11 +336,19 @@ class UiFlowLauncher {
       enabled: true,
       child: Directionality(
         textDirection: textDirection,
-        child: Theme(
-          data: theme,
-          child: MediaQuery(
-            data: media,
-            child: child,
+        child: Localizations(
+          locale: const Locale('en'),
+          delegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          child: Theme(
+            data: theme,
+            child: MediaQuery(
+              data: media,
+              child: child,
+            ),
           ),
         ),
       ),
