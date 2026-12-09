@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:fanny/src/cubit/flow_runner_cubit.dart';
 import 'package:fanny/src/cubit/flow_runner_state.dart';
 import 'package:fanny/src/engine/ui_driver.dart';
@@ -301,11 +300,7 @@ class UiFlowLauncher {
   /// `Theme.of` / `MediaQuery.of` / `Directionality.of` would subscribe the
   /// overlay element to MaterialApp. A later notify (locale, focus) then
   /// asserts when that element is no longer a descendant.
-  static ({
-    MediaQueryData media,
-    ThemeData theme,
-    TextDirection textDirection,
-  })
+  static ({MediaQueryData media, ThemeData theme, TextDirection textDirection})
   _snapshotHost(BuildContext host) {
     final media =
         host.getInheritedWidgetOfExactType<MediaQuery>()?.data ??
@@ -325,8 +320,12 @@ class UiFlowLauncher {
   ///
   /// [Theme.build] looks *up* for [InheritedCupertinoTheme] and
   /// [DefaultSelectionStyle], then [CupertinoThemeData.resolveFrom] may
-  /// touch [MediaQuery]. Those providers sit **above** [Theme] with values
-  /// that stop the walk. Fixed-`en` [Localizations] covers Material strings.
+  /// touch [MediaQuery]. Those providers sit **above** [Theme].
+  ///
+  /// No [Localizations] here. Its [Semantics] is a render object, and a
+  /// [Positioned] under it cannot reach the overlay [Stack] (ParentData
+  /// error, HUD stuck at the top). Strings are localized inside the
+  /// [Positioned], in [UiFlowHud].
   ///
   /// No [TickerMode]: its State calls [TickerMode.of] and would subscribe to
   /// the host. No [ExcludeFocus]: Focus walks the navigator FocusScope.
@@ -349,20 +348,9 @@ class UiFlowLauncher {
             brightness: Brightness.light,
             primaryColor: primary,
           ),
-          child: Localizations(
-            locale: const Locale('en'),
-            delegates: const [
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
-            ],
-            child: Directionality(
-              textDirection: textDirection,
-              child: Theme(
-                data: theme,
-                child: child,
-              ),
-            ),
+          child: Directionality(
+            textDirection: textDirection,
+            child: Theme(data: theme, child: child),
           ),
         ),
       ),
