@@ -1,3 +1,9 @@
+## 0.5.25
+
+- `suspendOverlays` removes the HUD only when the scheduler is idle, or
+  on the next post-frame callback (same rule as the highlight), so the
+  entry is never torn down inside `InheritedElement.notifyClients`.
+
 ## 0.5.24
 
 - `UiFlowLauncher.suspendOverlays` / `restoreOverlays` detach the HUD

@@ -45,16 +45,30 @@ class UiFlowLauncher {
   /// Removes HUD / highlight from the overlay without ending the flow.
   ///
   /// Call before a host [MaterialApp] locale rebuild so overlay elements
-  /// are not left as stale InheritedWidget dependents.
+  /// are not left as stale InheritedWidget dependents. HUD removal follows
+  /// the same idle / post-frame rule as [_removeHighlight] so it never
+  /// runs inside [InheritedElement.notifyClients].
   static void suspendOverlays() {
     if (!_isActive) return;
     _removeHighlight();
-    _hudEntry?.remove();
+    final entry = _hudEntry;
     _hudEntry = null;
     // Re-snapshot host style on restore (locale / media may have changed).
     _hudMedia = null;
     _hudTheme = null;
     _hudTextDirection = null;
+    if (entry == null) return;
+
+    void remove() {
+      if (entry.mounted) entry.remove();
+    }
+
+    final phase = SchedulerBinding.instance.schedulerPhase;
+    if (phase == SchedulerPhase.idle) {
+      remove();
+      return;
+    }
+    SchedulerBinding.instance.addPostFrameCallback((_) => remove());
   }
 
   /// Re-inserts the HUD after [suspendOverlays], keeping cubit and drag origin.
