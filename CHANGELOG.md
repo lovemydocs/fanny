@@ -1,3 +1,9 @@
+## 0.5.23
+
+- HUD roots a full-screen `Stack` and anchors the chip with `Positioned`
+  inside it, so the isolate shell above the entry cannot leave the HUD
+  stuck at the top of the overlay.
+
 ## 0.5.22
 
 - HUD `Positioned` stays a direct overlay child. `Localizations` (and its
