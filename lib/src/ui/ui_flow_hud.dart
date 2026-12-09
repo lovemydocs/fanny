@@ -162,70 +162,76 @@ class _UiFlowHudState extends State<UiFlowHud> {
       _syncChipLayout(screen, padding);
     });
 
-    // `bottom` keeps the control bar put when the steps panel opens: the
-    // column grows upward. Expand only setStates the chip, so the notifier
-    // schedules a measure even when this State does not rebuild.
-    return Positioned(
-      left: origin.dx,
-      bottom: bottom,
-      // Localizations inserts Semantics. That render object must stay
-      // inside Positioned so left/bottom still reach the overlay Stack.
-      child: _HudLocalizations(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: maxHud > 0 ? maxHud : double.infinity,
-          ),
-          child: NotificationListener<SizeChangedLayoutNotification>(
-            onNotification: (_) {
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (!mounted) return;
-                _syncChipLayout(screen, padding);
-              });
-              return true;
-            },
-            child: SizeChangedLayoutNotifier(
-              child: MetaData(
-                metaData: UiFlowConfig.hudHitTestToken,
-                behavior: HitTestBehavior.deferToChild,
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: ListenableBuilder(
-                    listenable: widget.cubit,
-                    builder: (context, _) {
-                      return KeyedSubtree(
-                        key: _chipKey,
-                        child: _HudChip(
-                          cubit: widget.cubit,
-                          flow: widget.flow,
-                          state: widget.cubit.state,
-                          stopSignal: widget.cubit.stopSignal,
-                          onStop: widget.onStop,
-                          onClose: widget.onClose,
-                          onOpenFannyFlow: widget.onOpenFannyFlow,
-                          onRerun: widget.onRerun,
-                          batchIndex: widget.batchIndex,
-                          batchTotal: widget.batchTotal,
-                          batchPassed: widget.batchPassed,
-                          batchIssues: widget.batchIssues,
-                          cardWidth: width,
-                          panelMaxHeight: _panelMaxHeight(
-                            screen,
-                            padding,
-                            origin,
-                          ),
-                          surfaceAlpha: _surfaceAlpha,
-                          startExpanded: !compact,
-                          onDragDelta: _onDragDelta,
-                        ),
-                      );
-                    },
+    // Own Stack so Positioned does not need the overlay theater. The
+    // isolate shell sits above this entry and would block stack parent
+    // data if Positioned were the OverlayEntry root. `bottom` keeps the
+    // control bar put when the steps panel opens: the column grows
+    // upward.
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Positioned(
+          left: origin.dx,
+          bottom: bottom,
+          // Localizations inserts Semantics. Keep it under Positioned.
+          child: _HudLocalizations(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: maxHud > 0 ? maxHud : double.infinity,
+              ),
+              child: NotificationListener<SizeChangedLayoutNotification>(
+                onNotification: (_) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (!mounted) return;
+                    _syncChipLayout(screen, padding);
+                  });
+                  return true;
+                },
+                child: SizeChangedLayoutNotifier(
+                  child: MetaData(
+                    metaData: UiFlowConfig.hudHitTestToken,
+                    behavior: HitTestBehavior.deferToChild,
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: ListenableBuilder(
+                        listenable: widget.cubit,
+                        builder: (context, _) {
+                          return KeyedSubtree(
+                            key: _chipKey,
+                            child: _HudChip(
+                              cubit: widget.cubit,
+                              flow: widget.flow,
+                              state: widget.cubit.state,
+                              stopSignal: widget.cubit.stopSignal,
+                              onStop: widget.onStop,
+                              onClose: widget.onClose,
+                              onOpenFannyFlow: widget.onOpenFannyFlow,
+                              onRerun: widget.onRerun,
+                              batchIndex: widget.batchIndex,
+                              batchTotal: widget.batchTotal,
+                              batchPassed: widget.batchPassed,
+                              batchIssues: widget.batchIssues,
+                              cardWidth: width,
+                              panelMaxHeight: _panelMaxHeight(
+                                screen,
+                                padding,
+                                origin,
+                              ),
+                              surfaceAlpha: _surfaceAlpha,
+                              startExpanded: !compact,
+                              onDragDelta: _onDragDelta,
+                            ),
+                          );
+                        },
+                      ),
+                    ),
                   ),
                 ),
               ),
             ),
           ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -233,7 +239,7 @@ class _UiFlowHudState extends State<UiFlowHud> {
 /// Fixed `en` so the card does not subscribe to the host locale.
 ///
 /// Kept under [Positioned]: [Localizations] builds a [Semantics] render
-/// object, which would block stack parent data if it sat above it.
+/// object that must not sit between [Positioned] and its [Stack].
 class _HudLocalizations extends StatelessWidget {
   const _HudLocalizations({required this.child});
 
