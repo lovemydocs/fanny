@@ -62,6 +62,9 @@ class UiFlowConfig {
   /// When true, tap once more if the UI signature did not change.
   static bool retryTapIfNoChange = true;
 
+  /// Opacity of the live HUD surface (0–1). Hosts set this via [configure].
+  static double hudOpacity = 0.62;
+
   /// Leaves Fanny flow (and Developer when needed) before the HUD appears.
   /// Portal should use Routemaster; the app can use [Navigator.pop].
   static Future<void> Function(BuildContext context)? leaveRunnerShell;
@@ -77,6 +80,7 @@ class UiFlowConfig {
     UiFlowPace? pace,
     Duration? waitTimeout,
     bool? retryTapIfNoChange,
+    double? hudOpacity,
     Future<void> Function(BuildContext context)? leaveRunnerShell,
     Future<void> Function()? resetToHome,
     void Function(BuildContext context)? reopenFannyFlow,
@@ -90,6 +94,9 @@ class UiFlowConfig {
     }
     if (retryTapIfNoChange != null) {
       UiFlowConfig.retryTapIfNoChange = retryTapIfNoChange;
+    }
+    if (hudOpacity != null) {
+      UiFlowConfig.hudOpacity = hudOpacity.clamp(0.0, 1.0);
     }
     if (leaveRunnerShell != null) {
       UiFlowConfig.leaveRunnerShell = leaveRunnerShell;
