@@ -2,7 +2,9 @@ import 'dart:convert';
 
 import 'package:fanny/fanny.dart';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
+
+import 'door_page.dart';
+import 'recording_client.dart';
 
 final _navigatorKey = GlobalKey<NavigatorState>();
 
@@ -13,6 +15,8 @@ const _line = Color(0xFF343C52);
 const _muted = Color(0xFF9AA3B5);
 const _cream = Color(0xFFF4F1EA);
 const _amber = Color(0xFFE8A838);
+
+const _venues = <String>['Club', 'Hall', 'Rooftop'];
 
 const _defaultCatalog = <_Track>[
   _Track(
@@ -75,6 +79,7 @@ final boardResetTick = ValueNotifier<int>(0);
 
 void main() {
   registerFannyUiHandlers(FlowHandlerRegistry.instance);
+  FlowTraffic.capture = exampleCurlCapture;
 
   FlowHandlerRegistry.instance.register('app.stamp', (params) async {
     final label = params['label']?.toString() ?? 'ok';
@@ -89,6 +94,7 @@ void main() {
   FlowHandlerRegistry.instance.register('app.loadCatalog', (_) async {
     return _loadCatalog();
   });
+  FlowHandlerRegistry.instance.register('app.http', exampleHttpCall);
   FlowHandlerRegistry.instance.register('app.resetBoard', (_) async {
     catalogStore.value = List<_Track>.of(_defaultCatalog);
     boardResetTick.value++;
@@ -104,6 +110,7 @@ void main() {
     (widget) => widget is FilledButton,
   );
   UiDriver.registerWidgetType('TextButton', (widget) => widget is TextButton);
+  UiDriver.dropdownButtonTest = (widget) => widget is DropdownButton;
 
   UiFlowConfig.configure(
     pace: UiFlowPace.follow,
@@ -125,7 +132,7 @@ void main() {
 
 Future<Map<String, dynamic>> _loadCatalog() async {
   try {
-    final response = await http
+    final response = await exampleHttp
         .get(Uri.parse('https://dummyjson.com/products?limit=8'))
         .timeout(const Duration(seconds: 8));
     if (response.statusCode != 200) {
@@ -261,6 +268,7 @@ class _HomePageState extends State<HomePage> {
   final _noteController = TextEditingController();
   late List<_Track> _ideas;
   final _setlist = <_Track>[];
+  String _venue = _venues.first;
   String? _liveLine;
 
   @override
@@ -292,6 +300,7 @@ class _HomePageState extends State<HomePage> {
     setState(() {
       _ideas = List<_Track>.of(catalogStore.value);
       _setlist.clear();
+      _venue = _venues.first;
       _liveLine = null;
       _noteController.clear();
     });
@@ -317,7 +326,7 @@ class _HomePageState extends State<HomePage> {
           backgroundColor: _paper,
           title: const Text('Go live?'),
           content: Text(
-            'Publish “$headline” with ${_setlist.length} '
+            'Publish “$headline” at $_venue with ${_setlist.length} '
             'track${_setlist.length == 1 ? '' : 's'}?',
           ),
           actions: [
@@ -335,8 +344,20 @@ class _HomePageState extends State<HomePage> {
     );
 
     if (confirmed == true && mounted) {
-      setState(() => _liveLine = 'Live: $headline');
+      setState(() => _liveLine = 'Live: $headline · $_venue');
     }
+  }
+
+  void _openFlows() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const FlowRunnerPage()),
+    );
+  }
+
+  void _openDoor() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const DoorPage()),
+    );
   }
 
   @override
@@ -346,110 +367,135 @@ class _HomePageState extends State<HomePage> {
         title: const Text('Tonight’s set'),
         actions: [
           TextButton(
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const FlowRunnerPage()),
-              );
-            },
+            key: const ValueKey('doorButton'),
+            onPressed: _openDoor,
+            child: const Text('Door'),
+          ),
+          TextButton(
+            onPressed: _openFlows,
             child: const Text('Open flows'),
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-        children: [
-          Text(
-            'Scroll the Ideas shelf, drag tracks into the setlist, then publish.',
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(color: _muted),
-          ),
-          const SizedBox(height: 20),
-          SizedBox(
-            height: 240,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: _Lane(
-                    title: 'Ideas',
-                    emptyHint: 'Empty shelf',
-                    tracks: _ideas,
-                    listKey: const ValueKey('laneIdeas'),
-                    onAccept: null,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _Lane(
-                    title: 'Setlist',
-                    emptyHint: 'Drop tracks here',
-                    tracks: _setlist,
-                    accented: true,
-                    dropKey: const ValueKey('laneSetlist'),
-                    onAccept: _moveToSetlist,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          // Push publish controls below the fold so page scroll matters.
-          const SizedBox(height: 420),
-          Text(
-            'Show note',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              color: _cream,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            key: const ValueKey('noteField'),
-            controller: _noteController,
-            decoration: const InputDecoration(labelText: 'Night title'),
-            textInputAction: TextInputAction.done,
-          ),
-          const SizedBox(height: 16),
-          FilledButton(
-            key: const ValueKey('publishButton'),
-            onPressed: _setlist.isEmpty ? null : _onPublish,
-            child: const Text('Publish set'),
-          ),
-          const SizedBox(height: 20),
-          if (_liveLine != null)
-            Container(
-              key: const ValueKey('liveLabel'),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              decoration: BoxDecoration(
-                color: _amber.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: _amber.withValues(alpha: 0.45)),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.podcasts_rounded, color: _amber),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      _liveLine!,
-                      style: const TextStyle(
-                        color: _cream,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 16,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            )
-          else
+      body: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
             Text(
-              'Not live yet',
+              'Scroll Ideas, drag into Setlist, pick a room, then publish.',
               style: Theme.of(
                 context,
               ).textTheme.bodyMedium?.copyWith(color: _muted),
             ),
-        ],
+            const SizedBox(height: 12),
+            Expanded(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: _Lane(
+                      title: 'Ideas',
+                      emptyHint: 'Empty shelf',
+                      tracks: _ideas,
+                      listKey: const ValueKey('laneIdeas'),
+                      onAccept: null,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _Lane(
+                      title: 'Setlist',
+                      emptyHint: 'Drop tracks here',
+                      tracks: _setlist,
+                      accented: true,
+                      dropKey: const ValueKey('laneSetlist'),
+                      onAccept: _moveToSetlist,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Show note',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                color: _cream,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 10),
+            InputDecorator(
+              decoration: const InputDecoration(labelText: 'Room'),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  key: const ValueKey('venueField'),
+                  value: _venue,
+                  isExpanded: true,
+                  dropdownColor: _paper,
+                  items: [
+                    for (final venue in _venues)
+                      DropdownMenuItem(value: venue, child: Text(venue)),
+                  ],
+                  onChanged: (value) {
+                    if (value == null) return;
+                    setState(() => _venue = value);
+                  },
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              key: const ValueKey('noteField'),
+              controller: _noteController,
+              decoration: const InputDecoration(labelText: 'Night title'),
+              textInputAction: TextInputAction.done,
+            ),
+            const SizedBox(height: 12),
+            FilledButton(
+              key: const ValueKey('publishButton'),
+              onPressed: _setlist.isEmpty ? null : _onPublish,
+              child: const Text('Publish set'),
+            ),
+            const SizedBox(height: 12),
+            if (_liveLine != null)
+              Container(
+                key: const ValueKey('liveLabel'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  color: _amber.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: _amber.withValues(alpha: 0.45)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.podcasts_rounded, color: _amber),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        _liveLine!,
+                        style: const TextStyle(
+                          color: _cream,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 15,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else
+              Text(
+                'Not live yet',
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(color: _muted),
+              ),
+          ],
+        ),
       ),
     );
   }

@@ -1,0 +1,93 @@
+{
+  "flows": [
+    {
+      "id": "check_in_guest",
+      "name": "Check in guest",
+      "layer": "ui",
+      "domain": "door",
+      "description": "Open Door, add a guest, long-press VIP, read the badge, then go back.",
+      "steps": [
+        {
+          "id": "open_door",
+          "name": "Open Door",
+          "action": "ui.tap",
+          "params": {
+            "key": "doorButton"
+          }
+        },
+        {
+          "id": "wait_field",
+          "name": "Wait for guest field",
+          "action": "ui.waitFor",
+          "params": {
+            "key": "guestNameField",
+            "visible": true,
+            "timeoutSeconds": 15
+          }
+        },
+        {
+          "id": "enter_name",
+          "name": "Enter guest name",
+          "action": "ui.enterText",
+          "params": {
+            "key": "guestNameField",
+            "text": "Ada Lovelace"
+          }
+        },
+        {
+          "id": "add_guest",
+          "name": "Tap Add guest",
+          "action": "ui.tap",
+          "params": {
+            "key": "addGuestButton"
+          }
+        },
+        {
+          "id": "wait_name",
+          "name": "Wait for guest row",
+          "action": "ui.waitFor",
+          "params": {
+            "key": "guestName_ada_lovelace",
+            "visible": true,
+            "timeoutSeconds": 15
+          }
+        },
+        {
+          "id": "mark_vip",
+          "name": "Long-press guest for VIP",
+          "action": "ui.longPress",
+          "params": {
+            "key": "guestRow_ada_lovelace",
+            "timeoutSeconds": 15
+          }
+        },
+        {
+          "id": "read_vip",
+          "name": "Read VIP badge",
+          "action": "ui.readText",
+          "params": {
+            "key": "vipBadge_ada_lovelace"
+          },
+          "extract": {
+            "vipText": "text"
+          }
+        },
+        {
+          "id": "go_back",
+          "name": "Back to setlist",
+          "action": "ui.back",
+          "params": {}
+        },
+        {
+          "id": "wait_door_gone",
+          "name": "Wait until Door is gone",
+          "action": "ui.waitUntilGone",
+          "params": {
+            "key": "doorTitle",
+            "timeoutSeconds": 15
+          }
+        }
+      ]
+    }
+  ]
+}

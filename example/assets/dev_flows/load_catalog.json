@@ -4,7 +4,8 @@
       "id": "load_catalog",
       "name": "Load catalog (HTTP)",
       "layer": "mw",
-      "description": "Fetches tonight's Ideas shelf over HTTP, then stamps the first title.",
+      "domain": "network",
+      "description": "Fetches tonight's Ideas shelf from DummyJSON, then stamps the first title. cURL appears on the fetch step.",
       "steps": [
         {
           "id": "fetch",
