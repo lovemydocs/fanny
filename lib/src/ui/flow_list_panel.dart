@@ -43,6 +43,9 @@ class _FlowListPanelState extends State<FlowListPanel> {
   _OutcomeFilter? _outcomeFilter;
   final _scrollController = ScrollController();
   final _itemKeys = <String, GlobalKey>{};
+  /// User overrides for Run All. Absent = follow the default rule
+  /// (Manual off unless filters are narrowed; everything else on).
+  final Map<String, bool> _runSelection = {};
 
   @override
   void didUpdateWidget(covariant FlowListPanel oldWidget) {
@@ -192,15 +195,29 @@ class _FlowListPanelState extends State<FlowListPanel> {
       _selectedLayer != _allLayer ||
       _outcomeFilter != null;
 
+  bool _defaultIncluded(FlowDefinition flow) {
+    if (_filtersNarrowed) return true;
+    return !flow.excludeFromRunAll;
+  }
+
+  bool _isIncluded(FlowDefinition flow) =>
+      _runSelection[flow.id] ?? _defaultIncluded(flow);
+
+  void _toggleIncluded(FlowDefinition flow) {
+    setState(() {
+      _runSelection[flow.id] = !_isIncluded(flow);
+    });
+  }
+
   List<FlowDefinition> get _runAllFlows {
     final source = _outcomeFilter != null ? _filteredFlows : _domainFlows;
-    if (_filtersNarrowed) return List<FlowDefinition>.from(source);
-    return source.where((flow) => !flow.excludeFromRunAll).toList();
+    return source.where(_isIncluded).toList();
   }
 
   List<FlowDefinition> get _failedFlows {
     return _domainFlows.where((flow) {
-      return widget.flowStatesById[flow.id] is FlowRunnerStateError;
+      return _isIncluded(flow) &&
+          widget.flowStatesById[flow.id] is FlowRunnerStateError;
     }).toList();
   }
 
@@ -431,6 +448,7 @@ class _FlowListPanelState extends State<FlowListPanel> {
                     }
                     final flow = entry.flow!;
                     final isSelected = flow.id == widget.selectedFlow?.id;
+                    final included = _isIncluded(flow);
                     return ListTile(
                       key: _keyFor(flow.id),
                       selected: isSelected,
@@ -439,8 +457,17 @@ class _FlowListPanelState extends State<FlowListPanel> {
                         alpha: 0.12,
                       ),
                       contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
+                        horizontal: 8,
                         vertical: 2,
+                      ),
+                      leading: Checkbox(
+                        value: included,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        visualDensity: VisualDensity.compact,
+                        activeColor: FannyPalette.blue,
+                        onChanged: isRunning
+                            ? null
+                            : (_) => _toggleIncluded(flow),
                       ),
                       title: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
