@@ -226,10 +226,10 @@ class UiFlowLauncher {
     // MaterialApp; when a route rebuilds (e.g. LanguagesCubit) those
     // dependents can go stale and assert under InheritedElement.notifyClients.
     if (_hudEntry == null) {
-      final host = overlay.context;
-      _hudMedia = MediaQuery.of(host);
-      _hudTheme = Theme.of(host);
-      _hudTextDirection = Directionality.of(host);
+      final hostStyle = _snapshotHost(overlay.context);
+      _hudMedia = hostStyle.media;
+      _hudTheme = hostStyle.theme;
+      _hudTextDirection = hostStyle.textDirection;
     }
 
     _hudSession.value = _HudSession(
@@ -291,24 +291,50 @@ class UiFlowLauncher {
     overlay.insert(_hudEntry!);
   }
 
+  /// Reads host style without registering the overlay as a dependent.
+  ///
+  /// `Theme.of` / `MediaQuery.of` / `Directionality.of` would subscribe the
+  /// overlay element to MaterialApp. A later notify (locale, focus) then
+  /// asserts when that element is no longer a descendant.
+  static ({
+    MediaQueryData media,
+    ThemeData theme,
+    TextDirection textDirection,
+  })
+  _snapshotHost(BuildContext host) {
+    final media =
+        host.getInheritedWidgetOfExactType<MediaQuery>()?.data ??
+        MediaQueryData.fromView(
+          WidgetsBinding.instance.platformDispatcher.views.first,
+        );
+    // Theme.of would subscribe the overlay to MaterialApp's private
+    // inherited theme. The HUD paints with its own palette.
+    final theme = ThemeData.light();
+    final textDirection =
+        host.getInheritedWidgetOfExactType<Directionality>()?.textDirection ??
+        TextDirection.ltr;
+    return (media: media, theme: theme, textDirection: textDirection);
+  }
+
   /// Keeps Fanny overlays out of the host MaterialApp inherited-notify graph.
+  ///
+  /// No [ExcludeFocus]: its [Focus] node subscribes to the navigator
+  /// FocusScope and notifies while the entry is removed.
   static Widget _isolateFromHost({
     required MediaQueryData media,
     required ThemeData theme,
     required TextDirection textDirection,
     required Widget child,
   }) {
-    return ExcludeFocus(
-      child: TickerMode(
-        enabled: true,
-        child: Directionality(
-          textDirection: textDirection,
-          child: Theme(
-            data: theme,
-            child: MediaQuery(
-              data: media,
-              child: child,
-            ),
+    return TickerMode(
+      enabled: true,
+      child: Directionality(
+        textDirection: textDirection,
+        child: Theme(
+          data: theme,
+          child: MediaQuery(
+            data: media,
+            child: child,
           ),
         ),
       ),
@@ -355,10 +381,10 @@ class UiFlowLauncher {
     if (leadIn <= Duration.zero) return;
 
     final dismissing = ValueNotifier<bool>(false);
-    final host = overlay.context;
-    final media = MediaQuery.of(host);
-    final theme = Theme.of(host);
-    final textDirection = Directionality.of(host);
+    final hostStyle = _snapshotHost(overlay.context);
+    final media = hostStyle.media;
+    final theme = hostStyle.theme;
+    final textDirection = hostStyle.textDirection;
     await _runOnFrame(() {
       _removeHighlight();
       _highlightDismissing = dismissing;
@@ -412,10 +438,25 @@ class UiFlowLauncher {
 
   static void _removeHighlight() {
     _highlightGeneration++;
-    _highlightEntry?.remove();
+    final entry = _highlightEntry;
+    final dismissing = _highlightDismissing;
     _highlightEntry = null;
-    _highlightDismissing?.dispose();
     _highlightDismissing = null;
+    if (entry == null && dismissing == null) return;
+
+    // Never remove an OverlayEntry inside notifyClients / build. A Focus or
+    // Localizations notify in the same turn asserts on a half-detached child.
+    void remove() {
+      if (entry != null && entry.mounted) entry.remove();
+      dismissing?.dispose();
+    }
+
+    final phase = SchedulerBinding.instance.schedulerPhase;
+    if (phase == SchedulerPhase.idle) {
+      remove();
+      return;
+    }
+    SchedulerBinding.instance.addPostFrameCallback((_) => remove());
   }
 
   static void _returnToFanny(BuildContext context, {Duration? elapsed}) {
