@@ -56,6 +56,11 @@ class _UiFlowHudState extends State<UiFlowHud> {
   late Offset? _topLeft = widget.initialOrigin;
   Size _chipSize = const Size(280, 72);
 
+  /// False until the chip has been measured once. The first measure must not
+  /// shift a restored drag origin; later height changes (expand) keep the
+  /// bottom edge fixed so the panel grows upward.
+  bool _hasMeasuredSize = false;
+
   bool _isCompact(Size screen) => screen.shortestSide < 600;
 
   double _cardWidth(Size screen) {
@@ -64,11 +69,24 @@ class _UiFlowHudState extends State<UiFlowHud> {
     return available < maxWidth ? available : maxWidth;
   }
 
-  double _panelMaxHeight(Size screen) {
-    if (_isCompact(screen)) {
-      return (screen.height * 0.38).clamp(120.0, 280.0);
-    }
-    return 320;
+  /// Distance from the top safe inset to the HUD's bottom edge.
+  double _maxHudHeight(Size screen, EdgeInsets padding, Offset origin) {
+    final bottom = screen.height - origin.dy - _chipSize.height;
+    final available = screen.height - (padding.top + _edgeInset) - bottom;
+    return available < 0 ? 0 : available;
+  }
+
+  /// Steps list height that still leaves the bar (and filmstrip) on screen.
+  double _panelMaxHeight(Size screen, EdgeInsets padding, Offset origin) {
+    const barReserve = 120.0;
+    const filmstripReserve = 80.0;
+    const issuesReserve = 148.0;
+    var reserved = barReserve + filmstripReserve + 8;
+    if (widget.batchIssues.isNotEmpty) reserved += issuesReserve;
+    final room = _maxHudHeight(screen, padding, origin) - reserved;
+    final cap = _isCompact(screen) ? 280.0 : 320.0;
+    if (room <= 0) return 0;
+    return room > cap ? cap : room;
   }
 
   Offset _defaultOrigin(Size screen, EdgeInsets padding, double width) {
@@ -102,8 +120,17 @@ class _UiFlowHudState extends State<UiFlowHud> {
     final sizeChanged = size != _chipSize;
     if (!needsPlace && !sizeChanged) return;
     setState(() {
+      final previousHeight = _chipSize.height;
+      final keepBottom = _hasMeasuredSize && _topLeft != null;
       _chipSize = size;
-      final current = _topLeft ?? _defaultOrigin(screen, padding, size.width);
+      _hasMeasuredSize = true;
+      var current = _topLeft ?? _defaultOrigin(screen, padding, size.width);
+      if (keepBottom) {
+        current = Offset(
+          current.dx,
+          current.dy - (size.height - previousHeight),
+        );
+      }
       _setOrigin(_clamp(current, screen, padding));
     });
   }
@@ -125,48 +152,72 @@ class _UiFlowHudState extends State<UiFlowHud> {
     final padding = media.padding;
     final compact = _isCompact(screen);
     final width = _cardWidth(screen);
-    final origin =
-        _topLeft ?? _defaultOrigin(screen, padding, width);
+    final origin = _topLeft ?? _defaultOrigin(screen, padding, width);
+    final bottom = screen.height - origin.dy - _chipSize.height;
+    final maxHud = _maxHudHeight(screen, padding, origin);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _syncChipLayout(screen, padding);
     });
 
+    // `bottom` keeps the control bar put when the steps panel opens: the
+    // column grows upward. Expand only setStates the chip, so the notifier
+    // schedules a measure even when this State does not rebuild.
     return Positioned(
       left: origin.dx,
-      top: origin.dy,
-      child: MetaData(
-        metaData: UiFlowConfig.hudHitTestToken,
-        behavior: HitTestBehavior.deferToChild,
-        child: Material(
-          type: MaterialType.transparency,
-          child: ListenableBuilder(
-            listenable: widget.cubit,
-            builder: (context, _) {
-              return KeyedSubtree(
-                key: _chipKey,
-                child: _HudChip(
-                  cubit: widget.cubit,
-                  flow: widget.flow,
-                  state: widget.cubit.state,
-                  stopSignal: widget.cubit.stopSignal,
-                  onStop: widget.onStop,
-                  onClose: widget.onClose,
-                  onOpenFannyFlow: widget.onOpenFannyFlow,
-                  onRerun: widget.onRerun,
-                  batchIndex: widget.batchIndex,
-                  batchTotal: widget.batchTotal,
-                  batchPassed: widget.batchPassed,
-                  batchIssues: widget.batchIssues,
-                  cardWidth: width,
-                  panelMaxHeight: _panelMaxHeight(screen),
-                  surfaceAlpha: _surfaceAlpha,
-                  startExpanded: !compact,
-                  onDragDelta: _onDragDelta,
+      bottom: bottom,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: maxHud > 0 ? maxHud : double.infinity,
+        ),
+        child: NotificationListener<SizeChangedLayoutNotification>(
+          onNotification: (_) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted) return;
+              _syncChipLayout(screen, padding);
+            });
+            return true;
+          },
+          child: SizeChangedLayoutNotifier(
+            child: MetaData(
+              metaData: UiFlowConfig.hudHitTestToken,
+              behavior: HitTestBehavior.deferToChild,
+              child: Material(
+                type: MaterialType.transparency,
+                child: ListenableBuilder(
+                  listenable: widget.cubit,
+                  builder: (context, _) {
+                    return KeyedSubtree(
+                      key: _chipKey,
+                      child: _HudChip(
+                        cubit: widget.cubit,
+                        flow: widget.flow,
+                        state: widget.cubit.state,
+                        stopSignal: widget.cubit.stopSignal,
+                        onStop: widget.onStop,
+                        onClose: widget.onClose,
+                        onOpenFannyFlow: widget.onOpenFannyFlow,
+                        onRerun: widget.onRerun,
+                        batchIndex: widget.batchIndex,
+                        batchTotal: widget.batchTotal,
+                        batchPassed: widget.batchPassed,
+                        batchIssues: widget.batchIssues,
+                        cardWidth: width,
+                        panelMaxHeight: _panelMaxHeight(
+                          screen,
+                          padding,
+                          origin,
+                        ),
+                        surfaceAlpha: _surfaceAlpha,
+                        startExpanded: !compact,
+                        onDragDelta: _onDragDelta,
+                      ),
+                    );
+                  },
                 ),
-              );
-            },
+              ),
+            ),
           ),
         ),
       ),
@@ -1106,9 +1157,7 @@ class _Filmstrip extends StatelessWidget {
           decoration: BoxDecoration(
             color: FannyPalette.paper.withValues(alpha: surfaceAlpha),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: FannyPalette.ink.withValues(alpha: 0.12),
-            ),
+            border: Border.all(color: FannyPalette.ink.withValues(alpha: 0.12)),
           ),
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
@@ -1242,9 +1291,7 @@ class _StepsPanelState extends State<_StepsPanel> {
           decoration: BoxDecoration(
             color: FannyPalette.paper.withValues(alpha: widget.surfaceAlpha),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: FannyPalette.ink.withValues(alpha: 0.12),
-            ),
+            border: Border.all(color: FannyPalette.ink.withValues(alpha: 0.12)),
             boxShadow: [
               BoxShadow(
                 color: FannyPalette.ink.withValues(alpha: 0.12),
