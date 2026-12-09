@@ -1,3 +1,9 @@
+## 0.5.22
+
+- HUD `Positioned` stays a direct overlay child. `Localizations` (and its
+  `Semantics`) sits inside the card, so the chip anchors to the bottom and
+  no longer throws ParentData errors on each step.
+
 ## 0.5.21
 
 - HUD overlays use a closed inherited shell (MediaQuery, selection,

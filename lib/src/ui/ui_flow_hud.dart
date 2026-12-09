@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:fanny/src/ui/fanny_palette.dart';
 import 'package:fanny/src/cubit/flow_runner_cubit.dart';
 import 'package:fanny/src/cubit/flow_runner_state.dart';
@@ -167,60 +168,87 @@ class _UiFlowHudState extends State<UiFlowHud> {
     return Positioned(
       left: origin.dx,
       bottom: bottom,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: maxHud > 0 ? maxHud : double.infinity,
-        ),
-        child: NotificationListener<SizeChangedLayoutNotification>(
-          onNotification: (_) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (!mounted) return;
-              _syncChipLayout(screen, padding);
-            });
-            return true;
-          },
-          child: SizeChangedLayoutNotifier(
-            child: MetaData(
-              metaData: UiFlowConfig.hudHitTestToken,
-              behavior: HitTestBehavior.deferToChild,
-              child: Material(
-                type: MaterialType.transparency,
-                child: ListenableBuilder(
-                  listenable: widget.cubit,
-                  builder: (context, _) {
-                    return KeyedSubtree(
-                      key: _chipKey,
-                      child: _HudChip(
-                        cubit: widget.cubit,
-                        flow: widget.flow,
-                        state: widget.cubit.state,
-                        stopSignal: widget.cubit.stopSignal,
-                        onStop: widget.onStop,
-                        onClose: widget.onClose,
-                        onOpenFannyFlow: widget.onOpenFannyFlow,
-                        onRerun: widget.onRerun,
-                        batchIndex: widget.batchIndex,
-                        batchTotal: widget.batchTotal,
-                        batchPassed: widget.batchPassed,
-                        batchIssues: widget.batchIssues,
-                        cardWidth: width,
-                        panelMaxHeight: _panelMaxHeight(
-                          screen,
-                          padding,
-                          origin,
+      // Localizations inserts Semantics. That render object must stay
+      // inside Positioned so left/bottom still reach the overlay Stack.
+      child: _HudLocalizations(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: maxHud > 0 ? maxHud : double.infinity,
+          ),
+          child: NotificationListener<SizeChangedLayoutNotification>(
+            onNotification: (_) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (!mounted) return;
+                _syncChipLayout(screen, padding);
+              });
+              return true;
+            },
+            child: SizeChangedLayoutNotifier(
+              child: MetaData(
+                metaData: UiFlowConfig.hudHitTestToken,
+                behavior: HitTestBehavior.deferToChild,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: ListenableBuilder(
+                    listenable: widget.cubit,
+                    builder: (context, _) {
+                      return KeyedSubtree(
+                        key: _chipKey,
+                        child: _HudChip(
+                          cubit: widget.cubit,
+                          flow: widget.flow,
+                          state: widget.cubit.state,
+                          stopSignal: widget.cubit.stopSignal,
+                          onStop: widget.onStop,
+                          onClose: widget.onClose,
+                          onOpenFannyFlow: widget.onOpenFannyFlow,
+                          onRerun: widget.onRerun,
+                          batchIndex: widget.batchIndex,
+                          batchTotal: widget.batchTotal,
+                          batchPassed: widget.batchPassed,
+                          batchIssues: widget.batchIssues,
+                          cardWidth: width,
+                          panelMaxHeight: _panelMaxHeight(
+                            screen,
+                            padding,
+                            origin,
+                          ),
+                          surfaceAlpha: _surfaceAlpha,
+                          startExpanded: !compact,
+                          onDragDelta: _onDragDelta,
                         ),
-                        surfaceAlpha: _surfaceAlpha,
-                        startExpanded: !compact,
-                        onDragDelta: _onDragDelta,
-                      ),
-                    );
-                  },
+                      );
+                    },
+                  ),
                 ),
               ),
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Fixed `en` so the card does not subscribe to the host locale.
+///
+/// Kept under [Positioned]: [Localizations] builds a [Semantics] render
+/// object, which would block stack parent data if it sat above it.
+class _HudLocalizations extends StatelessWidget {
+  const _HudLocalizations({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Localizations(
+      locale: const Locale('en'),
+      delegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      child: child,
     );
   }
 }
