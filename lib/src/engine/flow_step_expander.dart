@@ -157,35 +157,31 @@ abstract final class FlowStepExpander {
             ),
           )
           .toList(),
-      when: step.when == null
-          ? null
-          : step.when!.copyWith(
-              visible: step.when!.visible == null
-                  ? null
-                  : _resolveMap(
-                      step.when!.visible!,
-                      callParams,
-                      parentStepId: parentStepId,
-                    ),
-              notVisible: step.when!.notVisible == null
-                  ? null
-                  : _resolveMap(
-                      step.when!.notVisible!,
-                      callParams,
-                      parentStepId: parentStepId,
-                    ),
-            ),
-      repeat: step.repeat == null
-          ? null
-          : step.repeat!.copyWith(
-              whileVisible: step.repeat!.whileVisible == null
-                  ? null
-                  : _resolveMap(
-                      step.repeat!.whileVisible!,
-                      callParams,
-                      parentStepId: parentStepId,
-                    ),
-            ),
+      when: step.when?.copyWith(
+        visible: step.when!.visible == null
+            ? null
+            : _resolveMap(
+                step.when!.visible!,
+                callParams,
+                parentStepId: parentStepId,
+              ),
+        notVisible: step.when!.notVisible == null
+            ? null
+            : _resolveMap(
+                step.when!.notVisible!,
+                callParams,
+                parentStepId: parentStepId,
+              ),
+      ),
+      repeat: step.repeat?.copyWith(
+        whileVisible: step.repeat!.whileVisible == null
+            ? null
+            : _resolveMap(
+                step.repeat!.whileVisible!,
+                callParams,
+                parentStepId: parentStepId,
+              ),
+      ),
     );
   }
 

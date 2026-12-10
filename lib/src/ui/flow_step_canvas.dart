@@ -194,8 +194,8 @@ class _FlowStepCanvasState extends State<FlowStepCanvas> {
     final dx = view.width / 2 - rect.center.dx * scale;
     final dy = view.height / 2 - rect.center.dy * scale;
     _transform.value = Matrix4.identity()
-      ..translate(dx, dy)
-      ..scale(scale);
+      ..translateByDouble(dx, dy, 0, 1)
+      ..scaleByDouble(scale, scale, scale, 1);
   }
 
   bool _isComfortablyVisible(Rect rect, Size view) {
@@ -246,8 +246,8 @@ class _FlowStepCanvasState extends State<FlowStepCanvas> {
     final dx = (view.width - size.width * scale) / 2;
     final dy = (view.height - size.height * scale) / 2;
     _transform.value = Matrix4.identity()
-      ..translate(dx, dy)
-      ..scale(scale);
+      ..translateByDouble(dx, dy, 0, 1)
+      ..scaleByDouble(scale, scale, scale, 1);
   }
 
   @override

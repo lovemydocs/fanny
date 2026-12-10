@@ -1,3 +1,10 @@
+## 0.5.33
+
+- README banner (mark, Fanny, powered by LoveMyDocs) and pub.dev
+  screenshots.
+- Static analysis clean: null-aware `when`/`repeat`, Matrix4 APIs,
+  BuildContext after batch runs.
+
 ## 0.5.32
 
 - README mark and demo GIF use absolute URLs so pub.dev renders them.

@@ -262,8 +262,15 @@ class UiFlowLauncher {
 
     // leaveRunnerShell pops Fanny, so the page context is gone. The root
     // overlay is still mounted and can reopen the catalog plus the summary.
-    final returnContext = hostContext.mounted ? hostContext : overlay.context;
-    _returnToFannyWithBatch(returnContext, batchStates, elapsed: watch.elapsed);
+    if (hostContext.mounted) {
+      _returnToFannyWithBatch(hostContext, batchStates, elapsed: watch.elapsed);
+    } else if (overlay.mounted) {
+      _returnToFannyWithBatch(
+        overlay.context,
+        batchStates,
+        elapsed: watch.elapsed,
+      );
+    }
   }
 
   static void _insertHud(
