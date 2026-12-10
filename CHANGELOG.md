@@ -1,3 +1,10 @@
+## 0.5.30
+
+- HUD bar gives the flow name its own row (14px, two lines) and a
+  full-height drag rail. Pace, pause, and stop sit on the next row and
+  scroll sideways when they do not fit, so a narrow card does not
+  overflow.
+
 ## 0.5.29
 
 - Removes the Paper | Terminal switcher and its chrome bar from the

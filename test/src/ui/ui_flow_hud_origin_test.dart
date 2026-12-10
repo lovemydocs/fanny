@@ -51,7 +51,7 @@ void main() {
 
     await mountHud();
 
-    final handle = find.byIcon(Icons.drag_indicator);
+    final handle = find.byTooltip('Drag');
     expect(handle, findsOneWidget);
 
     // UiFlowHud roots a full-screen Stack; measure the chip Material.
