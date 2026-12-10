@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://github.com/lovemydocs/fanny">
-    <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny-banner.png?v=0.5.36" alt="Fanny" />
+    <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny-banner.png?v=0.5.37" alt="Fanny" />
   </a>
 </p>
 
@@ -35,7 +35,7 @@
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny_demo.gif?v=0.5.36" alt="Fanny demo" />
+  <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny_demo.gif?v=0.5.37" alt="Fanny demo" />
 </p>
 
 ## Why Fanny
@@ -59,7 +59,7 @@ them.
 
 ```yaml
 dependencies:
-  fanny: ^0.5.36
+  fanny: ^0.5.37
 ```
 
 No `flutter_bloc` or code generation required.
@@ -69,6 +69,15 @@ No `flutter_bloc` or code generation required.
 1. Register UI handlers (and any app actions).
 2. Ship JSON under `assets/dev_flows/`.
 3. Open `FlowRunnerPage` from a debug menu.
+
+Point the editor at the catalog schema for autocomplete:
+
+```json
+{
+  "$schema": "https://raw.githubusercontent.com/lovemydocs/fanny/main/schema/fanny-flow.schema.json",
+  "flows": []
+}
+```
 
 ```dart
 import 'package:fanny/fanny.dart';
@@ -187,12 +196,38 @@ confirm, and wait for **Live: …**.
 | `key` | `ValueKey` string |
 | `type` | Widget type registered with `UiDriver.registerWidgetType` |
 | `icon` | Name resolved by `UiDriver.iconResolver` |
+| `label` | `Semantics.label`, or `Semantics.tooltip` when label is empty |
 | `below` / `above` | Nested finder |
 | `enabled` | Wait until `UiDriver.enabledTest` returns true |
 | `timeoutSeconds` | Give up after this many seconds |
 
 `confirmDialog` needs `dialogType` and `primaryType` (and `secondaryType`
 when `button` is `secondary`).
+
+## Assertions
+
+`require` runs before the handler; `expect` runs on the step result.
+Both use the same rule shape (`path`, `equals`, `notEmpty`, `min`,
+`contains`, `message`):
+
+```json
+{
+  "id": "wait_live",
+  "name": "Wait for Live",
+  "action": "ui.waitFor",
+  "params": { "key": "liveLabel", "visible": true },
+  "expect": [
+    { "path": "status", "equals": "ok" }
+  ]
+}
+```
+
+## Evidence
+
+Each UI step stores a small PNG of the live frame. The HUD filmstrip
+shows those frames as the run progresses. **Copy run report** pastes a
+JSON summary of the run (no PNG payloads). **Copy JUnit** pastes the
+same run as JUnit XML for a QA archive.
 
 ## Parameter interpolation
 
@@ -270,6 +305,7 @@ cd example && flutter run -d chrome
 ## Learn more
 
 - [API reference](https://pub.dev/documentation/fanny/latest/)
+- [Flow JSON Schema](schema/fanny-flow.schema.json)
 - [Example app](example/)
 - [Changelog](CHANGELOG.md)
 - [Issues](https://github.com/lovemydocs/fanny/issues)
