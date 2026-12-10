@@ -1,3 +1,7 @@
+## 0.5.36
+
+- Bust pub.dev image CDN cache for the README banner URL.
+
 ## 0.5.35
 
 - README / pub.dev banner refreshed (Flutter focus mark, LoveMyDocs credit).
