@@ -2,7 +2,7 @@ name: fanny
 description: >-
   In-app JSON flow runner for Flutter. Drives the live widget tree
   from a HUD, with waits, gestures, and reusable steps.
-version: 0.5.34
+version: 0.5.35
 repository: https://github.com/lovemydocs/fanny
 issue_tracker: https://github.com/lovemydocs/fanny/issues
 homepage: https://github.com/lovemydocs/fanny
