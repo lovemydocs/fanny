@@ -1,3 +1,10 @@
+## 0.5.37
+
+- JSON Schema for flow catalogs (`schema/fanny-flow.schema.json`).
+- Finder param `label` matches `Semantics.label` (or tooltip).
+- HUD can copy a JUnit XML report of the current run.
+- README covers filmstrip evidence, `expect` / `require`, and `$schema`.
+
 ## 0.5.36
 
 - Bust pub.dev image CDN cache for the README banner URL.

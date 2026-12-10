@@ -1020,6 +1020,7 @@ class UiDriver {
       final hasFinder =
           params['key'] != null ||
           params['text'] != null ||
+          params['label'] != null ||
           params['type'] != null ||
           params['icon'] != null;
       if (hasFinder) {
@@ -1476,6 +1477,7 @@ class UiDriver {
     final text = params['text'] as String?;
     final type = params['type'] as String?;
     final icon = params['icon'] as String?;
+    final label = params['label'] as String?;
     final withinType = params['withinType'] as String?;
     final withinKey = params['withinKey'] as String?;
     final ignoreCase = params['ignoreCase'] as bool? ?? false;
@@ -1517,6 +1519,25 @@ class UiDriver {
           return;
         }
       }
+      if (label != null) {
+        final labelOk = key != null || type != null
+            ? _matchesSemanticsLabelOrDescendant(
+                element,
+                label,
+                ignoreCase: ignoreCase,
+                exact: exactText,
+              )
+            : _matchesSemanticsLabel(
+                element,
+                label,
+                ignoreCase: ignoreCase,
+                exact: exactText,
+              );
+        if (!labelOk) {
+          element.visitChildren(visitor);
+          return;
+        }
+      }
       if (type != null && !_matchesType(widget, type)) {
         element.visitChildren(visitor);
         return;
@@ -1525,7 +1546,11 @@ class UiDriver {
         element.visitChildren(visitor);
         return;
       }
-      if (key == null && text == null && type == null && icon == null) {
+      if (key == null &&
+          text == null &&
+          type == null &&
+          icon == null &&
+          label == null) {
         element.visitChildren(visitor);
         return;
       }
@@ -1806,6 +1831,80 @@ class UiDriver {
   }) {
     final data = _textOf(widget);
     if (data == null) return false;
+    return _matchesNormalizedString(
+      data,
+      expected,
+      ignoreCase: ignoreCase,
+      exact: exact,
+    );
+  }
+
+  /// Match [Semantics.label], or [Semantics.tooltip] when label is empty.
+  static bool _matchesSemanticsLabel(
+    Element element,
+    String expected, {
+    bool ignoreCase = false,
+    bool exact = false,
+  }) {
+    final data = _semanticsLabelOf(element.widget);
+    if (data == null || data.isEmpty) return false;
+    return _matchesNormalizedString(
+      data,
+      expected,
+      ignoreCase: ignoreCase,
+      exact: exact,
+    );
+  }
+
+  static bool _matchesSemanticsLabelOrDescendant(
+    Element root,
+    String expected, {
+    bool ignoreCase = false,
+    bool exact = false,
+  }) {
+    if (_matchesSemanticsLabel(
+      root,
+      expected,
+      ignoreCase: ignoreCase,
+      exact: exact,
+    )) {
+      return true;
+    }
+    var found = false;
+    void visitor(Element element) {
+      if (found) return;
+      if (_matchesSemanticsLabel(
+        element,
+        expected,
+        ignoreCase: ignoreCase,
+        exact: exact,
+      )) {
+        found = true;
+        return;
+      }
+      element.visitChildren(visitor);
+    }
+
+    root.visitChildren(visitor);
+    return found;
+  }
+
+  static String? _semanticsLabelOf(Widget widget) {
+    if (widget is! Semantics) return null;
+    final properties = widget.properties;
+    final label = properties.label?.trim();
+    if (label != null && label.isNotEmpty) return label;
+    final tooltip = properties.tooltip?.trim();
+    if (tooltip != null && tooltip.isNotEmpty) return tooltip;
+    return null;
+  }
+
+  static bool _matchesNormalizedString(
+    String data,
+    String expected, {
+    bool ignoreCase = false,
+    bool exact = false,
+  }) {
     if (exact) {
       final trimmed = data.trim();
       if (!ignoreCase) return trimmed == expected;
@@ -2440,6 +2539,7 @@ class UiDriver {
     final parts = <String>[
       if (params['key'] != null) 'key=${params['key']}',
       if (params['text'] != null) 'text=${params['text']}',
+      if (params['label'] != null) 'label=${params['label']}',
       if (params['type'] != null) 'type=${params['type']}',
       if (params['icon'] != null) 'icon=${params['icon']}',
       if (params['withinType'] != null) 'within=${params['withinType']}',

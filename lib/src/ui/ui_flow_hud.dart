@@ -9,6 +9,7 @@ import 'package:fanny/src/models/flow_definition.dart';
 import 'package:fanny/src/models/step_outcome.dart';
 import 'package:fanny/src/models/step_result.dart';
 import 'package:fanny/src/ui/flow_failure_report.dart';
+import 'package:fanny/src/ui/flow_junit_report.dart';
 import 'package:fanny/src/ui/flow_run_report.dart';
 import 'package:fanny/src/ui/step_presentation.dart';
 import 'package:fanny/src/ui/ui_batch_issue.dart';
@@ -483,6 +484,11 @@ class _HudChipState extends State<_HudChip> {
                       if (report == null) return;
                       copyStepClipboard(context, report, 'Run report copied');
                     },
+                    onCopyJunit: () {
+                      final report = FlowJunitReport.forRun(displayFlow, state);
+                      if (report == null) return;
+                      copyStepClipboard(context, report, 'JUnit report copied');
+                    },
                   ),
                 ),
               ),
@@ -645,6 +651,7 @@ class _HudBar extends StatelessWidget {
     required this.canCopyFailure,
     required this.onCopyFailure,
     required this.onCopyRunReport,
+    required this.onCopyJunit,
   });
 
   static const _railWidth = 36.0;
@@ -677,6 +684,7 @@ class _HudBar extends StatelessWidget {
   final bool canCopyFailure;
   final VoidCallback onCopyFailure;
   final VoidCallback onCopyRunReport;
+  final VoidCallback onCopyJunit;
 
   static double _hitFor(double maxWidth) {
     const preferred = 40.0;
@@ -754,6 +762,7 @@ class _HudBar extends StatelessWidget {
                     canCopyFailure: canCopyFailure,
                     onCopyFailure: onCopyFailure,
                     onCopyRunReport: onCopyRunReport,
+                    onCopyJunit: onCopyJunit,
                   );
                 },
               ),
@@ -1197,6 +1206,7 @@ class _HudActions extends StatelessWidget {
     required this.canCopyFailure,
     required this.onCopyFailure,
     required this.onCopyRunReport,
+    required this.onCopyJunit,
     this.onRerun,
   });
 
@@ -1216,6 +1226,7 @@ class _HudActions extends StatelessWidget {
   final bool canCopyFailure;
   final VoidCallback onCopyFailure;
   final VoidCallback onCopyRunReport;
+  final VoidCallback onCopyJunit;
 
   Widget _wrap(List<Widget> buttons) {
     if (buttons.isEmpty) return const SizedBox.shrink();
@@ -1321,6 +1332,12 @@ class _HudActions extends StatelessWidget {
         ),
         _HudIconButton(
           size: hitSize,
+          tooltip: 'Copy JUnit',
+          onPressed: onCopyJunit,
+          icon: Icons.assignment,
+        ),
+        _HudIconButton(
+          size: hitSize,
           tooltip: 'Open Fanny Flow',
           onPressed: onOpenFannyFlow,
           icon: Icons.open_in_new,
@@ -1347,6 +1364,12 @@ class _HudActions extends StatelessWidget {
           tooltip: 'Copy run report',
           onPressed: onCopyRunReport,
           icon: Icons.data_object,
+        ),
+        _HudIconButton(
+          size: hitSize,
+          tooltip: 'Copy JUnit',
+          onPressed: onCopyJunit,
+          icon: Icons.assignment,
         ),
         if (canCopyFailure)
           _HudIconButton(

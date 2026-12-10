@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/lovemydocs/fanny/main/schema/fanny-flow.schema.json",
+  "title": "Fanny flow catalog",
+  "description": "JSON catalog of in-app UI and handler flows for the Fanny runner.",
+  "type": "object",
+  "required": ["flows"],
+  "additionalProperties": false,
+  "properties": {
+    "flows": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/flow" }
+    }
+  },
+  "$defs": {
+    "flow": {
+      "type": "object",
+      "required": ["id", "name", "steps"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "description": { "type": "string" },
+        "domain": {
+          "type": "string",
+          "description": "Feature taxonomy shared by API and UI flows."
+        },
+        "layer": {
+          "type": "string",
+          "enum": ["ui", "mw"],
+          "description": "ui = live widget tree; mw = app/API handlers."
+        },
+        "mutates": { "type": "boolean" },
+        "excludeFromRunAll": { "type": "boolean" },
+        "hidden": {
+          "type": "boolean",
+          "description": "Hidden from the list; still callable via ui.runFlow."
+        },
+        "steps": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/step" }
+        }
+      }
+    },
+    "step": {
+      "type": "object",
+      "required": ["id", "name", "action"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "action": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Handler id such as ui.tap or app.suggest."
+        },
+        "params": {
+          "type": "object",
+          "description": "Action params; UI finders use the finder fields below.",
+          "additionalProperties": true,
+          "properties": {
+            "text": { "type": "string" },
+            "key": { "type": "string" },
+            "type": { "type": "string" },
+            "icon": { "type": "string" },
+            "label": {
+              "type": "string",
+              "description": "Semantics.label, or Semantics.tooltip when label is empty."
+            },
+            "below": { "$ref": "#/$defs/finder" },
+            "above": { "$ref": "#/$defs/finder" },
+            "withinKey": { "type": "string" },
+            "withinType": { "type": "string" },
+            "enabled": { "type": "boolean" },
+            "visible": { "type": "boolean" },
+            "ignoreCase": { "type": "boolean" },
+            "exactText": { "type": "boolean" },
+            "timeoutSeconds": { "type": "number" },
+            "unique": { "type": "boolean" },
+            "index": { "type": "integer" }
+          }
+        },
+        "extract": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "require": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/assertion" }
+        },
+        "expect": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/assertion" }
+        },
+        "continueOnFail": { "type": "boolean" },
+        "alwaysRun": { "type": "boolean" },
+        "retry": { "type": "integer", "minimum": 0 },
+        "group": { "type": "string" },
+        "when": { "$ref": "#/$defs/when" },
+        "repeat": { "$ref": "#/$defs/repeat" }
+      }
+    },
+    "finder": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "text": { "type": "string" },
+        "key": { "type": "string" },
+        "type": { "type": "string" },
+        "icon": { "type": "string" },
+        "label": { "type": "string" }
+      }
+    },
+    "assertion": {
+      "type": "object",
+      "required": ["path"],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Dot path into the step result (e.g. status)."
+        },
+        "equals": {},
+        "notEmpty": { "type": "boolean" },
+        "min": { "type": "number" },
+        "contains": { "type": "string" },
+        "message": { "type": "string" }
+      }
+    },
+    "when": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "visible": { "$ref": "#/$defs/finder" },
+        "notVisible": { "$ref": "#/$defs/finder" },
+        "skipGroup": { "type": "boolean" },
+        "timeoutSeconds": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "repeat": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "times": { "type": "integer", "minimum": 1 },
+        "whileVisible": { "$ref": "#/$defs/finder" },
+        "max": { "type": "integer", "minimum": 1 }
+      }
+    }
+  }
+}
