@@ -78,7 +78,8 @@ class _UiFlowHudState extends State<UiFlowHud> {
 
   /// Steps list height that still leaves the bar (and filmstrip) on screen.
   double _panelMaxHeight(Size screen, EdgeInsets padding, Offset origin) {
-    const barReserve = 120.0;
+    // Title row plus the control bar (actions can wrap to a second line).
+    const barReserve = 210.0;
     const filmstripReserve = 80.0;
     const issuesReserve = 148.0;
     var reserved = barReserve + filmstripReserve + 8;
@@ -303,7 +304,6 @@ class _HudChip extends StatefulWidget {
 
 class _HudChipState extends State<_HudChip> {
   static const _issuesMaxHeight = 140.0;
-  static const _actionHitSize = 40.0;
 
   late bool _expanded = widget.startExpanded;
   bool _expandedBeforePause = true;
@@ -327,6 +327,14 @@ class _HudChipState extends State<_HudChip> {
         _collapsedByPause = false;
       });
     }
+  }
+
+  void _toggleExpanded() {
+    setState(() {
+      _expanded = !_expanded;
+      // Manual expand while paused owns the panel.
+      if (_expanded) _collapsedByPause = false;
+    });
   }
 
   Future<void> _handleRerun() async {
@@ -378,9 +386,7 @@ class _HudChipState extends State<_HudChip> {
         final fg = FannyPalette.overlayForeground;
         final radius = isTerminal ? FannyTheme.radius : 16.0;
         final border = Border.all(
-          color: isTerminal
-              ? FannyPalette.line
-              : fg.withValues(alpha: 0.22),
+          color: isTerminal ? FannyPalette.line : fg.withValues(alpha: 0.22),
         );
 
         return SizedBox(
@@ -428,235 +434,60 @@ class _HudChipState extends State<_HudChip> {
                           ),
                         ],
                 ),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 10, 6, 10),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onPanUpdate: (details) {
-                              widget.onDragDelta(details.delta);
-                            },
-                            child: SizedBox(
-                              width: 28,
-                              height: 40,
-                              child: Icon(
-                                Icons.drag_indicator,
-                                size: 20,
-                                color: fg.withValues(alpha: 0.75),
-                              ),
-                            ),
-                          ),
-                      Expanded(
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () => setState(() {
-                            _expanded = !_expanded;
-                            // Manual expand while paused owns the panel.
-                            if (_expanded) _collapsedByPause = false;
-                          }),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 2,
-                              vertical: 2,
-                            ),
-                            child: ValueListenableBuilder<bool>(
-                              valueListenable: widget.stopSignal,
-                              builder: (context, stopping, _) {
-                                return ValueListenableBuilder<bool>(
-                                  valueListenable: UiDriver.isPaused,
-                                  builder: (context, paused, _) {
-                                    return ValueListenableBuilder<
-                                      UiWaitProgress?
-                                    >(
-                                      valueListenable: UiDriver.waitProgress,
-                                      builder: (context, wait, _) {
-                                        return ValueListenableBuilder<
-                                          UiFlowPace
-                                        >(
-                                          valueListenable: UiFlowConfig.pace,
-                                          builder: (context, pace, _) {
-                                            final detail = _detailLine(
-                                              state: state,
-                                              isRunning: isRunning,
-                                              stopping: stopping,
-                                              paused: paused,
-                                              wait: wait,
-                                              fast: pace == UiFlowPace.fast,
-                                            );
-                                            return Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                Row(
-                                                  children: [
-                                                    Icon(
-                                                      statusIcon,
-                                                      color: fg,
-                                                      size: 18,
-                                                    ),
-                                                    const SizedBox(width: 8),
-                                                    Expanded(
-                                                      child: Text(
-                                                        displayFlow.name,
-                                                        maxLines: 2,
-                                                        overflow: TextOverflow
-                                                            .ellipsis,
-                                                        style: FannyStyles
-                                                            .bodySmall
-                                                            .copyWith(
-                                                              color: fg,
-                                                              fontWeight:
-                                                                  FontWeight
-                                                                      .w600,
-                                                              fontSize: 12,
-                                                              height: 1.25,
-                                                            ),
-                                                      ),
-                                                    ),
-                                                    if (batchBadge != null) ...[
-                                                      const SizedBox(width: 6),
-                                                      _BatchBadge(
-                                                        label: batchBadge,
-                                                      ),
-                                                    ],
-                                                    const SizedBox(width: 4),
-                                                    Icon(
-                                                      _expanded
-                                                          ? Icons.expand_more
-                                                          : Icons.expand_less,
-                                                      color: fg.withValues(
-                                                        alpha: 0.85,
-                                                      ),
-                                                      size: 18,
-                                                    ),
-                                                  ],
-                                                ),
-                                                const SizedBox(height: 6),
-                                                Text(
-                                                  detail,
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: FannyStyles.bodySmall
-                                                      .copyWith(
-                                                        color: fg.withValues(
-                                                          alpha: 0.92,
-                                                        ),
-                                                        fontWeight:
-                                                            FontWeight.w500,
-                                                        fontSize: 11,
-                                                      ),
-                                                ),
-                                                if (batchTally != null) ...[
-                                                  const SizedBox(height: 4),
-                                                  Text(
-                                                    batchTally,
-                                                    maxLines: 1,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                    style: FannyStyles.bodySmall
-                                                        .copyWith(
-                                                          color: hasBatchIssues
-                                                              ? FannyPalette
-                                                                    .warm
-                                                              : fg.withValues(
-                                                                  alpha: 0.72,
-                                                                ),
-                                                          fontWeight:
-                                                              hasBatchIssues
-                                                              ? FontWeight.w600
-                                                              : FontWeight.w400,
-                                                          fontSize: 10,
-                                                        ),
-                                                  ),
-                                                ],
-                                              ],
-                                            );
-                                          },
-                                        );
-                                      },
-                                    );
-                                  },
-                                );
-                              },
-                            ),
-                          ),
-                        ),
-                      ),
-                      _HudActions(
-                        isRunning: isRunning,
-                        isFinished: isFinished,
-                        isError: state is FlowRunnerStateError,
-                        stopSignal: widget.stopSignal,
-                        hitSize: _actionHitSize,
-                        onStop: widget.onStop,
-                        onClose: widget.onClose,
-                        onOpenFannyFlow: widget.onOpenFannyFlow,
-                        onRerun: widget.onRerun == null || _rerunning
-                            ? null
-                            : _handleRerun,
-                        onPause: () => widget.cubit.pauseUi(),
-                        onResume: () => widget.cubit.resumeUi(),
-                        onRetryStep: () => widget.cubit.retryFailedStep(),
-                        onContinue: () => widget.cubit.continueAfterFailure(),
-                        canCopyFailure:
-                            FlowFailureReport.forRun(displayFlow, state) !=
-                            null,
-                        onCopyFailure: () {
-                          final report = FlowFailureReport.forRun(
-                            displayFlow,
-                            state,
-                          );
-                          if (report == null) return;
-                          copyStepClipboard(
-                            context,
-                            report,
-                            'Failure report copied',
-                          );
-                        },
-                        onCopyRunReport: () {
-                          final report = FlowRunReport.forRun(
-                            displayFlow,
-                            state,
-                          );
-                          if (report == null) return;
-                          copyStepClipboard(
-                            context,
-                            report,
-                            'Run report copied',
-                          );
-                        },
-                      ),
-                    ],
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(radius),
+                  child: _HudBar(
+                    flowName: displayFlow.name,
+                    foreground: fg,
+                    isTerminal: isTerminal,
+                    expanded: _expanded,
+                    onToggle: _toggleExpanded,
+                    onDragDelta: widget.onDragDelta,
+                    state: state,
+                    isRunning: isRunning,
+                    isFinished: isFinished,
+                    isError: state is FlowRunnerStateError,
+                    stopSignal: widget.stopSignal,
+                    statusIcon: statusIcon,
+                    batchBadge: batchBadge,
+                    batchTally: batchTally,
+                    hasBatchIssues: hasBatchIssues,
+                    detailLine: _detailLine,
+                    stepProgress: stepProgress,
+                    onStop: widget.onStop,
+                    onClose: widget.onClose,
+                    onOpenFannyFlow: widget.onOpenFannyFlow,
+                    onRerun: widget.onRerun == null || _rerunning
+                        ? null
+                        : _handleRerun,
+                    onPause: () => widget.cubit.pauseUi(),
+                    onResume: () => widget.cubit.resumeUi(),
+                    onRetryStep: () => widget.cubit.retryFailedStep(),
+                    onContinue: () => widget.cubit.continueAfterFailure(),
+                    canCopyFailure:
+                        FlowFailureReport.forRun(displayFlow, state) != null,
+                    onCopyFailure: () {
+                      final report = FlowFailureReport.forRun(
+                        displayFlow,
+                        state,
+                      );
+                      if (report == null) return;
+                      copyStepClipboard(
+                        context,
+                        report,
+                        'Failure report copied',
+                      );
+                    },
+                    onCopyRunReport: () {
+                      final report = FlowRunReport.forRun(displayFlow, state);
+                      if (report == null) return;
+                      copyStepClipboard(context, report, 'Run report copied');
+                    },
                   ),
-                  if (stepProgress != null) ...[
-                    const SizedBox(height: 8),
-                    Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(2),
-                        child: LinearProgressIndicator(
-                          value: stepProgress,
-                          minHeight: isTerminal ? 2 : 3,
-                          backgroundColor: fg.withValues(alpha: 0.24),
-                          color: isTerminal ? FannyPalette.blue : fg,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
+                ),
               ),
-            ),
+            ],
           ),
-        ],
-      ),
         );
       },
     );
@@ -770,6 +601,405 @@ class _HudChipState extends State<_HudChip> {
     }
     return 'Finished · $failed failed · $blocked blocked'
         '${flaky > 0 ? ' · $flaky flaky' : ''}';
+  }
+}
+
+typedef _HudDetailLine =
+    String Function({
+      required FlowRunnerState state,
+      required bool isRunning,
+      required bool stopping,
+      required bool paused,
+      required UiWaitProgress? wait,
+      bool fast,
+    });
+
+/// Title on its own row, controls underneath, drag rail at full height.
+class _HudBar extends StatelessWidget {
+  const _HudBar({
+    required this.flowName,
+    required this.foreground,
+    required this.isTerminal,
+    required this.expanded,
+    required this.onToggle,
+    required this.onDragDelta,
+    required this.state,
+    required this.isRunning,
+    required this.isFinished,
+    required this.isError,
+    required this.stopSignal,
+    required this.statusIcon,
+    required this.batchBadge,
+    required this.batchTally,
+    required this.hasBatchIssues,
+    required this.detailLine,
+    required this.stepProgress,
+    required this.onStop,
+    required this.onClose,
+    required this.onOpenFannyFlow,
+    required this.onRerun,
+    required this.onPause,
+    required this.onResume,
+    required this.onRetryStep,
+    required this.onContinue,
+    required this.canCopyFailure,
+    required this.onCopyFailure,
+    required this.onCopyRunReport,
+  });
+
+  static const _railWidth = 36.0;
+
+  final String flowName;
+  final Color foreground;
+  final bool isTerminal;
+  final bool expanded;
+  final VoidCallback onToggle;
+  final ValueChanged<Offset> onDragDelta;
+  final FlowRunnerState state;
+  final bool isRunning;
+  final bool isFinished;
+  final bool isError;
+  final ValueNotifier<bool> stopSignal;
+  final IconData statusIcon;
+  final String? batchBadge;
+  final String? batchTally;
+  final bool hasBatchIssues;
+  final _HudDetailLine detailLine;
+  final double? stepProgress;
+  final VoidCallback onStop;
+  final VoidCallback onClose;
+  final VoidCallback onOpenFannyFlow;
+  final VoidCallback? onRerun;
+  final VoidCallback onPause;
+  final VoidCallback onResume;
+  final VoidCallback onRetryStep;
+  final VoidCallback onContinue;
+  final bool canCopyFailure;
+  final VoidCallback onCopyFailure;
+  final VoidCallback onCopyRunReport;
+
+  static double _hitFor(double maxWidth) {
+    const preferred = 40.0;
+    if (!maxWidth.isFinite || maxWidth >= preferred) return preferred;
+    if (maxWidth < 1) return 1;
+    return maxWidth;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = foreground;
+    return Stack(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(_railWidth + 8, 10, 8, 10),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onToggle,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      flowName,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: FannyStyles.bodyMedium.copyWith(
+                        color: fg,
+                        fontWeight: FontWeight.w600,
+                        height: 1.25,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    ColoredBox(
+                      color: fg.withValues(alpha: 0.16),
+                      child: const SizedBox(height: 1),
+                    ),
+                    const SizedBox(height: 8),
+                    _HudLiveStatus(
+                      state: state,
+                      isRunning: isRunning,
+                      stopSignal: stopSignal,
+                      statusIcon: statusIcon,
+                      batchBadge: batchBadge,
+                      batchTally: batchTally,
+                      hasBatchIssues: hasBatchIssues,
+                      expanded: expanded,
+                      foreground: fg,
+                      detailLine: detailLine,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 2),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  return _HudActions(
+                    isRunning: isRunning,
+                    isFinished: isFinished,
+                    isError: isError,
+                    stopSignal: stopSignal,
+                    hitSize: _hitFor(constraints.maxWidth),
+                    onStop: onStop,
+                    onClose: onClose,
+                    onOpenFannyFlow: onOpenFannyFlow,
+                    onRerun: onRerun,
+                    onPause: onPause,
+                    onResume: onResume,
+                    onRetryStep: onRetryStep,
+                    onContinue: onContinue,
+                    canCopyFailure: canCopyFailure,
+                    onCopyFailure: onCopyFailure,
+                    onCopyRunReport: onCopyRunReport,
+                  );
+                },
+              ),
+              if (stepProgress != null) ...[
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(2),
+                  child: LinearProgressIndicator(
+                    value: stepProgress,
+                    minHeight: isTerminal ? 2 : 3,
+                    backgroundColor: fg.withValues(alpha: 0.24),
+                    color: isTerminal ? FannyPalette.blue : fg,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        Positioned(
+          left: 0,
+          top: 0,
+          bottom: 0,
+          width: _railWidth,
+          child: _HudDragRail(
+            color: fg.withValues(alpha: 0.8),
+            onDragDelta: onDragDelta,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _HudLiveStatus extends StatelessWidget {
+  const _HudLiveStatus({
+    required this.state,
+    required this.isRunning,
+    required this.stopSignal,
+    required this.statusIcon,
+    required this.batchBadge,
+    required this.batchTally,
+    required this.hasBatchIssues,
+    required this.expanded,
+    required this.foreground,
+    required this.detailLine,
+  });
+
+  final FlowRunnerState state;
+  final bool isRunning;
+  final ValueNotifier<bool> stopSignal;
+  final IconData statusIcon;
+  final String? batchBadge;
+  final String? batchTally;
+  final bool hasBatchIssues;
+  final bool expanded;
+  final Color foreground;
+  final _HudDetailLine detailLine;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: stopSignal,
+      builder: (context, stopping, _) {
+        return ValueListenableBuilder<bool>(
+          valueListenable: UiDriver.isPaused,
+          builder: (context, paused, _) {
+            return ValueListenableBuilder<UiWaitProgress?>(
+              valueListenable: UiDriver.waitProgress,
+              builder: (context, wait, _) {
+                return ValueListenableBuilder<UiFlowPace>(
+                  valueListenable: UiFlowConfig.pace,
+                  builder: (context, pace, _) {
+                    final detail = detailLine(
+                      state: state,
+                      isRunning: isRunning,
+                      stopping: stopping,
+                      paused: paused,
+                      wait: wait,
+                      fast: pace == UiFlowPace.fast,
+                    );
+                    return LayoutBuilder(
+                      builder: (context, constraints) {
+                        return _body(constraints.maxWidth, detail);
+                      },
+                    );
+                  },
+                );
+              },
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _body(double maxWidth, String detail) {
+    final fg = foreground;
+    // Drop the badge and chevron before the row can overflow.
+    final showBadge = batchBadge != null && maxWidth >= 168;
+    final showChevron = maxWidth >= 96;
+    final detailStyle = FannyStyles.bodySmall.copyWith(
+      color: fg.withValues(alpha: 0.92),
+      fontWeight: FontWeight.w500,
+      fontSize: 11,
+    );
+    if (!maxWidth.isFinite || maxWidth < 48) {
+      return Text(
+        detail,
+        maxLines: 1,
+        softWrap: false,
+        overflow: TextOverflow.ellipsis,
+        style: detailStyle,
+      );
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Icon(statusIcon, color: fg, size: 16),
+            if (showBadge) ...[
+              const SizedBox(width: 6),
+              _BatchBadge(label: batchBadge!),
+            ],
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                detail,
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.ellipsis,
+                style: detailStyle,
+              ),
+            ),
+            if (showChevron)
+              Icon(
+                expanded ? Icons.expand_more : Icons.expand_less,
+                color: fg.withValues(alpha: 0.85),
+                size: 18,
+              ),
+          ],
+        ),
+        if (batchTally != null) ...[
+          const SizedBox(height: 4),
+          Text(
+            batchTally!,
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
+            style: FannyStyles.bodySmall.copyWith(
+              color: hasBatchIssues
+                  ? FannyPalette.warm
+                  : fg.withValues(alpha: 0.72),
+              fontWeight: hasBatchIssues ? FontWeight.w600 : FontWeight.w400,
+              fontSize: 10,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _HudDragRail extends StatelessWidget {
+  const _HudDragRail({required this.color, required this.onDragDelta});
+
+  final Color color;
+  final ValueChanged<Offset> onDragDelta;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'Drag',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onPanUpdate: (details) => onDragDelta(details.delta),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(
+              right: BorderSide(color: color.withValues(alpha: 0.28)),
+            ),
+          ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              return _Grip(color: color, height: constraints.maxHeight);
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Grip extends StatelessWidget {
+  const _Grip({required this.color, required this.height});
+
+  final Color color;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    const rowExtent = 7.0;
+    if (!height.isFinite || height < rowExtent) {
+      return const SizedBox.shrink();
+    }
+    var rows = 5;
+    if (height.isFinite && height > 0) {
+      rows = ((height - 8) / rowExtent).floor();
+      if (rows < 1) rows = 1;
+      if (rows > 14) rows = 14;
+      while (rows > 1 && rows * rowExtent > height) {
+        rows--;
+      }
+    }
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        for (var i = 0; i < rows; i++)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _GripDot(color: color),
+                const SizedBox(width: 3),
+                _GripDot(color: color),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _GripDot extends StatelessWidget {
+  const _GripDot({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      child: const SizedBox.square(dimension: 3),
+    );
   }
 }
 
@@ -936,6 +1166,9 @@ class _BatchBadge extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
         child: Text(
           label,
+          maxLines: 1,
+          softWrap: false,
+          overflow: TextOverflow.ellipsis,
           style: FannyStyles.bodySmall.copyWith(
             color: fg,
             fontWeight: FontWeight.w600,
@@ -984,152 +1217,159 @@ class _HudActions extends StatelessWidget {
   final VoidCallback onCopyFailure;
   final VoidCallback onCopyRunReport;
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _wrap(List<Widget> buttons) {
+    if (buttons.isEmpty) return const SizedBox.shrink();
     return SizedBox(
       height: hitSize,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (isRunning)
-            ValueListenableBuilder<bool>(
-              valueListenable: stopSignal,
-              builder: (context, stopping, _) {
-                return ValueListenableBuilder<bool>(
-                  valueListenable: UiDriver.isPaused,
-                  builder: (context, paused, _) {
-                    return ValueListenableBuilder<UiFlowPace>(
-                      valueListenable: UiFlowConfig.pace,
-                      builder: (context, pace, _) {
-                        final isFast = pace == UiFlowPace.fast;
-                        return Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            _HudIconButton(
-                              size: hitSize,
-                              tooltip: isFast
-                                  ? 'Pace: Fast (tap for Follow)'
-                                  : 'Pace: Follow (tap for Fast)',
-                              onPressed: stopping
-                                  ? null
-                                  : () {
-                                      UiFlowConfig.pace.value = isFast
-                                          ? UiFlowPace.follow
-                                          : UiFlowPace.fast;
-                                    },
-                              icon: isFast
-                                  ? Icons.speed
-                                  : Icons.directions_walk,
-                              muted: stopping,
-                            ),
-                            _HudIconButton(
-                              size: hitSize,
-                              tooltip: paused ? 'Resume' : 'Pause',
-                              onPressed: stopping
-                                  ? null
-                                  : (paused ? onResume : onPause),
-                              icon: paused
-                                  ? Icons.play_arrow_rounded
-                                  : Icons.pause_rounded,
-                              muted: stopping,
-                            ),
-                            _HudIconButton(
-                              size: hitSize,
-                              tooltip: 'Stop',
-                              onPressed: stopping ? null : onStop,
-                              icon: Icons.stop_circle_outlined,
-                              muted: stopping,
-                            ),
-                          ],
-                        );
-                      },
-                    );
-                  },
-                );
-              },
-            )
-          else if (isError) ...[
-            _HudIconButton(
-              size: hitSize,
-              tooltip: 'Retry step',
-              onPressed: onRetryStep,
-              icon: Icons.refresh,
-            ),
-            _HudIconButton(
-              size: hitSize,
-              tooltip: 'Continue from here',
-              onPressed: onContinue,
-              icon: Icons.skip_next,
-            ),
-            if (onRerun != null)
-              _HudIconButton(
-                size: hitSize,
-                tooltip: 'Rerun flow from Home',
-                onPressed: onRerun,
-                icon: Icons.replay,
-              ),
-            if (canCopyFailure)
-              _HudIconButton(
-                size: hitSize,
-                tooltip: 'Copy failure report',
-                onPressed: onCopyFailure,
-                icon: Icons.copy,
-              ),
-            _HudIconButton(
-              size: hitSize,
-              tooltip: 'Copy run report',
-              onPressed: onCopyRunReport,
-              icon: Icons.data_object,
-            ),
-            _HudIconButton(
-              size: hitSize,
-              tooltip: 'Open Fanny Flow',
-              onPressed: onOpenFannyFlow,
-              icon: Icons.open_in_new,
-            ),
-            _HudIconButton(
-              size: hitSize,
-              tooltip: 'Close',
-              onPressed: onClose,
-              icon: Icons.close,
-            ),
-          ] else if (isFinished) ...[
-            if (onRerun != null)
-              _HudIconButton(
-                size: hitSize,
-                tooltip: 'Rerun flow from Home',
-                onPressed: onRerun,
-                icon: Icons.replay,
-              ),
-            _HudIconButton(
-              size: hitSize,
-              tooltip: 'Copy run report',
-              onPressed: onCopyRunReport,
-              icon: Icons.data_object,
-            ),
-            if (canCopyFailure)
-              _HudIconButton(
-                size: hitSize,
-                tooltip: 'Copy failure report',
-                onPressed: onCopyFailure,
-                icon: Icons.copy,
-              ),
-            _HudIconButton(
-              size: hitSize,
-              tooltip: 'Open Fanny Flow',
-              onPressed: onOpenFannyFlow,
-              icon: Icons.open_in_new,
-            ),
-            _HudIconButton(
-              size: hitSize,
-              tooltip: 'Close',
-              onPressed: onClose,
-              icon: Icons.close,
-            ),
-          ],
-        ],
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        reverse: true,
+        physics: const ClampingScrollPhysics(),
+        child: Row(mainAxisSize: MainAxisSize.min, children: buttons),
       ),
     );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (isRunning) {
+      return ValueListenableBuilder<bool>(
+        valueListenable: stopSignal,
+        builder: (context, stopping, _) {
+          return ValueListenableBuilder<bool>(
+            valueListenable: UiDriver.isPaused,
+            builder: (context, paused, _) {
+              return ValueListenableBuilder<UiFlowPace>(
+                valueListenable: UiFlowConfig.pace,
+                builder: (context, pace, _) {
+                  final isFast = pace == UiFlowPace.fast;
+                  return _wrap([
+                    _HudIconButton(
+                      size: hitSize,
+                      tooltip: isFast
+                          ? 'Pace: Fast (tap for Follow)'
+                          : 'Pace: Follow (tap for Fast)',
+                      onPressed: stopping
+                          ? null
+                          : () {
+                              UiFlowConfig.pace.value = isFast
+                                  ? UiFlowPace.follow
+                                  : UiFlowPace.fast;
+                            },
+                      icon: isFast ? Icons.speed : Icons.directions_walk,
+                      muted: stopping,
+                    ),
+                    _HudIconButton(
+                      size: hitSize,
+                      tooltip: paused ? 'Resume' : 'Pause',
+                      onPressed: stopping
+                          ? null
+                          : (paused ? onResume : onPause),
+                      icon: paused
+                          ? Icons.play_arrow_rounded
+                          : Icons.pause_rounded,
+                      muted: stopping,
+                    ),
+                    _HudIconButton(
+                      size: hitSize,
+                      tooltip: 'Stop',
+                      onPressed: stopping ? null : onStop,
+                      icon: Icons.stop_circle_outlined,
+                      muted: stopping,
+                    ),
+                  ]);
+                },
+              );
+            },
+          );
+        },
+      );
+    }
+    if (isError) {
+      return _wrap([
+        _HudIconButton(
+          size: hitSize,
+          tooltip: 'Retry step',
+          onPressed: onRetryStep,
+          icon: Icons.refresh,
+        ),
+        _HudIconButton(
+          size: hitSize,
+          tooltip: 'Continue from here',
+          onPressed: onContinue,
+          icon: Icons.skip_next,
+        ),
+        if (onRerun != null)
+          _HudIconButton(
+            size: hitSize,
+            tooltip: 'Rerun flow from Home',
+            onPressed: onRerun,
+            icon: Icons.replay,
+          ),
+        if (canCopyFailure)
+          _HudIconButton(
+            size: hitSize,
+            tooltip: 'Copy failure report',
+            onPressed: onCopyFailure,
+            icon: Icons.copy,
+          ),
+        _HudIconButton(
+          size: hitSize,
+          tooltip: 'Copy run report',
+          onPressed: onCopyRunReport,
+          icon: Icons.data_object,
+        ),
+        _HudIconButton(
+          size: hitSize,
+          tooltip: 'Open Fanny Flow',
+          onPressed: onOpenFannyFlow,
+          icon: Icons.open_in_new,
+        ),
+        _HudIconButton(
+          size: hitSize,
+          tooltip: 'Close',
+          onPressed: onClose,
+          icon: Icons.close,
+        ),
+      ]);
+    }
+    if (isFinished) {
+      return _wrap([
+        if (onRerun != null)
+          _HudIconButton(
+            size: hitSize,
+            tooltip: 'Rerun flow from Home',
+            onPressed: onRerun,
+            icon: Icons.replay,
+          ),
+        _HudIconButton(
+          size: hitSize,
+          tooltip: 'Copy run report',
+          onPressed: onCopyRunReport,
+          icon: Icons.data_object,
+        ),
+        if (canCopyFailure)
+          _HudIconButton(
+            size: hitSize,
+            tooltip: 'Copy failure report',
+            onPressed: onCopyFailure,
+            icon: Icons.copy,
+          ),
+        _HudIconButton(
+          size: hitSize,
+          tooltip: 'Open Fanny Flow',
+          onPressed: onOpenFannyFlow,
+          icon: Icons.open_in_new,
+        ),
+        _HudIconButton(
+          size: hitSize,
+          tooltip: 'Close',
+          onPressed: onClose,
+          icon: Icons.close,
+        ),
+      ]);
+    }
+    return const SizedBox.shrink();
   }
 }
 
@@ -1150,20 +1390,25 @@ class _HudIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: size,
-      height: size,
-      child: IconButton(
-        tooltip: tooltip,
+    final side = size < 1 ? 1.0 : size;
+    final fg = FannyPalette.overlayForeground;
+    return IconButton(
+      tooltip: tooltip,
+      padding: EdgeInsets.zero,
+      visualDensity: VisualDensity.compact,
+      constraints: BoxConstraints.tightFor(width: side, height: side),
+      style: IconButton.styleFrom(
         padding: EdgeInsets.zero,
-        onPressed: onPressed,
-        icon: Icon(
-          icon,
-          color: muted
-              ? FannyPalette.overlayForeground.withValues(alpha: 0.5)
-              : FannyPalette.overlayForeground,
-          size: 20,
-        ),
+        minimumSize: Size(side, side),
+        fixedSize: Size(side, side),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.compact,
+      ),
+      onPressed: onPressed,
+      icon: Icon(
+        icon,
+        color: muted ? fg.withValues(alpha: 0.5) : fg,
+        size: side < 32 ? 16 : 20,
       ),
     );
   }
