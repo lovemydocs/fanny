@@ -1,3 +1,12 @@
+## 0.5.31
+
+- `ui.tap` with the same `text` just written by `ui.enterText` skips
+  that field and uses another match.
+- `ui.drag` accepts `placement`: `before`, `center`, or `after`.
+  Omitted keeps the previous drop position.
+- `ui.auditScreen` reports layout overflows on the current screen.
+- README header with the package mark and pub.dev badges.
+
 ## 0.5.30
 
 - HUD bar gives the flow name its own row (14px, two lines) and a

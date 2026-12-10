@@ -17,4 +17,5 @@ void registerFannyUiHandlers(FlowHandlerRegistry registry) {
   registry.register('ui.readText', UiDriver.readText);
   registry.register('ui.enterText', UiDriver.enterText);
   registry.register('ui.back', UiDriver.back);
+  registry.register('ui.auditScreen', UiDriver.auditScreen);
 }
