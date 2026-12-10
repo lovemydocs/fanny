@@ -1,3 +1,10 @@
+## 0.5.39
+
+- README: **Write a flow with a model** — why AI authoring is the
+  convenient path, a copy-paste prompt with Fanny rules, a filled
+  example for the demo setlist, and a four-point human check.
+- Record is framed as the tap-through alternative.
+
 ## 0.5.38
 
 - In-app recorder: **Record** on the flow list captures taps, long
