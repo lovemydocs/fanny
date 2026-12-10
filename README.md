@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://github.com/lovemydocs/fanny">
-    <img src="doc/fanny-mark.png" alt="Fanny" width="128" />
+    <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny-mark.png" alt="Fanny" width="128" />
   </a>
 </p>
 
@@ -37,7 +37,7 @@
 </p>
 
 <p align="center">
-  <img src="doc/fanny_demo.gif" alt="Fanny demo" />
+  <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny_demo.gif" alt="Fanny demo" />
 </p>
 
 ## Why Fanny
@@ -61,7 +61,7 @@ them.
 
 ```yaml
 dependencies:
-  fanny: ^0.5.31
+  fanny: ^0.5.32
 ```
 
 No `flutter_bloc` or code generation required.
