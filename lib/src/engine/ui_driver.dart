@@ -78,6 +78,8 @@ enum _VisibilityReject { none, zeroSize, offscreen, covered, notHitTestable }
 
 enum _HitOutcome { none, self, other }
 
+enum _DragPlacement { threshold, before, center, after }
+
 /// Drives the live Flutter widget tree from JSON `ui.*` flow steps.
 ///
 /// Host apps register design-system hooks ([registerWidgetType],
@@ -127,6 +129,11 @@ class UiDriver {
   /// Widgets treated as map pins. Their gesture wins, and they stay visible
   /// when the hit test lands on a parent viewer.
   static bool Function(Widget widget)? pinTest;
+
+  /// Last value typed by [enterText]. A later text finder for the same
+  /// string prefers matches outside that field (search results, not the bar).
+  static String? _lastEnteredText;
+  static Element? _lastEnteredField;
 
   /// Host dropdown button widgets (for example `DropdownButton2`).
   ///
@@ -703,6 +710,8 @@ class UiDriver {
             'enterText did not stick: expected "$text", got "$actual"',
           );
         }
+        _lastEnteredText = text;
+        _lastEnteredField = element;
         return {
           'status': 'ok',
           'action': 'enterText',
@@ -718,8 +727,9 @@ class UiDriver {
 
   /// Long-press then drag [fromKey] onto [toKey] (Home 4.0 tile reorder).
   ///
-  /// Hold ~400 ms (above the 300 ms LongPressDraggable delay), then move to
-  /// 70% of the target extent so drag_anim's 55% swap threshold is crossed.
+  /// Hold ~400 ms (above the 300 ms LongPressDraggable delay). Optional
+  /// [placement]: `before`, `center`, or `after`. Omitted keeps the
+  /// historical 70% drop so drag_anim's 55% swap threshold is crossed.
   static Future<Map<String, dynamic>> drag(Map<String, dynamic> params) async {
     return _withFrameworkErrorCapture(() async {
       params = UiTextResolver.resolveParams(params);
@@ -738,6 +748,7 @@ class UiDriver {
 
       final holdMs = (params['holdMs'] as num?)?.toInt() ?? 400;
       final settleMs = (params['settleMs'] as num?)?.toInt() ?? 200;
+      final placement = _dragPlacementFrom(params['placement']);
       final timeoutSeconds = params['timeoutSeconds'] ?? 15;
       final fromParams = <String, dynamic>{
         'key': fromKey,
@@ -779,6 +790,7 @@ class UiDriver {
           toElement,
           hold: Duration(milliseconds: holdMs),
           settle: Duration(milliseconds: settleMs),
+          placement: placement,
         );
         await _settleUi();
         return {
@@ -786,6 +798,7 @@ class UiDriver {
           'action': 'drag',
           'fromKey': fromKey,
           'toKey': toKey,
+          'placement': placement.name,
         };
       } finally {
         _finishHighlight();
@@ -802,6 +815,57 @@ class UiDriver {
     await WidgetsBinding.instance.endOfFrame;
     await _settleUi();
     return {'status': 'ok', 'action': 'back'};
+  }
+
+  /// Report layout overflows on the current screen. Does not crawl or tap.
+  ///
+  /// Settles a frame while capturing [FlutterError] dumps that mention a
+  /// RenderFlex overflow. [failOnError] (default true) throws when any
+  /// are found; set false to only return the list.
+  static Future<Map<String, dynamic>> auditScreen(
+    Map<String, dynamic> params,
+  ) async {
+    final failOnError = params['failOnError'] as bool? ?? true;
+    final collected = <String>[];
+    final previous = FlutterError.onError;
+    FlutterError.onError = (details) {
+      if (collected.length < _maxFrameworkErrors) {
+        collected.add(details.exceptionAsString().trim());
+      }
+      previous?.call(details);
+    };
+    try {
+      await _awaitIfPaused();
+      await _settleUi();
+      // Overflows paint during layout; force one more frame.
+      WidgetsBinding.instance.scheduleFrame();
+      await WidgetsBinding.instance.endOfFrame;
+      await _settleUi();
+    } finally {
+      FlutterError.onError = previous;
+    }
+
+    final overflows = collected
+        .where((message) {
+          final lower = message.toLowerCase();
+          return lower.contains('overflowed') ||
+              lower.contains('renderflex overflow');
+        })
+        .toList(growable: false);
+
+    if (failOnError && overflows.isNotEmpty) {
+      throw StateError(
+        'ui.auditScreen found ${overflows.length} overflow(s):\n'
+        '${overflows.map((m) => '  - $m').join('\n')}',
+      );
+    }
+    return {
+      'status': 'ok',
+      'action': 'auditScreen',
+      'overflowCount': overflows.length,
+      'overflows': overflows,
+      'frameworkErrorCount': collected.length,
+    };
   }
 
   /// Scroll a scrollable until [finder] is visible (lazy lists included).
@@ -1109,11 +1173,30 @@ class UiDriver {
     final scopePart = nearMiss == null && existsCount == 0
         ? _scopeMissPart(params)
         : '';
+    final enteredPart = _enteredFieldTimeoutHint(params, existsCount);
     return 'Timed out after ${timeout.inSeconds}s waiting for '
         '${_describeMatch(params)} '
         '(exists=$existsCount, visible=$visibleCount, needed $needed '
         'index $index, nearMiss=$reason$winnerPart$chainPart)$scopePart'
+        '$enteredPart'
         '${_formatRejected(rejected)}';
+  }
+
+  static String _enteredFieldTimeoutHint(
+    Map<String, dynamic> params,
+    int existsCount,
+  ) {
+    if (existsCount > 0) return '';
+    final text = params['text'] as String?;
+    final entered = _lastEnteredText;
+    if (text == null || entered == null) return '';
+    final ignoreCase = params['ignoreCase'] as bool? ?? false;
+    final a = _normalizeVisibleText(text).trim();
+    final b = _normalizeVisibleText(entered).trim();
+    final same = ignoreCase ? a.toLowerCase() == b.toLowerCase() : a == b;
+    if (!same) return '';
+    return '. Only the enterText field still shows that text; '
+        'no other match appeared (try type= for the result tile)';
   }
 
   /// When nothing matched inside a scope, list what the parent still holds.
@@ -1131,9 +1214,7 @@ class UiDriver {
       scopes.addAll(_elementsOfType(withinType!, existsOnly: false));
     }
     if (scopes.isEmpty) {
-      final label = hasKey
-          ? 'withinKey=$withinKey'
-          : 'withinType=$withinType';
+      final label = hasKey ? 'withinKey=$withinKey' : 'withinType=$withinType';
       return ', scope missing ($label)';
     }
 
@@ -1482,7 +1563,63 @@ class UiDriver {
     if (root != null) {
       visitor(root);
     }
-    return results;
+    return _withoutLastEnteredField(
+      results,
+      text: text,
+      ignoreCase: ignoreCase,
+    );
+  }
+
+  /// After [enterText], the field paints the same string as a result row.
+  /// Prefer the row; if only the field matches, surface a clear error.
+  static List<Element> _withoutLastEnteredField(
+    List<Element> matches, {
+    required String? text,
+    required bool ignoreCase,
+  }) {
+    if (matches.isEmpty || text == null || text.isEmpty) return matches;
+    final entered = _lastEnteredText;
+    if (entered == null || entered.isEmpty) return matches;
+    final a = _normalizeVisibleText(text).trim();
+    final b = _normalizeVisibleText(entered).trim();
+    if (a.isEmpty || b.isEmpty) return matches;
+    final same = ignoreCase ? a.toLowerCase() == b.toLowerCase() : a == b;
+    if (!same) return matches;
+
+    // Empty while only the field matches: waiters keep polling until a
+    // result row appears. Tap then times out with a clear message.
+    return matches
+        .where((element) => !_isRelatedToLastEnteredField(element))
+        .toList();
+  }
+
+  static bool _isRelatedToLastEnteredField(Element element) {
+    final field = _lastEnteredField;
+    if (field == null) return false;
+    try {
+      if (!field.mounted) return false;
+    } catch (_) {
+      return false;
+    }
+    if (identical(element, field)) return true;
+    var underField = false;
+    element.visitAncestorElements((ancestor) {
+      if (identical(ancestor, field)) {
+        underField = true;
+        return false;
+      }
+      return true;
+    });
+    if (underField) return true;
+    var wrapsField = false;
+    field.visitAncestorElements((ancestor) {
+      if (identical(ancestor, element)) {
+        wrapsField = true;
+        return false;
+      }
+      return true;
+    });
+    return wrapsField;
   }
 
   /// Resolves a nested `below` / `above` finder to its first match rect.
@@ -2736,12 +2873,31 @@ class UiDriver {
     return found;
   }
 
-  /// Pointer long-press + drag from [from] center toward 70% of [to]'s extent.
+  static _DragPlacement _dragPlacementFrom(Object? raw) {
+    final value = raw?.toString().trim().toLowerCase();
+    return switch (value) {
+      'before' => _DragPlacement.before,
+      'center' => _DragPlacement.center,
+      'after' => _DragPlacement.after,
+      null || '' => _DragPlacement.threshold,
+      _ => throw ArgumentError(
+        'ui.drag placement must be before, center, or after '
+        '(got "$raw")',
+      ),
+    };
+  }
+
+  /// Pointer long-press + drag from [from] onto [to].
+  ///
+  /// Default [placement] keeps the historical 70% drop so reorder
+  /// thresholds (e.g. drag_anim 55%) still fire. `before` / `center` /
+  /// `after` pin the drop on the dominant axis.
   static Future<void> _dragElementTo(
     Element from,
     Element to, {
     required Duration hold,
     required Duration settle,
+    _DragPlacement placement = _DragPlacement.threshold,
   }) async {
     if (!_isElementMounted(from) || !_isElementMounted(to)) {
       throw StateError('Widget was deactivated before drag');
@@ -2769,18 +2925,31 @@ class UiDriver {
     final delta = toCenter - start;
     final prefersVertical = delta.dy.abs() >= delta.dx.abs();
     final Offset end;
-    if (prefersVertical) {
-      final movingDown = delta.dy > 0;
-      final y = movingDown
-          ? toRect.top + toRect.height * 0.70
-          : toRect.bottom - toRect.height * 0.70;
-      end = Offset(toCenter.dx, y);
-    } else {
-      final movingRight = delta.dx > 0;
-      final x = movingRight
-          ? toRect.left + toRect.width * 0.70
-          : toRect.right - toRect.width * 0.70;
-      end = Offset(x, toCenter.dy);
+    switch (placement) {
+      case _DragPlacement.center:
+        end = toCenter;
+      case _DragPlacement.before:
+        end = prefersVertical
+            ? Offset(toCenter.dx, toRect.top + toRect.height * 0.15)
+            : Offset(toRect.left + toRect.width * 0.15, toCenter.dy);
+      case _DragPlacement.after:
+        end = prefersVertical
+            ? Offset(toCenter.dx, toRect.bottom - toRect.height * 0.15)
+            : Offset(toRect.right - toRect.width * 0.15, toCenter.dy);
+      case _DragPlacement.threshold:
+        if (prefersVertical) {
+          final movingDown = delta.dy > 0;
+          final y = movingDown
+              ? toRect.top + toRect.height * 0.70
+              : toRect.bottom - toRect.height * 0.70;
+          end = Offset(toCenter.dx, y);
+        } else {
+          final movingRight = delta.dx > 0;
+          final x = movingRight
+              ? toRect.left + toRect.width * 0.70
+              : toRect.right - toRect.width * 0.70;
+          end = Offset(x, toCenter.dy);
+        }
     }
 
     final viewId = _viewIdFor(fromBox);

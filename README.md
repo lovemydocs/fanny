@@ -1,12 +1,44 @@
-# Fanny
+<p align="center">
+  <a href="https://github.com/lovemydocs/fanny">
+    <img src="doc/fanny-mark.png" alt="Fanny" width="128" />
+  </a>
+</p>
 
-In-app JSON flow runner for Flutter. A small HUD drives the **live** widget
-tree — taps, text, dialogs, waits — without a separate driver process.
+<h1 align="center">Fanny</h1>
 
-**[Live demo](https://lovemydocs.github.io/fanny/)** — Open flows → run
-**Build setlist** (Follow pace): drag, scroll, `$vars`, dialog.
+<p align="center">
+  In-app JSON flow runner for Flutter. A small HUD drives the
+  <strong>live</strong> widget tree — taps, text, dialogs, waits —
+  without a separate driver process.
+</p>
 
-![Fanny demo](doc/fanny_demo.gif)
+<p align="center">
+  <a href="https://pub.dev/packages/fanny">
+    <img src="https://img.shields.io/pub/v/fanny.svg" alt="pub package" />
+  </a>
+  <a href="https://pub.dev/packages/fanny/score">
+    <img src="https://img.shields.io/pub/points/fanny" alt="pub points" />
+  </a>
+  <a href="https://pub.dev/packages/fanny/score">
+    <img src="https://img.shields.io/pub/likes/fanny" alt="pub likes" />
+  </a>
+  <a href="https://flutter.dev">
+    <img src="https://img.shields.io/badge/Flutter-%3E%3D3.32.0-02569B?logo=flutter" alt="Flutter SDK" />
+  </a>
+  <a href="https://opensource.org/licenses/MIT">
+    <img src="https://img.shields.io/badge/license-MIT-green.svg" alt="license" />
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://lovemydocs.github.io/fanny/"><strong>Live demo</strong></a>
+  — Open flows → run <strong>Build setlist</strong> (Follow pace):
+  drag, scroll, <code>$vars</code>, dialog.
+</p>
+
+<p align="center">
+  <img src="doc/fanny_demo.gif" alt="Fanny demo" />
+</p>
 
 ## Why Fanny
 
@@ -29,7 +61,7 @@ them.
 
 ```yaml
 dependencies:
-  fanny: ^0.5.15
+  fanny: ^0.5.31
 ```
 
 No `flutter_bloc` or code generation required.
@@ -76,7 +108,11 @@ Example UI flow (see `example/`):
         {
           "id": "drag_vinyl",
           "action": "ui.drag",
-          "params": { "fromKey": "ideaVinyl", "toKey": "laneSetlist" }
+          "params": {
+            "fromKey": "ideaVinyl",
+            "toKey": "laneSetlist",
+            "placement": "center"
+          }
         },
         {
           "id": "scroll_note",
@@ -131,7 +167,7 @@ confirm, and wait for **Live: …**.
 
 | Action | Role |
 | --- | --- |
-| `ui.tap` | Tap a matched widget |
+| `ui.tap` | Tap a matched widget; after `ui.enterText`, a tap with the same `text` skips the field and prefers another match |
 | `ui.waitFor` | Wait until a widget exists (optionally visible / enabled) |
 | `ui.waitUntilGone` | Wait until a match disappears |
 | `ui.enterText` | Type into a text field |
@@ -139,8 +175,9 @@ confirm, and wait for **Live: …**.
 | `ui.selectOption` | Open a dropdown by `key`, then tap the item `text` |
 | `ui.confirmDialog` | Wait for `dialogType`, tap primary or secondary |
 | `ui.scrollUntilVisible` | Scroll until a match is visible |
-| `ui.drag` / `ui.swipe` | Pointer gestures |
+| `ui.drag` / `ui.swipe` | Pointer gestures; `ui.drag` accepts optional `placement`: `before`, `center`, or `after` |
 | `ui.longPress` / `ui.doubleTap` | Extra gestures |
+| `ui.auditScreen` | Report layout overflows / FlutterErrors on the current screen |
 | `ui.hideKeyboard` | Unfocus the keyboard |
 | `ui.back` | Pop the current route |
 
@@ -231,3 +268,10 @@ Live: [lovemydocs.github.io/fanny](https://lovemydocs.github.io/fanny/)
 ```bash
 cd example && flutter run -d chrome
 ```
+
+## Learn more
+
+- [API reference](https://pub.dev/documentation/fanny/latest/)
+- [Example app](example/)
+- [Changelog](CHANGELOG.md)
+- [Issues](https://github.com/lovemydocs/fanny/issues)
