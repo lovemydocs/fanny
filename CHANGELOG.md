@@ -1,3 +1,8 @@
+## 0.5.34
+
+- Banner matches LoveMyDocs cream/brass styling; icon floats without
+  a dark square plate. Mark is transparent for the same cutout.
+
 ## 0.5.33
 
 - README banner (mark, Fanny, powered by LoveMyDocs) and pub.dev
