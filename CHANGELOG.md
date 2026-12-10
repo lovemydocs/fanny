@@ -1,3 +1,7 @@
+## 0.5.35
+
+- README / pub.dev banner refreshed (Flutter focus mark, LoveMyDocs credit).
+
 ## 0.5.34
 
 - Banner matches LoveMyDocs cream/brass styling; icon floats without
