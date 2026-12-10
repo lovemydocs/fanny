@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://github.com/lovemydocs/fanny">
-    <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny-banner.png?v=0.5.37" alt="Fanny" />
+    <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny-banner.png?v=0.5.38" alt="Fanny" />
   </a>
 </p>
 
@@ -35,7 +35,7 @@
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny_demo.gif?v=0.5.37" alt="Fanny demo" />
+  <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny_demo.gif?v=0.5.38" alt="Fanny demo" />
 </p>
 
 ## Why Fanny
@@ -59,7 +59,7 @@ them.
 
 ```yaml
 dependencies:
-  fanny: ^0.5.37
+  fanny: ^0.5.38
 ```
 
 No `flutter_bloc` or code generation required.
@@ -167,6 +167,38 @@ cd example && flutter run -d chrome
 Open **Open flows** → run **Build setlist**. The demo starts in Follow
 pace so you can watch the HUD drag a track, scroll, type `$vars.title`,
 confirm, and wait for **Live: …**.
+
+## Record a flow
+
+Open the flow list and tap **Record**. Fanny leaves the runner and a
+small chip stays on top of the app. Drag the chip if it covers a
+control. Use the app as you normally would. **Record** is only shown
+while the runner is idle.
+
+- A tap on a button becomes `ui.tap`. A second tap on the same control
+  within 300 ms becomes `ui.doubleTap`. A hold of about 500 ms becomes
+  `ui.longPress`.
+- A drag becomes `ui.swipe` with `direction` `up`, `down`, `left`, or
+  `right`. A short drag that moves a list is a swipe too.
+- Typing becomes one `ui.enterText` when you leave the field or tap
+  **Stop**. If the text did not change, that step is skipped.
+- The step names the control by its `ValueKey`, otherwise by the visible
+  text, otherwise by the semantics label or tooltip. If that name
+  matches more than one widget on screen, the step includes `index`.
+- A tap on empty space is skipped. The chip then reads
+  `No key, label, or text`.
+- Taps inside a dialog, a menu, or above the keyboard are recorded.
+
+Tap **Stop**. Fanny copies a catalog to the clipboard. Paste it into
+`assets/dev_flows/` and rename the flow (`id` is `recorded`). If the
+copy fails, the chip stays so you can retry. Add the schema line so
+the editor autocompletes the pasted file:
+
+```json
+{
+  "$schema": "https://raw.githubusercontent.com/lovemydocs/fanny/main/schema/fanny-flow.schema.json"
+}
+```
 
 ## UI actions
 

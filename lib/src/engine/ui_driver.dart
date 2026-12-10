@@ -1725,6 +1725,41 @@ class UiDriver {
     return null;
   }
 
+  /// Index of [hint] among visible matches for [params].
+  ///
+  /// Null when there is at most one match (no `index` in recorded JSON).
+  /// When several match, always returns an index (0 when [hint] is first).
+  static int? indexAmongVisibleMatches(
+    Map<String, dynamic> params,
+    Element hint,
+  ) {
+    final matches = _findAll(params).where(_isVisible).toList();
+    if (matches.length <= 1) return null;
+    for (var i = 0; i < matches.length; i++) {
+      final match = matches[i];
+      if (identical(match, hint)) return i;
+      if (_elementContains(match, hint) || _elementContains(hint, match)) {
+        return i;
+      }
+    }
+    return 0;
+  }
+
+  static bool _elementContains(Element ancestor, Element descendant) {
+    var found = false;
+    void visitor(Element element) {
+      if (found) return;
+      if (identical(element, descendant)) {
+        found = true;
+        return;
+      }
+      element.visitChildren(visitor);
+    }
+
+    ancestor.visitChildren(visitor);
+    return found;
+  }
+
   static bool _matchesIcon(Widget widget, String iconName) {
     if (widget is! Icon) return false;
     final expected = _iconDataForName(iconName);

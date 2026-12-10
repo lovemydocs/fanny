@@ -3,12 +3,15 @@ import 'dart:async';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:fanny/src/cubit/flow_runner_cubit.dart';
 import 'package:fanny/src/cubit/flow_runner_state.dart';
+import 'package:fanny/src/engine/flow_recorder.dart';
 import 'package:fanny/src/engine/ui_driver.dart';
 import 'package:fanny/src/engine/ui_flow_config.dart';
 import 'package:fanny/src/models/flow_definition.dart';
 import 'package:fanny/src/models/step_result.dart';
+import 'package:fanny/src/ui/fanny_palette.dart';
 import 'package:fanny/src/ui/flow_runner_page.dart';
 import 'package:fanny/src/ui/ui_batch_issue.dart';
 import 'package:fanny/src/ui/ui_flow_handoff.dart';
@@ -20,11 +23,15 @@ class UiFlowLauncher {
 
   static OverlayEntry? _hudEntry;
   static OverlayEntry? _highlightEntry;
+  static OverlayEntry? _recordEntry;
   static ValueNotifier<bool>? _highlightDismissing;
   static int _highlightGeneration = 0;
   static FlowRunnerCubit? _cubit;
   static OverlayState? _overlay;
+  static FlowRecorder? _recorder;
+  static Offset? _recordChipOrigin;
   static bool _isActive = false;
+  static bool _isRecording = false;
   static bool _returnedToFanny = false;
   static bool _batchStopRequested = false;
 
@@ -41,6 +48,9 @@ class UiFlowLauncher {
   static Offset? hudOrigin;
 
   static bool get isActive => _isActive;
+
+  /// True while the in-app gesture recorder chip is up.
+  static bool get isRecording => _isRecording;
 
   /// Removes HUD / highlight from the overlay without ending the flow.
   ///
@@ -96,7 +106,7 @@ class UiFlowLauncher {
     int startIndex = 0,
     List<StepResult> priorSteps = const [],
   }) async {
-    if (_isActive) {
+    if (_isActive || _isRecording) {
       throw StateError('A UI flow is already running');
     }
 
@@ -178,7 +188,7 @@ class UiFlowLauncher {
     required BuildContext context,
     required List<FlowDefinition> flows,
   }) async {
-    if (_isActive) {
+    if (_isActive || _isRecording) {
       throw StateError('A UI flow is already running');
     }
     if (flows.isEmpty) return;
@@ -582,6 +592,108 @@ class UiFlowLauncher {
     ).push(MaterialPageRoute<void>(builder: (_) => const FlowRunnerPage()));
   }
 
+  /// Leaves Fanny and records taps / text into a flow catalog on Stop.
+  static Future<void> startRecording({required BuildContext context}) async {
+    if (_isActive || _isRecording || FlowRecorder.isActive) return;
+
+    final overlay = Overlay.of(context);
+    _overlay = overlay;
+    _isRecording = true;
+    _returnedToFanny = false;
+
+    final recorder = FlowRecorder();
+    _recorder = recorder;
+
+    try {
+      await _leaveShell(context);
+      await _waitForNavigatorIdle();
+      recorder.start();
+      _insertRecordChip(overlay, recorder);
+    } catch (error) {
+      _disposeRecording();
+      rethrow;
+    }
+  }
+
+  static void _insertRecordChip(OverlayState overlay, FlowRecorder recorder) {
+    _recordEntry?.remove();
+    final hostStyle = _snapshotHost(overlay.context);
+    _hudMedia = hostStyle.media;
+    _hudTheme = hostStyle.theme;
+    _hudTextDirection = hostStyle.textDirection;
+
+    _recordEntry = OverlayEntry(
+      builder: (overlayContext) {
+        final media = _hudMedia;
+        final theme = _hudTheme;
+        final textDirection = _hudTextDirection;
+        if (media == null || theme == null || textDirection == null) {
+          return const SizedBox.shrink();
+        }
+        return _isolateFromHost(
+          media: media,
+          theme: theme,
+          textDirection: textDirection,
+          child: _RecordingChip(
+            recorder: recorder,
+            initialOrigin: _recordChipOrigin,
+            onOriginChanged: (origin) => _recordChipOrigin = origin,
+            onStop: () {
+              unawaited(_stopRecording());
+            },
+          ),
+        );
+      },
+    );
+    overlay.insert(_recordEntry!);
+  }
+
+  static Future<void> _stopRecording() async {
+    final recorder = _recorder;
+    if (recorder == null) return;
+    final overlay = _overlay;
+
+    final json = recorder.encodeCatalog();
+    if (json == null) return;
+
+    try {
+      await Clipboard.setData(ClipboardData(text: json));
+    } catch (_) {
+      recorder.chipLabel.value = 'Copy failed';
+      return;
+    }
+
+    recorder.end();
+    _removeRecordChip();
+    _recorder = null;
+    _isRecording = false;
+
+    if (_returnedToFanny) return;
+    _returnedToFanny = true;
+    UiFlowHandoff.openFresh();
+    if (overlay != null && overlay.mounted) {
+      _reopenFanny(overlay.context);
+    }
+    _overlay = null;
+    _hudMedia = null;
+    _hudTheme = null;
+    _hudTextDirection = null;
+  }
+
+  static void _removeRecordChip() {
+    final entry = _recordEntry;
+    _recordEntry = null;
+    if (entry == null) return;
+    if (entry.mounted) entry.remove();
+  }
+
+  static void _disposeRecording() {
+    _recorder?.dispose();
+    _recorder = null;
+    _removeRecordChip();
+    _isRecording = false;
+  }
+
   static void dispose() {
     UiDriver.onHighlight = null;
     UiDriver.onHighlightDone = null;
@@ -590,6 +702,7 @@ class UiFlowLauncher {
     UiDriver.resume();
     UiFlowConfig.resetPace();
     _removeHighlight();
+    _disposeRecording();
     _hudSession.value = null;
     _hudEntry?.remove();
     _hudEntry = null;
@@ -622,4 +735,126 @@ class _HudSession {
   final int? batchPassed;
   final List<UiBatchIssue> batchIssues;
   final Future<void> Function()? onRerun;
+}
+
+class _RecordingChip extends StatefulWidget {
+  const _RecordingChip({
+    required this.recorder,
+    required this.onStop,
+    required this.onOriginChanged,
+    this.initialOrigin,
+  });
+
+  final FlowRecorder recorder;
+  final VoidCallback onStop;
+  final ValueChanged<Offset> onOriginChanged;
+  final Offset? initialOrigin;
+
+  @override
+  State<_RecordingChip> createState() => _RecordingChipState();
+}
+
+class _RecordingChipState extends State<_RecordingChip> {
+  late Offset _origin;
+
+  @override
+  void initState() {
+    super.initState();
+    _origin = widget.initialOrigin ?? const Offset(16, 96);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final size = media.size;
+    final padding = media.padding;
+    final maxLeft = (size.width - 200).clamp(0.0, size.width);
+    final maxTop = (size.height - 56).clamp(0.0, size.height);
+    final left = _origin.dx.clamp(padding.left, maxLeft);
+    final top = _origin.dy.clamp(padding.top + 8, maxTop);
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Positioned(
+          left: left,
+          top: top,
+          child: MetaData(
+            metaData: UiFlowConfig.hudHitTestToken,
+            behavior: HitTestBehavior.opaque,
+            child: Material(
+              color: FannyTheme.overlaySurface.withValues(
+                alpha: UiFlowConfig.hudOpacity.clamp(0.75, 0.95),
+              ),
+              elevation: 6,
+              borderRadius: BorderRadius.circular(FannyTheme.radiusCompact),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(4, 4, 8, 4),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onPanUpdate: (details) {
+                        setState(() {
+                          _origin = Offset(
+                            (_origin.dx + details.delta.dx).clamp(
+                              padding.left,
+                              maxLeft,
+                            ),
+                            (_origin.dy + details.delta.dy).clamp(
+                              padding.top + 8,
+                              maxTop,
+                            ),
+                          );
+                        });
+                        widget.onOriginChanged(_origin);
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        child: Icon(
+                          Icons.drag_indicator,
+                          size: 18,
+                          color: FannyPalette.paper.withValues(alpha: 0.85),
+                        ),
+                      ),
+                    ),
+                    ValueListenableBuilder<String>(
+                      valueListenable: widget.recorder.chipLabel,
+                      builder: (context, label, _) {
+                        return ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 140),
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: FannyStyles.bodySmall.copyWith(
+                              color: FannyPalette.paper,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 12,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(width: 8),
+                    TextButton(
+                      onPressed: widget.onStop,
+                      style: TextButton.styleFrom(
+                        foregroundColor: FannyPalette.paper,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        minimumSize: const Size(48, 32),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: const Text('Stop'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
