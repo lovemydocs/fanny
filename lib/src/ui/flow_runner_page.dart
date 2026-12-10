@@ -508,12 +508,25 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
     cubit.resetFlow();
   }
 
+  bool _canRecord(FlowRunnerCubit cubit) {
+    if (_isRunningAllFlows) return false;
+    if (UiFlowLauncher.isActive || UiFlowLauncher.isRecording) return false;
+    return cubit.state is FlowRunnerStateIdle;
+  }
+
+  Future<void> _startRecording() async {
+    if (!_canRecord(_ensureCubit())) return;
+    if (!mounted) return;
+    setState(() => _selectedFlow = null);
+    await UiFlowLauncher.startRecording(context: context);
+  }
+
   Future<void> _confirmAndRun(
     FlowDefinition flow,
     FlowRunnerCubit cubit,
   ) async {
     if (_isRunningAllFlows) return;
-    if (UiFlowLauncher.isActive) return;
+    if (UiFlowLauncher.isActive || UiFlowLauncher.isRecording) return;
 
     if (flow.isUiFlow) {
       if (!mounted) return;
@@ -532,9 +545,7 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
     return FannyThemeBuilder(
       builder: (context, preset) {
         final isTerminal = preset == FannyThemePreset.terminal;
-        final onPrimary = isTerminal
-            ? FannyPalette.paper
-            : FannyPalette.paper;
+        final onPrimary = isTerminal ? FannyPalette.paper : FannyPalette.paper;
         final flowTheme = ThemeData(
           useMaterial3: true,
           brightness: FannyTheme.brightness,
@@ -598,8 +609,7 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
                   final flows = snapshot.data!;
                   return LayoutBuilder(
                     builder: (context, constraints) {
-                      final isNarrow =
-                          constraints.maxWidth < _narrowBreakpoint;
+                      final isNarrow = constraints.maxWidth < _narrowBreakpoint;
                       if (isNarrow) {
                         return _buildNarrowBody(context, flows);
                       }
@@ -615,16 +625,77 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
     );
   }
 
+  Widget _buildListHeader({required bool showBack}) {
+    final cubit = _ensureCubit();
+    return Material(
+      color: FannyPalette.paper,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(showBack ? 4 : 12, 4, 8, 4),
+          child: ListenableBuilder(
+            listenable: cubit,
+            builder: (context, _) {
+              final canRecord = _canRecord(cubit);
+              return Row(
+                children: [
+                  if (showBack)
+                    IconButton(
+                      tooltip: 'Back',
+                      onPressed: () => Navigator.of(context).maybePop(),
+                      icon: Icon(Icons.arrow_back, color: FannyPalette.ink),
+                    ),
+                  Expanded(
+                    child: Text(
+                      'Fanny flow',
+                      style: FannyStyles.title.copyWith(
+                        color: FannyPalette.ink,
+                      ),
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: canRecord ? _startRecording : null,
+                    icon: Icon(
+                      Icons.fiber_manual_record,
+                      size: 16,
+                      color: canRecord ? FannyPalette.warm : FannyPalette.muted,
+                    ),
+                    label: Text(
+                      'Record',
+                      style: FannyStyles.bodySmall.copyWith(
+                        color: canRecord
+                            ? FannyPalette.ink
+                            : FannyPalette.muted,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildWideBody(BuildContext context, List<FlowDefinition> flows) {
     return Row(
       children: [
-        SizedBox(width: 360, child: _buildFlowList(context, flows)),
+        SizedBox(
+          width: 360,
+          child: Column(
+            children: [
+              _buildListHeader(showBack: false),
+              Divider(height: 1, color: FannyPalette.line),
+              Expanded(child: _buildFlowList(context, flows)),
+            ],
+          ),
+        ),
         VerticalDivider(width: 1, thickness: 1, color: FannyPalette.line),
         Expanded(
           child: _selectedFlow == null
-              ? _EmptySelection(
-                  flowCount: flows.where((f) => !f.hidden).length,
-                )
+              ? _EmptySelection(flowCount: flows.where((f) => !f.hidden).length)
               : _buildExecutionPanel(context, compact: false),
         ),
       ],
@@ -653,32 +724,7 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
 
     return Column(
       children: [
-        Material(
-          color: FannyPalette.paper,
-          child: SafeArea(
-            bottom: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
-              child: Row(
-                children: [
-                  IconButton(
-                    tooltip: 'Back',
-                    onPressed: () => Navigator.of(context).maybePop(),
-                    icon: Icon(Icons.arrow_back, color: FannyPalette.ink),
-                  ),
-                  Expanded(
-                    child: Text(
-                      'Fanny flow',
-                      style: FannyStyles.title.copyWith(
-                        color: FannyPalette.ink,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+        _buildListHeader(showBack: true),
         Divider(height: 1, color: FannyPalette.line),
         Expanded(child: _buildFlowList(context, flows)),
       ],
@@ -1008,22 +1054,13 @@ class _RunAllSummaryBody extends StatelessWidget {
     final (verdictIcon, verdictColor, verdictText) = allPassed && !hasStopped
         ? (Icons.check_circle_rounded, FannyPalette.green, 'All passed')
         : failed > 0
-        ? (
-            Icons.error_rounded,
-            FannyPalette.warm,
-            '$failed failed',
-          )
+        ? (Icons.error_rounded, FannyPalette.warm, '$failed failed')
         : hasStopped
         ? (Icons.pause_circle_filled_rounded, FannyPalette.muted, 'Stopped')
-        : (
-            Icons.block_rounded,
-            FannyPalette.warning,
-            '$blocked blocked',
-          );
+        : (Icons.block_rounded, FannyPalette.warning, '$blocked blocked');
 
     final metaParts = <String>[
-      if (elapsed != null)
-        _FlowRunnerPageState._formatRunElapsed(elapsed!),
+      if (elapsed != null) _FlowRunnerPageState._formatRunElapsed(elapsed!),
       if (stoppedAfter != null) '$stoppedAfter of $total',
       '${results.length} flow${results.length == 1 ? '' : 's'}',
     ];
@@ -1140,7 +1177,7 @@ class _SummaryFlowRow extends StatelessWidget {
     final trailing = [
       if (result.stepTotal > 0)
         '${result.stepTotal} '
-        'step${result.stepTotal == 1 ? '' : 's'}',
+            'step${result.stepTotal == 1 ? '' : 's'}',
       if (result.duration != null)
         _FlowRunnerPageState._formatRunElapsed(result.duration!),
     ].join(' · ');

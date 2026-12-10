@@ -10,6 +10,7 @@ export 'src/cubit/flow_runner_state.dart';
 export 'src/engine/fanny_assets.dart';
 export 'src/engine/fanny_ui_handlers.dart';
 export 'src/engine/flow_catalog.dart';
+export 'src/engine/flow_recorder.dart';
 export 'src/engine/flow_execution_context.dart';
 export 'src/engine/flow_handler_registry.dart';
 export 'src/engine/flow_parameter_interpolator.dart';

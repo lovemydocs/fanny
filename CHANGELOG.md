@@ -1,3 +1,11 @@
+## 0.5.38
+
+- In-app recorder: **Record** on the flow list captures taps, long
+  press, double tap, swipe, and typing into Fanny flow JSON.
+- Stop copies a validated catalog to the clipboard; the chip stays if
+  copy fails.
+- README section **Record a flow**.
+
 ## 0.5.37
 
 - JSON Schema for flow catalogs (`schema/fanny-flow.schema.json`).
