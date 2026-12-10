@@ -1,3 +1,7 @@
+## 0.5.32
+
+- README mark and demo GIF use absolute URLs so pub.dev renders them.
+
 ## 0.5.31
 
 - `ui.tap` with the same `text` just written by `ui.enterText` skips
