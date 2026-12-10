@@ -1,10 +1,8 @@
 <p align="center">
   <a href="https://github.com/lovemydocs/fanny">
-    <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny-mark.png" alt="Fanny" width="128" />
+    <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny-banner.png" alt="Fanny" />
   </a>
 </p>
-
-<h1 align="center">Fanny</h1>
 
 <p align="center">
   In-app JSON flow runner for Flutter. A small HUD drives the
@@ -61,7 +59,7 @@ them.
 
 ```yaml
 dependencies:
-  fanny: ^0.5.32
+  fanny: ^0.5.33
 ```
 
 No `flutter_bloc` or code generation required.
