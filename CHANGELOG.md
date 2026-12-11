@@ -1,3 +1,8 @@
+## 0.5.40
+
+- README **Why Fanny**: who runs a flow, Flutter SDK as the only
+  dependency, and production use across 30 countries.
+
 ## 0.5.39
 
 - README: **Write a flow with a model** — why AI authoring is the
