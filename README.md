@@ -40,6 +40,16 @@
 
 ## Why Fanny
 
+Most Flutter UI testing tools take a lot of effort to set up and even more to maintain. Without a dedicated UI automation team, keeping external suites in sync with a fast-moving app becomes a bottleneck.
+
+Developers and QA run the flows as part of their work. A release manager or a product owner can start the same flow inside the app when they want to see a release for themselves, with no external driver and no heavy test harness. Watching it run live is enough to check what is about to ship.
+
+The package stays small and clean. Its only dependency is the Flutter SDK, and there is no code generation to maintain.
+
+We use it on our production Flutter apps for iOS, Android, and Web, across 30 countries and several languages.
+
+The package is named after Fanny, our team's QA engineer.
+
 Most UI tools run **outside** your app. Fanny runs **inside** it.
 
 | | Fanny | `integration_test` / Patrol | Maestro |
@@ -59,7 +69,7 @@ them.
 
 ```yaml
 dependencies:
-  fanny: ^0.5.39
+  fanny: ^0.5.40
 ```
 
 No `flutter_bloc` or code generation required.
