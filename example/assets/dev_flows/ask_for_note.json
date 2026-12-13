@@ -1,0 +1,55 @@
+{
+  "$schema": "https://raw.githubusercontent.com/lovemydocs/fanny/main/schema/fanny-flow.schema.json",
+  "flows": [
+    {
+      "id": "ask_for_note",
+      "name": "Ask for note",
+      "layer": "ui",
+      "domain": "board",
+      "excludeFromRunAll": true,
+      "description": "Ask the person for a note, type it into the field, then confirm.",
+      "steps": [
+        {
+          "id": "ask_note",
+          "name": "Ask for the note",
+          "action": "ui.ask",
+          "params": {
+            "message": "What should the note say?",
+            "hint": "Night title"
+          },
+          "extract": {
+            "note": "value"
+          }
+        },
+        {
+          "id": "scroll_note",
+          "name": "Scroll to note field",
+          "action": "ui.scrollUntilVisible",
+          "params": {
+            "key": "noteField",
+            "direction": "down"
+          }
+        },
+        {
+          "id": "enter_note",
+          "name": "Enter the note",
+          "action": "ui.enterText",
+          "params": {
+            "key": "noteField",
+            "text": "$vars.note"
+          }
+        },
+        {
+          "id": "confirm_note",
+          "name": "Confirm the note",
+          "action": "ui.confirm",
+          "params": {
+            "message": "Use \"$vars.note\" as the note?",
+            "yes": "Yes",
+            "no": "No"
+          }
+        }
+      ]
+    }
+  ]
+}

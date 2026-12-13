@@ -16,6 +16,7 @@ import 'package:fanny/src/models/step_result.dart';
 import 'package:fanny/src/ui/flow_execution_panel.dart';
 import 'package:fanny/src/ui/flow_failure_report.dart';
 import 'package:fanny/src/ui/flow_list_panel.dart';
+import 'package:fanny/src/ui/human_prompt.dart';
 import 'package:fanny/src/ui/ui_flow_handoff.dart';
 import 'package:fanny/src/ui/ui_flow_launcher.dart';
 
@@ -286,7 +287,7 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
           _selectedFlow = flow;
           _runAllCurrentIndex = i;
         });
-        await cubit.runFlow(flow);
+        await _runMwFlow(cubit, flow);
         _cacheCurrentStateForFlow(flow.id, cubit.state);
         results.add(_FlowRunSummary.fromState(flow, cubit.state));
       }
@@ -536,8 +537,18 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
     }
 
     setState(() => _selectedFlow = flow);
-    await cubit.runFlow(flow);
+    await _runMwFlow(cubit, flow);
     _cacheCurrentStateForFlow(flow.id, cubit.state);
+  }
+
+  /// Runs a non-UI flow with a dialog host for `ui.confirm` / `ui.ask`.
+  Future<void> _runMwFlow(FlowRunnerCubit cubit, FlowDefinition flow) async {
+    HumanPrompt.contextResolver = () => mounted ? context : null;
+    try {
+      await cubit.runFlow(flow);
+    } finally {
+      HumanPrompt.contextResolver = null;
+    }
   }
 
   @override

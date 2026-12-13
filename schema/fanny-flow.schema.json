@@ -77,7 +77,31 @@
             "exactText": { "type": "boolean" },
             "timeoutSeconds": { "type": "number" },
             "unique": { "type": "boolean" },
-            "index": { "type": "integer" }
+            "index": { "type": "integer" },
+            "message": {
+              "type": "string",
+              "description": "Body for ui.confirm / ui.ask human prompts."
+            },
+            "title": {
+              "type": "string",
+              "description": "Dialog title for ui.confirm / ui.ask."
+            },
+            "yes": {
+              "type": "string",
+              "description": "Primary label for ui.confirm (default Yes)."
+            },
+            "no": {
+              "type": "string",
+              "description": "Secondary label for ui.confirm (default No)."
+            },
+            "hint": {
+              "type": "string",
+              "description": "Input hint for ui.ask."
+            },
+            "initial": {
+              "type": "string",
+              "description": "Initial text for ui.ask."
+            }
           }
         },
         "extract": {
