@@ -232,13 +232,15 @@ Rules:
    only if it is listed under Registered types.
 3. Allowed actions only: ui.tap, ui.doubleTap, ui.longPress,
    ui.enterText, ui.waitFor, ui.waitUntilGone, ui.readText,
-   ui.selectOption, ui.confirmDialog, ui.scrollUntilVisible, ui.drag,
-   ui.swipe, ui.auditScreen, ui.hideKeyboard, ui.back, ui.runFlow, plus
-   any app.* listed below. Nothing else.
+   ui.selectOption, ui.confirmDialog, ui.confirm, ui.ask,
+   ui.scrollUntilVisible, ui.drag, ui.swipe, ui.auditScreen,
+   ui.hideKeyboard, ui.back, ui.runFlow, plus any app.* listed below.
+   Nothing else.
 4. After ui.enterText, do not ui.tap the same text: that tap skips the
    field.
 5. ui.drag needs fromKey and toKey. ui.swipe needs direction (up, down,
    left, right). ui.confirmDialog needs dialogType and primaryType.
+   ui.confirm / ui.ask need message; store ui.ask with extract on value.
 6. Dates: $today, $today+2d, $today-1d.day. A value from an earlier
    step: extract then $vars.name.
 7. require runs before the action. expect checks the result. Fields:
@@ -315,13 +317,15 @@ Rules:
    only if it is listed under Registered types.
 3. Allowed actions only: ui.tap, ui.doubleTap, ui.longPress,
    ui.enterText, ui.waitFor, ui.waitUntilGone, ui.readText,
-   ui.selectOption, ui.confirmDialog, ui.scrollUntilVisible, ui.drag,
-   ui.swipe, ui.auditScreen, ui.hideKeyboard, ui.back, ui.runFlow, plus
-   any app.* listed below. Nothing else.
+   ui.selectOption, ui.confirmDialog, ui.confirm, ui.ask,
+   ui.scrollUntilVisible, ui.drag, ui.swipe, ui.auditScreen,
+   ui.hideKeyboard, ui.back, ui.runFlow, plus any app.* listed below.
+   Nothing else.
 4. After ui.enterText, do not ui.tap the same text: that tap skips the
    field.
 5. ui.drag needs fromKey and toKey. ui.swipe needs direction (up, down,
    left, right). ui.confirmDialog needs dialogType and primaryType.
+   ui.confirm / ui.ask need message; store ui.ask with extract on value.
 6. Dates: $today, $today+2d, $today-1d.day. A value from an earlier
    step: extract then $vars.name.
 7. require runs before the action. expect checks the result. Fields:
@@ -419,7 +423,9 @@ the editor autocompletes the pasted file:
 | `ui.enterText` | Type into a text field |
 | `ui.readText` | Read visible text under a match |
 | `ui.selectOption` | Open a dropdown by `key`, then tap the item `text` |
-| `ui.confirmDialog` | Wait for `dialogType`, tap primary or secondary |
+| `ui.confirmDialog` | Wait for an app dialog (`dialogType`), tap primary or secondary |
+| `ui.confirm` | Pause and ask the person Yes/No (`message`); No fails the step |
+| `ui.ask` | Pause and ask the person for text (`message`); store with `extract` on `value` |
 | `ui.scrollUntilVisible` | Scroll until a match is visible |
 | `ui.drag` / `ui.swipe` | Pointer gestures; `ui.drag` accepts optional `placement`: `before`, `center`, or `after` |
 | `ui.longPress` / `ui.doubleTap` | Extra gestures |
@@ -532,6 +538,8 @@ The [`example/`](example/) app shows:
 - A dark **setlist** board with lane scroll only (footer stays on screen)
 - Nested `ui.runFlow`, `when`, room `selectOption`, Door long-press / back
 - Follow pace by default so the HUD is watchable
+- **Ask for note** (`excludeFromRunAll`): `ui.ask` → type `$vars.note` →
+  `ui.confirm` — run it by hand from the list
 - **Network** flows: DummyJSON catalog and JSONPlaceholder GET/POST with
   cURL on each step
 

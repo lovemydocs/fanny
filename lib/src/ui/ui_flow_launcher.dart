@@ -13,6 +13,7 @@ import 'package:fanny/src/models/flow_definition.dart';
 import 'package:fanny/src/models/step_result.dart';
 import 'package:fanny/src/ui/fanny_palette.dart';
 import 'package:fanny/src/ui/flow_runner_page.dart';
+import 'package:fanny/src/ui/human_prompt.dart';
 import 'package:fanny/src/ui/ui_batch_issue.dart';
 import 'package:fanny/src/ui/ui_flow_handoff.dart';
 import 'package:fanny/src/ui/ui_flow_hud.dart';
@@ -127,6 +128,10 @@ class UiFlowLauncher {
       await _showHighlight(overlay, rectGetter);
     };
     UiDriver.onHighlightDone = _dismissHighlight;
+    HumanPrompt.contextResolver = () {
+      final ctx = overlay.context;
+      return ctx.mounted ? ctx : null;
+    };
 
     Future<void> runOnce({
       int fromIndex = 0,
@@ -209,6 +214,10 @@ class UiFlowLauncher {
       await _showHighlight(overlay, rectGetter);
     };
     UiDriver.onHighlightDone = _dismissHighlight;
+    HumanPrompt.contextResolver = () {
+      final ctx = overlay.context;
+      return ctx.mounted ? ctx : null;
+    };
 
     final batchStates = <String, FlowRunnerState>{};
     final batchIssues = <UiBatchIssue>[];
@@ -267,6 +276,7 @@ class UiFlowLauncher {
       UiDriver.onHighlightDone = null;
       UiDriver.isStopRequested = null;
       UiDriver.waitProgress.value = null;
+      HumanPrompt.contextResolver = null;
       _removeHighlight();
     }
 
@@ -699,6 +709,7 @@ class UiFlowLauncher {
     UiDriver.onHighlightDone = null;
     UiDriver.isStopRequested = null;
     UiDriver.waitProgress.value = null;
+    HumanPrompt.contextResolver = null;
     UiDriver.resume();
     UiFlowConfig.resetPace();
     _removeHighlight();

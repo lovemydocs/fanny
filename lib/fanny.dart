@@ -32,6 +32,7 @@ export 'src/ui/flow_run_report.dart';
 export 'src/ui/flow_runner_page.dart';
 export 'src/ui/flow_step_canvas.dart';
 export 'src/ui/flow_step_detail_panel.dart';
+export 'src/ui/human_prompt.dart';
 export 'src/ui/step_presentation.dart';
 export 'src/ui/step_tile.dart';
 export 'src/ui/ui_batch_issue.dart';

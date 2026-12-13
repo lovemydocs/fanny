@@ -1,5 +1,6 @@
 import 'package:fanny/src/engine/flow_handler_registry.dart';
 import 'package:fanny/src/engine/ui_driver.dart';
+import 'package:fanny/src/ui/human_prompt.dart';
 
 /// Registers the generic `ui.*` actions. Host apps can overwrite any name.
 void registerFannyUiHandlers(FlowHandlerRegistry registry) {
@@ -12,6 +13,8 @@ void registerFannyUiHandlers(FlowHandlerRegistry registry) {
   registry.register('ui.scrollUntilVisible', UiDriver.scrollUntilVisible);
   registry.register('ui.selectOption', UiDriver.selectOption);
   registry.register('ui.confirmDialog', UiDriver.confirmDialog);
+  registry.register('ui.confirm', HumanPrompt.confirm);
+  registry.register('ui.ask', HumanPrompt.ask);
   registry.register('ui.waitFor', UiDriver.waitFor);
   registry.register('ui.waitUntilGone', UiDriver.waitUntilGone);
   registry.register('ui.readText', UiDriver.readText);
