@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:fanny/src/engine/fanny_assets.dart';
 import 'package:fanny/src/engine/flow_catalog.dart';
 import 'package:fanny/src/ui/flow_runner_scope.dart';
 import 'package:fanny/src/ui/fanny_palette.dart';
@@ -9,6 +10,12 @@ import 'package:fanny/src/models/step_outcome.dart';
 class FlowListPanel extends StatefulWidget {
   final List<FlowDefinition> flows;
   final Map<String, FlowRunnerState> flowStatesById;
+
+  /// Flow ids loaded from Paste this session (not from assets).
+  final Set<String> pastedFlowIds;
+
+  /// Flow ids from [FannyAssets.extraCatalog] when the runner opened.
+  final Set<String> hostFlowIds;
   final FlowDefinition? selectedFlow;
   final ValueChanged<FlowDefinition?> onFlowSelected;
   final ValueChanged<List<FlowDefinition>> onRunAllFlows;
@@ -21,6 +28,8 @@ class FlowListPanel extends StatefulWidget {
     super.key,
     required this.flows,
     required this.flowStatesById,
+    this.pastedFlowIds = const {},
+    this.hostFlowIds = const {},
     required this.selectedFlow,
     required this.onFlowSelected,
     required this.onRunAllFlows,
@@ -43,6 +52,7 @@ class _FlowListPanelState extends State<FlowListPanel> {
   _OutcomeFilter? _outcomeFilter;
   final _scrollController = ScrollController();
   final _itemKeys = <String, GlobalKey>{};
+
   /// User overrides for Run All. Absent = follow the default rule
   /// (Manual off unless filters are narrowed; everything else on).
   final Map<String, bool> _runSelection = {};
@@ -209,16 +219,23 @@ class _FlowListPanelState extends State<FlowListPanel> {
     });
   }
 
+  /// Same top-to-bottom order as the list (domains A–Z, then catalog order
+  /// within each domain).
   List<FlowDefinition> get _runAllFlows {
-    final source = _outcomeFilter != null ? _filteredFlows : _domainFlows;
-    return source.where(_isIncluded).toList();
+    return [
+      for (final entry in _listEntries)
+        if (entry.flow != null && _isIncluded(entry.flow!)) entry.flow!,
+    ];
   }
 
   List<FlowDefinition> get _failedFlows {
-    return _domainFlows.where((flow) {
-      return _isIncluded(flow) &&
-          widget.flowStatesById[flow.id] is FlowRunnerStateError;
-    }).toList();
+    return [
+      for (final entry in _listEntries)
+        if (entry.flow != null &&
+            _isIncluded(entry.flow!) &&
+            widget.flowStatesById[entry.flow!.id] is FlowRunnerStateError)
+          entry.flow!,
+    ];
   }
 
   bool _matchesOutcome(FlowDefinition flow, _OutcomeFilter filter) {
@@ -514,6 +531,14 @@ class _FlowListPanelState extends State<FlowListPanel> {
                                 const SizedBox(width: 4),
                                 const _ManualBadge(),
                               ],
+                              if (widget.pastedFlowIds.contains(flow.id)) ...[
+                                const SizedBox(width: 4),
+                                const _PastedBadge(),
+                              ],
+                              if (widget.hostFlowIds.contains(flow.id)) ...[
+                                const SizedBox(width: 4),
+                                const _HostBadge(),
+                              ],
                             ],
                           ),
                           if (flow.description.isNotEmpty) ...[
@@ -542,10 +567,7 @@ class _FlowListPanelState extends State<FlowListPanel> {
                     return DecoratedBox(
                       decoration: BoxDecoration(
                         border: Border(
-                          left: BorderSide(
-                            color: FannyPalette.blue,
-                            width: 2,
-                          ),
+                          left: BorderSide(color: FannyPalette.blue, width: 2),
                         ),
                       ),
                       child: tile,
@@ -784,11 +806,7 @@ class _ResultSummary extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
         child: Row(
           children: [
-            _K9sStat(
-              count: passed,
-              label: 'ok',
-              color: FannyPalette.green,
-            ),
+            _K9sStat(count: passed, label: 'ok', color: FannyPalette.green),
             const SizedBox(width: 12),
             _K9sStat(
               count: failed,
@@ -1015,6 +1033,62 @@ class _ManualBadge extends StatelessWidget {
         ),
         child: Text(
           'Manual',
+          style: FannyStyles.bodySmall.copyWith(
+            color: color,
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HostBadge extends StatelessWidget {
+  const _HostBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    final color = FannyPalette.blue;
+    return Tooltip(
+      message: 'Loaded by the app when Fanny opened',
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(FannyTheme.radiusPill),
+          border: Border.all(color: color.withValues(alpha: 0.45)),
+        ),
+        child: Text(
+          'Host',
+          style: FannyStyles.bodySmall.copyWith(
+            color: color,
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PastedBadge extends StatelessWidget {
+  const _PastedBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    final color = FannyPalette.mutedStrong;
+    return Tooltip(
+      message: 'Pasted this session; gone when you leave Fanny',
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(FannyTheme.radiusPill),
+          border: Border.all(color: color.withValues(alpha: 0.45)),
+        ),
+        child: Text(
+          'Pasted',
           style: FannyStyles.bodySmall.copyWith(
             color: color,
             fontSize: 11,

@@ -4,78 +4,78 @@ import 'package:fanny/fanny.dart';
 import 'package:flutter/material.dart';
 
 import 'door_page.dart';
+import 'login_page.dart';
 import 'recording_client.dart';
 
 final _navigatorKey = GlobalKey<NavigatorState>();
 
-const _ink = Color(0xFF0E1116);
-const _paper = Color(0xFF1A2030);
-const _card = Color(0xFF242B3D);
-const _line = Color(0xFF343C52);
-const _muted = Color(0xFF9AA3B5);
-const _cream = Color(0xFFF4F1EA);
-const _amber = Color(0xFFE8A838);
+const _slate = Color(0xFF2F3A45);
+const _paper = Color(0xFFF7F8F9);
+const _surface = Color(0xFFFFFFFF);
+const _line = Color(0xFFD5DBE0);
+const _muted = Color(0xFF5C6B78);
 
-const _venues = <String>['Club', 'Hall', 'Rooftop'];
+const _sites = <String>['Oak St', 'Mill Lane', 'Workshop'];
 
-const _defaultCatalog = <_Track>[
-  _Track(
-    id: 'vinyl',
-    title: 'Vinyl dust',
-    subtitle: 'Warm opener',
-    icon: Icons.album_rounded,
+const _defaultJobs = <_Job>[
+  _Job(
+    id: 'pump',
+    title: 'Pump check, 2 Pier',
+    subtitle: 'Open · morning',
+    icon: Icons.water_drop_outlined,
   ),
-  _Track(
-    id: 'jazz',
-    title: 'Late jazz',
-    subtitle: 'Brass + night',
-    icon: Icons.nightlife_rounded,
+  _Job(
+    id: 'wiring',
+    title: 'Wiring, Unit B',
+    subtitle: 'Open · electrical',
+    icon: Icons.electrical_services_outlined,
   ),
-  _Track(
-    id: 'pulse',
-    title: 'City pulse',
-    subtitle: 'Percussive drop',
-    icon: Icons.graphic_eq_rounded,
+  _Job(
+    id: 'filter',
+    title: 'Filter swap, Bay 3',
+    subtitle: 'Open · HVAC',
+    icon: Icons.air_outlined,
   ),
-  _Track(
-    id: 'neon',
-    title: 'Neon alley',
-    subtitle: 'Synth stroll',
-    icon: Icons.lightbulb_outline_rounded,
+  _Job(
+    id: 'lock',
+    title: 'Lockset, 19 Grove',
+    subtitle: 'Open · hardware',
+    icon: Icons.lock_outline_rounded,
   ),
-  _Track(
-    id: 'haze',
-    title: 'Harbor haze',
-    subtitle: 'Slow swell',
-    icon: Icons.waves_rounded,
+  _Job(
+    id: 'boiler',
+    title: 'Boiler, 14 Oak St',
+    subtitle: 'Open · heat',
+    icon: Icons.local_fire_department_outlined,
   ),
-  _Track(
-    id: 'groove',
-    title: 'Basement groove',
-    subtitle: 'Low-end swing',
-    icon: Icons.speaker_rounded,
+  _Job(
+    id: 'gutters',
+    title: 'Gutters, 8 Mill Lane',
+    subtitle: 'Open · exterior',
+    icon: Icons.roofing_outlined,
   ),
-  _Track(
-    id: 'chrome',
-    title: 'Chrome skyline',
-    subtitle: 'Glossy pads',
-    icon: Icons.apartment_rounded,
+  _Job(
+    id: 'panel',
+    title: 'Panel label, Shed',
+    subtitle: 'Open · labels',
+    icon: Icons.dashboard_outlined,
   ),
-  _Track(
-    id: 'ember',
-    title: 'Ember coda',
-    subtitle: 'Soft closer',
-    icon: Icons.local_fire_department_rounded,
+  _Job(
+    id: 'valve',
+    title: 'Valve seat, Yard',
+    subtitle: 'Open · plumbing',
+    icon: Icons.plumbing_outlined,
   ),
 ];
 
-/// Shared Ideas shelf. Network `app.loadCatalog` replaces this after a fetch.
-final catalogStore = ValueNotifier<List<_Track>>(
-  List<_Track>.of(_defaultCatalog),
-);
+/// Shared Open-lane jobs. Network `app.loadCatalog` replaces this after a fetch.
+final catalogStore = ValueNotifier<List<_Job>>(List<_Job>.of(_defaultJobs));
 
-/// Bumped by `app.resetBoard` so Home clears setlist / live state.
+/// Bumped by `app.resetBoard` so Desk clears Done / form state if still open.
 final boardResetTick = ValueNotifier<int>(0);
+
+/// When false, the root shows [LoginPage].
+final signedIn = ValueNotifier<bool>(false);
 
 void main() {
   registerFannyUiHandlers(FlowHandlerRegistry.instance);
@@ -89,23 +89,24 @@ void main() {
     };
   });
   FlowHandlerRegistry.instance.register('app.suggest', (params) async {
-    return {'title': 'Blue note'};
+    return {'title': 'Boiler follow-up'};
   });
   FlowHandlerRegistry.instance.register('app.loadCatalog', (_) async {
     return _loadCatalog();
   });
   FlowHandlerRegistry.instance.register('app.http', exampleHttpCall);
   FlowHandlerRegistry.instance.register('app.resetBoard', (_) async {
-    // Clear the board first, then refresh the catalog, so a catalog
-    // listener cannot keep Ember/Vinyl filtered into Setlist.
+    final nav = _navigatorKey.currentState;
+    if (nav != null) {
+      nav.popUntil((route) => route.isFirst);
+    }
+    // Sign out first so Login is the root for the next UI steps.
+    signedIn.value = false;
     boardResetTick.value++;
-    catalogStore.value = List<_Track>.of(_defaultCatalog);
-    // Wait for HomePage setState to hit the tree. Duration.zero is not
-    // enough: the next ui.scrollUntilVisible can still see tracks in
-    // Setlist and report them as outside withinKey=laneIdeas.
+    catalogStore.value = List<_Job>.of(_defaultJobs);
     await WidgetsBinding.instance.endOfFrame;
     await WidgetsBinding.instance.endOfFrame;
-    return {'status': 'ok', 'count': _defaultCatalog.length};
+    return {'status': 'ok', 'count': _defaultJobs.length};
   });
 
   UiDriver.registerWidgetType('AlertDialog', (widget) => widget is AlertDialog);
@@ -145,14 +146,14 @@ Future<Map<String, dynamic>> _loadCatalog() async {
     }
     final body = jsonDecode(response.body) as Map<String, dynamic>;
     final products = (body['products'] as List<dynamic>? ?? const []);
-    final tracks = <_Track>[];
+    final jobs = <_Job>[];
     for (var i = 0; i < products.length; i++) {
       final product = products[i] as Map<String, dynamic>;
-      final title = product['title']?.toString() ?? 'Track ${i + 1}';
+      final title = product['title']?.toString() ?? 'Job ${i + 1}';
       final brand = product['brand']?.toString();
       final category = product['category']?.toString() ?? 'catalog';
-      tracks.add(
-        _Track(
+      jobs.add(
+        _Job(
           id: 'item${i + 1}',
           title: title,
           subtitle: brand == null || brand.isEmpty ? category : brand,
@@ -160,45 +161,48 @@ Future<Map<String, dynamic>> _loadCatalog() async {
         ),
       );
     }
-    if (tracks.isEmpty) {
+    if (jobs.isEmpty) {
       throw StateError('Empty catalog');
     }
-    catalogStore.value = List<_Track>.of(tracks);
-    return _catalogResult(tracks, source: 'network');
+    catalogStore.value = List<_Job>.of(jobs);
+    return _catalogResult(jobs, source: 'network');
   } catch (_) {
-    final fallback = List<_Track>.of(_defaultCatalog);
+    final fallback = List<_Job>.of(_defaultJobs);
     catalogStore.value = fallback;
     return _catalogResult(fallback, source: 'fallback');
   }
 }
 
-Map<String, dynamic> _catalogResult(
-  List<_Track> tracks, {
-  required String source,
-}) {
+Map<String, dynamic> _catalogResult(List<_Job> jobs, {required String source}) {
   return {
-    'count': tracks.length,
-    'firstTitle': tracks.first.title,
+    'count': jobs.length,
+    'firstTitle': jobs.first.title,
     'source': source,
     'tracks': [
-      for (final track in tracks)
-        {'id': track.id, 'title': track.title, 'subtitle': track.subtitle},
+      for (final job in jobs)
+        {'id': job.id, 'title': job.title, 'subtitle': job.subtitle},
     ],
   };
 }
 
 IconData _iconForIndex(int index) {
   const icons = <IconData>[
-    Icons.album_rounded,
-    Icons.nightlife_rounded,
-    Icons.graphic_eq_rounded,
-    Icons.lightbulb_outline_rounded,
-    Icons.waves_rounded,
-    Icons.speaker_rounded,
-    Icons.apartment_rounded,
-    Icons.local_fire_department_rounded,
+    Icons.water_drop_outlined,
+    Icons.electrical_services_outlined,
+    Icons.air_outlined,
+    Icons.lock_outline_rounded,
+    Icons.local_fire_department_outlined,
+    Icons.roofing_outlined,
+    Icons.dashboard_outlined,
+    Icons.plumbing_outlined,
   ];
   return icons[index % icons.length];
+}
+
+void _openFlows() {
+  _navigatorKey.currentState?.push(
+    MaterialPageRoute<void>(builder: (_) => const FlowRunnerPage()),
+  );
 }
 
 class FannyExampleApp extends StatelessWidget {
@@ -208,48 +212,72 @@ class FannyExampleApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       navigatorKey: _navigatorKey,
-      title: 'Fanny example',
+      title: 'Field desk',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: _ink,
-        colorScheme: const ColorScheme.dark(
-          primary: _amber,
-          onPrimary: _ink,
-          surface: _paper,
-          onSurface: _cream,
+        brightness: Brightness.light,
+        scaffoldBackgroundColor: _paper,
+        colorScheme: const ColorScheme.light(
+          primary: _slate,
+          onPrimary: Colors.white,
+          surface: _surface,
+          onSurface: _slate,
+          onSurfaceVariant: _muted,
+          error: Color(0xFFB3261E),
+          surfaceContainerHighest: Color(0xFFEEF1F4),
         ),
         appBarTheme: const AppBarTheme(
-          backgroundColor: _ink,
-          foregroundColor: _cream,
+          backgroundColor: _paper,
+          foregroundColor: _slate,
           elevation: 0,
+          scrolledUnderElevation: 0,
         ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
-          fillColor: _card,
+          fillColor: _surface,
           labelStyle: const TextStyle(color: _muted),
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(8),
             borderSide: const BorderSide(color: _line),
           ),
           enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(8),
             borderSide: const BorderSide(color: _line),
           ),
           focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: _amber, width: 1.5),
+            borderRadius: BorderRadius.circular(8),
+            borderSide: const BorderSide(color: _slate, width: 1.5),
+          ),
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            backgroundColor: _slate,
+            foregroundColor: Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
           ),
         ),
       ),
-      home: const HomePage(),
+      home: ValueListenableBuilder<bool>(
+        valueListenable: signedIn,
+        builder: (context, isSignedIn, _) {
+          if (!isSignedIn) {
+            return LoginPage(
+              onSignedIn: () => signedIn.value = true,
+              onOpenFlows: _openFlows,
+            );
+          }
+          return const DeskPage();
+        },
+      ),
     );
   }
 }
 
-class _Track {
-  const _Track({
+class _Job {
+  const _Job({
     required this.id,
     required this.title,
     required this.subtitle,
@@ -262,24 +290,24 @@ class _Track {
   final IconData icon;
 }
 
-class HomePage extends StatefulWidget {
-  const HomePage({super.key});
+class DeskPage extends StatefulWidget {
+  const DeskPage({super.key});
 
   @override
-  State<HomePage> createState() => _HomePageState();
+  State<DeskPage> createState() => _DeskPageState();
 }
 
-class _HomePageState extends State<HomePage> {
+class _DeskPageState extends State<DeskPage> {
   final _noteController = TextEditingController();
-  late List<_Track> _ideas;
-  final _setlist = <_Track>[];
-  String _venue = _venues.first;
-  String? _liveLine;
+  late List<_Job> _open;
+  final _done = <_Job>[];
+  String _site = _sites.first;
+  String? _doneLine;
 
   @override
   void initState() {
     super.initState();
-    _ideas = List<_Track>.of(catalogStore.value);
+    _open = List<_Job>.of(catalogStore.value);
     catalogStore.addListener(_onCatalogChanged);
     boardResetTick.addListener(_onBoardReset);
   }
@@ -294,49 +322,46 @@ class _HomePageState extends State<HomePage> {
 
   void _onCatalogChanged() {
     if (!mounted) return;
-    final setIds = _setlist.map((t) => t.id).toSet();
+    final doneIds = _done.map((j) => j.id).toSet();
     setState(() {
-      _ideas = catalogStore.value
-          .where((track) => !setIds.contains(track.id))
+      _open = catalogStore.value
+          .where((job) => !doneIds.contains(job.id))
           .toList();
     });
   }
 
   void _onBoardReset() {
     if (!mounted) return;
-    // Clear setlist before rebuilding ideas so a catalog notify in the
-    // same turn cannot keep Ember/Vinyl filtered into the setlist lane.
     setState(() {
-      _setlist.clear();
-      _ideas = List<_Track>.of(catalogStore.value);
-      _venue = _venues.first;
-      _liveLine = null;
+      _done.clear();
+      _open = List<_Job>.of(catalogStore.value);
+      _site = _sites.first;
+      _doneLine = null;
       _noteController.clear();
     });
   }
 
-  void _moveToSetlist(_Track track) {
+  void _moveToDone(_Job job) {
     setState(() {
-      _ideas.removeWhere((t) => t.id == track.id);
-      _setlist.removeWhere((t) => t.id == track.id);
-      _setlist.add(track);
+      _open.removeWhere((j) => j.id == job.id);
+      _done.removeWhere((j) => j.id == job.id);
+      _done.add(job);
     });
   }
 
-  Future<void> _onPublish() async {
-    if (_setlist.isEmpty) return;
+  Future<void> _onMarkDone() async {
+    if (_done.isEmpty) return;
     final note = _noteController.text.trim();
-    final headline = note.isEmpty ? _setlist.first.title : note;
+    final headline = note.isEmpty ? _done.first.title : note;
 
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) {
         return AlertDialog(
-          backgroundColor: _paper,
-          title: const Text('Go live?'),
+          title: const Text('Mark done?'),
           content: Text(
-            'Publish “$headline” at $_venue with ${_setlist.length} '
-            'track${_setlist.length == 1 ? '' : 's'}?',
+            'Finish “$headline” at $_site with ${_done.length} '
+            'job${_done.length == 1 ? '' : 's'}?',
           ),
           actions: [
             TextButton(
@@ -353,37 +378,29 @@ class _HomePageState extends State<HomePage> {
     );
 
     if (confirmed == true && mounted) {
-      setState(() => _liveLine = 'Live: $headline · $_venue');
+      setState(() => _doneLine = 'Done: $headline · $_site');
     }
   }
 
-  void _openFlows() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const FlowRunnerPage()),
-    );
-  }
-
-  void _openDoor() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const DoorPage()),
-    );
+  void _openSite() {
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const DoorPage()));
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Tonight’s set'),
+        title: const Text('Field desk'),
         actions: [
           TextButton(
-            key: const ValueKey('doorButton'),
-            onPressed: _openDoor,
-            child: const Text('Door'),
+            key: const ValueKey('siteButton'),
+            onPressed: _openSite,
+            child: const Text('Site'),
           ),
-          TextButton(
-            onPressed: _openFlows,
-            child: const Text('Open flows'),
-          ),
+          TextButton(onPressed: _openFlows, child: const Text('Open flows')),
         ],
       ),
       body: Padding(
@@ -392,10 +409,8 @@ class _HomePageState extends State<HomePage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Scroll Ideas, drag into Setlist, pick a room, then publish.',
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: _muted),
+              'Scroll Open, drag into Done, pick a site, then mark done.',
+              style: theme.textTheme.bodyMedium?.copyWith(color: _muted),
             ),
             const SizedBox(height: 12),
             Expanded(
@@ -404,22 +419,22 @@ class _HomePageState extends State<HomePage> {
                 children: [
                   Expanded(
                     child: _Lane(
-                      title: 'Ideas',
-                      emptyHint: 'Empty shelf',
-                      tracks: _ideas,
-                      listKey: const ValueKey('laneIdeas'),
+                      title: 'Open',
+                      emptyHint: 'No open jobs',
+                      jobs: _open,
+                      listKey: const ValueKey('laneOpen'),
                       onAccept: null,
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: _Lane(
-                      title: 'Setlist',
-                      emptyHint: 'Drop tracks here',
-                      tracks: _setlist,
+                      title: 'Done',
+                      emptyHint: 'Drop jobs here',
+                      jobs: _done,
                       accented: true,
-                      dropKey: const ValueKey('laneSetlist'),
-                      onAccept: _moveToSetlist,
+                      dropKey: const ValueKey('laneDone'),
+                      onAccept: _moveToDone,
                     ),
                   ),
                 ],
@@ -427,28 +442,27 @@ class _HomePageState extends State<HomePage> {
             ),
             const SizedBox(height: 16),
             Text(
-              'Show note',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: _cream,
+              'Job note',
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: _slate,
                 fontWeight: FontWeight.w600,
               ),
             ),
             const SizedBox(height: 10),
             InputDecorator(
-              decoration: const InputDecoration(labelText: 'Room'),
+              decoration: const InputDecoration(labelText: 'Site'),
               child: DropdownButtonHideUnderline(
                 child: DropdownButton<String>(
-                  key: const ValueKey('venueField'),
-                  value: _venue,
+                  key: const ValueKey('siteField'),
+                  value: _site,
                   isExpanded: true,
-                  dropdownColor: _paper,
                   items: [
-                    for (final venue in _venues)
-                      DropdownMenuItem(value: venue, child: Text(venue)),
+                    for (final site in _sites)
+                      DropdownMenuItem(value: site, child: Text(site)),
                   ],
                   onChanged: (value) {
                     if (value == null) return;
-                    setState(() => _venue = value);
+                    setState(() => _site = value);
                   },
                 ),
               ),
@@ -457,51 +471,41 @@ class _HomePageState extends State<HomePage> {
             TextField(
               key: const ValueKey('noteField'),
               controller: _noteController,
-              decoration: const InputDecoration(labelText: 'Night title'),
+              decoration: const InputDecoration(labelText: 'Note'),
               textInputAction: TextInputAction.done,
             ),
             const SizedBox(height: 12),
             FilledButton(
-              key: const ValueKey('publishButton'),
-              onPressed: _setlist.isEmpty ? null : _onPublish,
-              child: const Text('Publish set'),
+              key: const ValueKey('doneButton'),
+              onPressed: _done.isEmpty ? null : _onMarkDone,
+              child: const Text('Mark done'),
             ),
             const SizedBox(height: 12),
-            if (_liveLine != null)
+            if (_doneLine != null)
               Container(
-                key: const ValueKey('liveLabel'),
+                key: const ValueKey('doneLabel'),
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
                   vertical: 12,
                 ),
                 decoration: BoxDecoration(
-                  color: _amber.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: _amber.withValues(alpha: 0.45)),
+                  color: _slate.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: _slate.withValues(alpha: 0.28)),
                 ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.podcasts_rounded, color: _amber),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        _liveLine!,
-                        style: const TextStyle(
-                          color: _cream,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 15,
-                        ),
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  _doneLine!,
+                  style: const TextStyle(
+                    color: _slate,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 15,
+                  ),
                 ),
               )
             else
               Text(
-                'Not live yet',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodyMedium?.copyWith(color: _muted),
+                'Nothing marked done yet',
+                style: theme.textTheme.bodyMedium?.copyWith(color: _muted),
               ),
           ],
         ),
@@ -514,7 +518,7 @@ class _Lane extends StatelessWidget {
   const _Lane({
     required this.title,
     required this.emptyHint,
-    required this.tracks,
+    required this.jobs,
     required this.onAccept,
     this.dropKey,
     this.listKey,
@@ -523,8 +527,8 @@ class _Lane extends StatelessWidget {
 
   final String title;
   final String emptyHint;
-  final List<_Track> tracks;
-  final ValueChanged<_Track>? onAccept;
+  final List<_Job> jobs;
+  final ValueChanged<_Job>? onAccept;
   final Key? dropKey;
   final Key? listKey;
   final bool accented;
@@ -534,10 +538,10 @@ class _Lane extends StatelessWidget {
     final lane = Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: _paper,
-        borderRadius: BorderRadius.circular(18),
+        color: _surface,
+        borderRadius: BorderRadius.circular(8),
         border: Border.all(
-          color: accented ? _amber.withValues(alpha: 0.35) : _line,
+          color: accented ? _slate.withValues(alpha: 0.45) : _line,
         ),
       ),
       child: Column(
@@ -546,14 +550,14 @@ class _Lane extends StatelessWidget {
           Text(
             title,
             style: TextStyle(
-              color: accented ? _amber : _cream,
+              color: accented ? _slate : _muted,
               fontWeight: FontWeight.w700,
-              letterSpacing: 0.4,
+              letterSpacing: 0.3,
             ),
           ),
           const SizedBox(height: 10),
           Expanded(
-            child: tracks.isEmpty
+            child: jobs.isEmpty
                 ? Center(
                     child: Text(
                       emptyHint,
@@ -564,10 +568,10 @@ class _Lane extends StatelessWidget {
                     key: listKey,
                     child: ListView.separated(
                       primary: false,
-                      itemCount: tracks.length,
+                      itemCount: jobs.length,
                       separatorBuilder: (_, __) => const SizedBox(height: 8),
                       itemBuilder: (context, index) {
-                        return _TrackCard(track: tracks[index]);
+                        return _JobCard(job: jobs[index]);
                       },
                     ),
                   ),
@@ -578,7 +582,7 @@ class _Lane extends StatelessWidget {
 
     if (onAccept == null) return lane;
 
-    return DragTarget<_Track>(
+    return DragTarget<_Job>(
       key: dropKey,
       onWillAcceptWithDetails: (_) => true,
       onAcceptWithDetails: (details) => onAccept!(details.data),
@@ -587,12 +591,12 @@ class _Lane extends StatelessWidget {
         return AnimatedContainer(
           duration: const Duration(milliseconds: 160),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(8),
             boxShadow: hovering
                 ? [
                     BoxShadow(
-                      color: _amber.withValues(alpha: 0.25),
-                      blurRadius: 18,
+                      color: _slate.withValues(alpha: 0.18),
+                      blurRadius: 12,
                     ),
                   ]
                 : null,
@@ -604,12 +608,12 @@ class _Lane extends StatelessWidget {
   }
 }
 
-class _TrackCard extends StatelessWidget {
-  const _TrackCard({required this.track});
+class _JobCard extends StatelessWidget {
+  const _JobCard({required this.job});
 
-  final _Track track;
+  final _Job job;
 
-  Key get _key => ValueKey('idea${_capitalize(track.id)}');
+  Key get _key => ValueKey('job${_capitalize(job.id)}');
 
   static String _capitalize(String value) {
     if (value.isEmpty) return value;
@@ -619,27 +623,27 @@ class _TrackCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final card = Material(
-      color: _card,
-      borderRadius: BorderRadius.circular(14),
+      color: const Color(0xFFEEF1F4),
+      borderRadius: BorderRadius.circular(8),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         child: Row(
           children: [
-            Icon(track.icon, color: _amber, size: 22),
+            Icon(job.icon, color: _slate, size: 22),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    track.title,
+                    job.title,
                     style: const TextStyle(
-                      color: _cream,
+                      color: _slate,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                   Text(
-                    track.subtitle,
+                    job.subtitle,
                     style: const TextStyle(color: _muted, fontSize: 12),
                   ),
                 ],
@@ -650,14 +654,14 @@ class _TrackCard extends StatelessWidget {
       ),
     );
 
-    return LongPressDraggable<_Track>(
+    return LongPressDraggable<_Job>(
       key: _key,
-      data: track,
+      data: job,
       delay: const Duration(milliseconds: 250),
       feedback: Material(
         color: Colors.transparent,
-        elevation: 8,
-        borderRadius: BorderRadius.circular(14),
+        elevation: 6,
+        borderRadius: BorderRadius.circular(8),
         child: SizedBox(width: 160, child: card),
       ),
       childWhenDragging: Opacity(opacity: 0.35, child: card),

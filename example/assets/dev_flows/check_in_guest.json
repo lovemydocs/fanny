@@ -2,88 +2,102 @@
   "flows": [
     {
       "id": "check_in_guest",
-      "name": "Check in guest",
+      "name": "Check in contact",
       "layer": "ui",
-      "domain": "door",
-      "description": "Open Door, add a guest, long-press VIP, read the badge, then go back.",
+      "domain": "site",
+      "description": "Sign in, open Site, add a contact, long-press lead, read the badge, then go back.",
       "steps": [
         {
-          "id": "open_door",
-          "name": "Open Door",
+          "id": "reset",
+          "name": "Reset board",
+          "action": "app.resetBoard",
+          "params": {}
+        },
+        {
+          "id": "sign_in",
+          "name": "Sign in",
+          "action": "ui.runFlow",
+          "params": {
+            "flowId": "sign_in"
+          }
+        },
+        {
+          "id": "open_site",
+          "name": "Open Site",
           "action": "ui.tap",
           "params": {
-            "key": "doorButton"
+            "key": "siteButton"
           }
         },
         {
           "id": "wait_field",
-          "name": "Wait for guest field",
+          "name": "Wait for contact field",
           "action": "ui.waitFor",
           "params": {
-            "key": "guestNameField",
+            "key": "contactNameField",
             "visible": true,
             "timeoutSeconds": 15
           }
         },
         {
           "id": "enter_name",
-          "name": "Enter guest name",
+          "name": "Enter contact name",
           "action": "ui.enterText",
           "params": {
-            "key": "guestNameField",
+            "key": "contactNameField",
             "text": "Ada Lovelace"
           }
         },
         {
-          "id": "add_guest",
-          "name": "Tap Add guest",
+          "id": "add_contact",
+          "name": "Tap Add contact",
           "action": "ui.tap",
           "params": {
-            "key": "addGuestButton"
+            "key": "addContactButton"
           }
         },
         {
           "id": "wait_name",
-          "name": "Wait for guest row",
+          "name": "Wait for contact row",
           "action": "ui.waitFor",
           "params": {
-            "key": "guestName_ada_lovelace",
+            "key": "contactName_ada_lovelace",
             "visible": true,
             "timeoutSeconds": 15
           }
         },
         {
-          "id": "mark_vip",
-          "name": "Long-press guest for VIP",
+          "id": "mark_lead",
+          "name": "Long-press contact for lead",
           "action": "ui.longPress",
           "params": {
-            "key": "guestRow_ada_lovelace",
+            "key": "contactRow_ada_lovelace",
             "timeoutSeconds": 15
           }
         },
         {
-          "id": "read_vip",
-          "name": "Read VIP badge",
+          "id": "read_lead",
+          "name": "Read lead badge",
           "action": "ui.readText",
           "params": {
-            "key": "vipBadge_ada_lovelace"
+            "key": "leadBadge_ada_lovelace"
           },
           "extract": {
-            "vipText": "text"
+            "leadText": "text"
           }
         },
         {
           "id": "go_back",
-          "name": "Back to setlist",
+          "name": "Back to desk",
           "action": "ui.back",
           "params": {}
         },
         {
-          "id": "wait_door_gone",
-          "name": "Wait until Door is gone",
+          "id": "wait_site_gone",
+          "name": "Wait until Site is gone",
           "action": "ui.waitUntilGone",
           "params": {
-            "key": "doorTitle",
+            "key": "siteTitle",
             "timeoutSeconds": 15
           }
         }

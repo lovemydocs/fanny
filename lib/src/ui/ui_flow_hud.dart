@@ -77,13 +77,12 @@ class _UiFlowHudState extends State<UiFlowHud> {
     return available < 0 ? 0 : available;
   }
 
-  /// Steps list height that still leaves the bar (and filmstrip) on screen.
+  /// Steps list height that still leaves the control bar on screen.
   double _panelMaxHeight(Size screen, EdgeInsets padding, Offset origin) {
     // Title row plus the control bar (actions can wrap to a second line).
     const barReserve = 210.0;
-    const filmstripReserve = 80.0;
     const issuesReserve = 148.0;
-    var reserved = barReserve + filmstripReserve + 8;
+    var reserved = barReserve + 8;
     if (widget.batchIssues.isNotEmpty) reserved += issuesReserve;
     final room = _maxHudHeight(screen, padding, origin) - reserved;
     final cap = _isCompact(screen) ? 280.0 : 320.0;
@@ -189,41 +188,47 @@ class _UiFlowHudState extends State<UiFlowHud> {
                   return true;
                 },
                 child: SizeChangedLayoutNotifier(
-                  child: MetaData(
-                    metaData: UiFlowConfig.hudHitTestToken,
-                    behavior: HitTestBehavior.deferToChild,
-                    child: Material(
-                      type: MaterialType.transparency,
-                      child: ListenableBuilder(
-                        listenable: widget.cubit,
-                        builder: (context, _) {
-                          return KeyedSubtree(
-                            key: _chipKey,
-                            child: _HudChip(
-                              cubit: widget.cubit,
-                              flow: widget.flow,
-                              state: widget.cubit.state,
-                              stopSignal: widget.cubit.stopSignal,
-                              onStop: widget.onStop,
-                              onClose: widget.onClose,
-                              onOpenFannyFlow: widget.onOpenFannyFlow,
-                              onRerun: widget.onRerun,
-                              batchIndex: widget.batchIndex,
-                              batchTotal: widget.batchTotal,
-                              batchPassed: widget.batchPassed,
-                              batchIssues: widget.batchIssues,
-                              cardWidth: width,
-                              panelMaxHeight: _panelMaxHeight(
-                                screen,
-                                padding,
-                                origin,
+                  child: ValueListenableBuilder<bool>(
+                    valueListenable: UiDriver.passPointersThroughHud,
+                    builder: (context, passThrough, child) {
+                      return IgnorePointer(ignoring: passThrough, child: child);
+                    },
+                    child: MetaData(
+                      metaData: UiFlowConfig.hudHitTestToken,
+                      behavior: HitTestBehavior.deferToChild,
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: ListenableBuilder(
+                          listenable: widget.cubit,
+                          builder: (context, _) {
+                            return KeyedSubtree(
+                              key: _chipKey,
+                              child: _HudChip(
+                                cubit: widget.cubit,
+                                flow: widget.flow,
+                                state: widget.cubit.state,
+                                stopSignal: widget.cubit.stopSignal,
+                                onStop: widget.onStop,
+                                onClose: widget.onClose,
+                                onOpenFannyFlow: widget.onOpenFannyFlow,
+                                onRerun: widget.onRerun,
+                                batchIndex: widget.batchIndex,
+                                batchTotal: widget.batchTotal,
+                                batchPassed: widget.batchPassed,
+                                batchIssues: widget.batchIssues,
+                                cardWidth: width,
+                                panelMaxHeight: _panelMaxHeight(
+                                  screen,
+                                  padding,
+                                  origin,
+                                ),
+                                surfaceAlpha: UiFlowConfig.hudOpacity,
+                                startExpanded: !compact,
+                                onDragDelta: _onDragDelta,
                               ),
-                              surfaceAlpha: UiFlowConfig.hudOpacity,
-                              startExpanded: !compact,
-                              onDragDelta: _onDragDelta,
-                            ),
-                          );
-                        },
+                            );
+                          },
+                        ),
                       ),
                     ),
                   ),
@@ -409,12 +414,6 @@ class _HudChipState extends State<_HudChip> {
                   flow: displayFlow,
                   state: state,
                   maxHeight: widget.panelMaxHeight,
-                  width: width,
-                  surfaceAlpha: widget.surfaceAlpha,
-                ),
-                _Filmstrip(
-                  flow: displayFlow,
-                  state: state,
                   width: width,
                   surfaceAlpha: widget.surfaceAlpha,
                 ),
@@ -1432,72 +1431,6 @@ class _HudIconButton extends StatelessWidget {
         icon,
         color: muted ? fg.withValues(alpha: 0.5) : fg,
         size: side < 32 ? 16 : 20,
-      ),
-    );
-  }
-}
-
-class _Filmstrip extends StatelessWidget {
-  const _Filmstrip({
-    required this.flow,
-    required this.state,
-    required this.width,
-    required this.surfaceAlpha,
-  });
-
-  final FlowDefinition flow;
-  final FlowRunnerState state;
-  final double width;
-  final double surfaceAlpha;
-
-  @override
-  Widget build(BuildContext context) {
-    final frames = <({int index, String name, StepResult result})>[];
-    for (var i = 0; i < flow.steps.length; i++) {
-      final result = StepPresentation.resolveResult(stepIndex: i, state: state);
-      if (result?.screenshot == null || result!.screenshot!.isEmpty) continue;
-      frames.add((index: i, name: flow.steps[i].name, result: result));
-    }
-    if (frames.isEmpty) return const SizedBox.shrink();
-
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: SizedBox(
-        width: width,
-        height: 72,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: FannyTheme.isTerminal
-                ? FannyPalette.surface.withValues(alpha: surfaceAlpha)
-                : FannyPalette.paper.withValues(alpha: surfaceAlpha),
-            borderRadius: BorderRadius.circular(
-              FannyTheme.isTerminal ? FannyTheme.radius : 12,
-            ),
-            border: Border.all(
-              color: FannyTheme.isTerminal
-                  ? FannyPalette.line
-                  : FannyPalette.ink.withValues(alpha: 0.12),
-            ),
-          ),
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-            itemCount: frames.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 8),
-            itemBuilder: (context, i) {
-              final frame = frames[i];
-              return Tooltip(
-                message: '${frame.index + 1}. ${frame.name}',
-                child: StepFailScreenshotThumb(
-                  screenshot: frame.result.screenshot!,
-                  targetRect: frame.result.targetRect,
-                  maxWidth: 96,
-                  title: '${frame.index + 1}. ${frame.name}',
-                ),
-              );
-            },
-          ),
-        ),
       ),
     );
   }

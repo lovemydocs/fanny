@@ -8,6 +8,7 @@ import 'package:fanny/src/cubit/flow_runner_cubit.dart';
 import 'package:fanny/src/cubit/flow_runner_state.dart';
 import 'package:fanny/src/engine/fanny_assets.dart';
 import 'package:fanny/src/engine/flow_catalog.dart';
+import 'package:fanny/src/engine/flow_catalog_paste.dart';
 import 'package:fanny/src/engine/flow_step_expander.dart';
 import 'package:fanny/src/engine/ui_flow_config.dart';
 import 'package:fanny/src/models/flow_definition.dart';
@@ -37,6 +38,10 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
   static const _narrowBreakpoint = 700.0;
 
   late final Future<List<FlowDefinition>> _loadFlows;
+  List<FlowDefinition>? _flows;
+  final Set<String> _pastedFlowIds = {};
+  final Set<String> _hostFlowIds = {};
+  String? _extraCatalogNotice;
   FlowDefinition? _selectedFlow;
   bool _isRunningAllFlows = false;
   bool _stopAllRequested = false;
@@ -54,6 +59,14 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
     _loadFlows = _loadAllFlows();
     _applyHandoff();
     UiFlowHandoff.generation.addListener(_onHandoff);
+    final screenNotice = UiFlowLauncher.pendingScreenNotice;
+    if (screenNotice != null) {
+      UiFlowLauncher.pendingScreenNotice = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        showFannyNotice(context, title: screenNotice);
+      });
+    }
   }
 
   @override
@@ -193,6 +206,13 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
   }
 
   Future<List<FlowDefinition>> _loadAllFlows() async {
+    final fromAssets = await _loadAssetFlows();
+    final merged = await _mergeExtraCatalog(fromAssets);
+    FlowCatalog.replace(merged);
+    return merged;
+  }
+
+  Future<List<FlowDefinition>> _loadAssetFlows() async {
     final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
     final keys = manifest
         .listAssets()
@@ -209,8 +229,41 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
         flows.add(FlowDefinitionJson.fromJson(raw as Map<String, dynamic>));
       }
     }
-    FlowCatalog.replace(flows);
     return flows;
+  }
+
+  /// Merges [FannyAssets.extraCatalog] over assets. Failures keep assets.
+  Future<List<FlowDefinition>> _mergeExtraCatalog(
+    List<FlowDefinition> fromAssets,
+  ) async {
+    final loader = FannyAssets.extraCatalog;
+    if (loader == null) return fromAssets;
+
+    String? text;
+    try {
+      text = await loader();
+    } catch (error) {
+      _extraCatalogNotice = 'Host catalog failed: $error';
+      return fromAssets;
+    }
+    if (text == null || text.trim().isEmpty) return fromAssets;
+
+    final parsed = FlowCatalogPaste.parse(text, allowEmpty: true);
+    switch (parsed) {
+      case FlowCatalogPasteError(:final message):
+        _extraCatalogNotice = message;
+        return fromAssets;
+      case FlowCatalogPasteOk(:final flows):
+        if (flows.isEmpty) return fromAssets;
+        final byId = <String, FlowDefinition>{
+          for (final flow in fromAssets) flow.id: flow,
+        };
+        for (final flow in flows) {
+          byId[flow.id] = flow;
+          _hostFlowIds.add(flow.id);
+        }
+        return byId.values.toList(growable: false);
+    }
   }
 
   FlowDefinition _displayFlow(
@@ -515,11 +568,84 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
     return cubit.state is FlowRunnerStateIdle;
   }
 
+  bool _canPaste(FlowRunnerCubit cubit) => _canRecord(cubit);
+
+  bool _canCopyScreen(FlowRunnerCubit cubit) => _canRecord(cubit);
+
   Future<void> _startRecording() async {
     if (!_canRecord(_ensureCubit())) return;
     if (!mounted) return;
     setState(() => _selectedFlow = null);
     await UiFlowLauncher.startRecording(context: context);
+  }
+
+  Future<void> _copyScreenOutline() async {
+    if (!_canCopyScreen(_ensureCubit())) return;
+    if (!mounted) return;
+    final notice = await UiFlowLauncher.copyScreenOutline(context: context);
+    if (!mounted) return;
+    showFannyNotice(context, title: notice);
+  }
+
+  Future<void> _pasteCatalog() async {
+    if (!_canPaste(_ensureCubit())) return;
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final text = data?.text;
+    if (!mounted) return;
+    if (text == null || text.trim().isEmpty) {
+      showFannyNotice(context, title: 'Clipboard is empty');
+      return;
+    }
+
+    final result = FlowCatalogPaste.parse(text);
+    if (!mounted) return;
+    switch (result) {
+      case FlowCatalogPasteError(:final message):
+        showFannyNotice(context, title: message);
+      case FlowCatalogPasteOk(:final flows):
+        _mergePastedFlows(flows);
+    }
+  }
+
+  void _mergePastedFlows(List<FlowDefinition> pasted) {
+    final current = _flows;
+    if (current == null) return;
+
+    final byId = <String, FlowDefinition>{
+      for (final flow in current) flow.id: flow,
+    };
+    for (final flow in pasted) {
+      byId[flow.id] = flow;
+      _pastedFlowIds.add(flow.id);
+    }
+    final merged = byId.values.toList(growable: false);
+    FlowCatalog.replace(merged);
+    setState(() {
+      _flows = merged;
+      final selectedId = _selectedFlow?.id;
+      if (selectedId != null) {
+        _selectedFlow = byId[selectedId];
+      }
+    });
+    final n = pasted.length;
+    showFannyNotice(
+      context,
+      title: n == 1 ? '1 flow pasted' : '$n flows pasted',
+    );
+  }
+
+  void _adoptLoadedFlows(List<FlowDefinition> loaded) {
+    if (_flows != null) return;
+    // Assign without setState: called from FutureBuilder build when data
+    // first arrives. The builder already rebuilds with snapshot.data.
+    _flows = loaded;
+    final notice = _extraCatalogNotice;
+    if (notice == null) return;
+    _extraCatalogNotice = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      showFannyNotice(context, title: notice);
+    });
   }
 
   Future<void> _confirmAndRun(
@@ -617,7 +743,8 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
                       ),
                     );
                   }
-                  final flows = snapshot.data!;
+                  _adoptLoadedFlows(snapshot.data!);
+                  final flows = _flows ?? snapshot.data!;
                   return LayoutBuilder(
                     builder: (context, constraints) {
                       final isNarrow = constraints.maxWidth < _narrowBreakpoint;
@@ -648,6 +775,8 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
             listenable: cubit,
             builder: (context, _) {
               final canRecord = _canRecord(cubit);
+              final canPaste = _canPaste(cubit);
+              final canScreen = _canCopyScreen(cubit);
               return Row(
                 children: [
                   if (showBack)
@@ -664,21 +793,31 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
                       ),
                     ),
                   ),
-                  TextButton.icon(
+                  IconButton(
+                    tooltip: 'Screen',
+                    onPressed: canScreen ? _copyScreenOutline : null,
+                    icon: Icon(
+                      Icons.screenshot_monitor,
+                      size: 20,
+                      color: canScreen ? FannyPalette.ink : FannyPalette.muted,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Paste',
+                    onPressed: canPaste ? _pasteCatalog : null,
+                    icon: Icon(
+                      Icons.content_paste,
+                      size: 20,
+                      color: canPaste ? FannyPalette.ink : FannyPalette.muted,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Record',
                     onPressed: canRecord ? _startRecording : null,
                     icon: Icon(
                       Icons.fiber_manual_record,
-                      size: 16,
+                      size: 20,
                       color: canRecord ? FannyPalette.warm : FannyPalette.muted,
-                    ),
-                    label: Text(
-                      'Record',
-                      style: FannyStyles.bodySmall.copyWith(
-                        color: canRecord
-                            ? FannyPalette.ink
-                            : FannyPalette.muted,
-                        fontWeight: FontWeight.w600,
-                      ),
                     ),
                   ),
                 ],
@@ -746,6 +885,8 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
     return FlowListPanel(
       flows: flows,
       flowStatesById: _flowStateById,
+      pastedFlowIds: _pastedFlowIds,
+      hostFlowIds: _hostFlowIds,
       selectedFlow: _selectedFlow,
       onFlowSelected: (flow) {
         if (_isRunningAllFlows) return;

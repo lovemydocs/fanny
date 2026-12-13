@@ -113,6 +113,12 @@ abstract final class FlowFailureReport {
           buffer.writeln('- ${bits.join(' ')}');
         }
       }
+      if (result.screenLines.isNotEmpty) {
+        buffer
+          ..writeln()
+          ..writeln('Screen (${result.screenLines.length}):')
+          ..writeln(result.screenLines.join('\n'));
+      }
       if (result.visibleKeys.isNotEmpty) {
         buffer
           ..writeln()

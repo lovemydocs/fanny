@@ -1,0 +1,47 @@
+{
+  "flows": [
+    {
+      "id": "add_job",
+      "name": "Add job",
+      "layer": "ui",
+      "domain": "board",
+      "hidden": true,
+      "description": "Scroll Open to a job and drag it into Done.",
+      "steps": [
+        {
+          "id": "scroll",
+          "name": "Scroll Open to job",
+          "action": "ui.scrollUntilVisible",
+          "params": {
+            "key": "$params.fromKey",
+            "withinKey": "laneOpen",
+            "direction": "down",
+            "timeoutSeconds": 20
+          }
+        },
+        {
+          "id": "drag",
+          "name": "Drag job into Done",
+          "action": "ui.drag",
+          "params": {
+            "fromKey": "$params.fromKey",
+            "toKey": "laneDone",
+            "holdMs": 450,
+            "placement": "center",
+            "timeoutSeconds": 15
+          }
+        },
+        {
+          "id": "wait_in_done",
+          "name": "Wait job in Done",
+          "action": "ui.waitFor",
+          "params": {
+            "key": "$params.fromKey",
+            "withinKey": "laneDone",
+            "timeoutSeconds": 10
+          }
+        }
+      ]
+    }
+  ]
+}

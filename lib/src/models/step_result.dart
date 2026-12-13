@@ -28,6 +28,9 @@ final class StepResult {
 
     /// On-screen Text strings when a UI step failed (dialogs included).
     this.visibleTexts = const [],
+
+    /// Finder-ready screen outline lines when a UI step failed.
+    this.screenLines = const [],
   });
 
   final Map<String, dynamic> rawResult;
@@ -43,6 +46,7 @@ final class StepResult {
   final List<Map<String, dynamic>> matchCandidates;
   final List<String> visibleKeys;
   final List<String> visibleTexts;
+  final List<String> screenLines;
 
   StepResult copyWith({
     Map<String, dynamic>? rawResult,
@@ -58,6 +62,7 @@ final class StepResult {
     List<Map<String, dynamic>>? matchCandidates,
     List<String>? visibleKeys,
     List<String>? visibleTexts,
+    List<String>? screenLines,
   }) {
     return StepResult(
       rawResult: rawResult ?? this.rawResult,
@@ -83,6 +88,7 @@ final class StepResult {
       matchCandidates: matchCandidates ?? this.matchCandidates,
       visibleKeys: visibleKeys ?? this.visibleKeys,
       visibleTexts: visibleTexts ?? this.visibleTexts,
+      screenLines: screenLines ?? this.screenLines,
     );
   }
 
@@ -102,7 +108,8 @@ final class StepResult {
             mapEquals(other.targetRect, targetRect) &&
             listEquals(other.matchCandidates, matchCandidates) &&
             listEquals(other.visibleKeys, visibleKeys) &&
-            listEquals(other.visibleTexts, visibleTexts);
+            listEquals(other.visibleTexts, visibleTexts) &&
+            listEquals(other.screenLines, screenLines);
   }
 
   @override
@@ -120,6 +127,7 @@ final class StepResult {
     Object.hashAll(matchCandidates),
     Object.hashAll(visibleKeys),
     Object.hashAll(visibleTexts),
+    Object.hashAll(screenLines),
   );
 }
 

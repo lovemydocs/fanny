@@ -53,6 +53,9 @@ class UiFlowLauncher {
   /// True while the in-app gesture recorder chip is up.
   static bool get isRecording => _isRecording;
 
+  /// Notice shown once after [copyScreenOutline] reopens Fanny.
+  static String? pendingScreenNotice;
+
   /// Removes HUD / highlight from the overlay without ending the flow.
   ///
   /// Call before a host [MaterialApp] locale rebuild so overlay elements
@@ -600,6 +603,46 @@ class UiFlowLauncher {
     Navigator.of(
       live,
     ).push(MaterialPageRoute<void>(builder: (_) => const FlowRunnerPage()));
+  }
+
+  /// Leaves Fanny, copies [UiDriver.screenOutline] from the live app, and
+  /// reopens Fanny when the host closed the runner page.
+  ///
+  /// Does not call [UiFlowConfig.resetToHome], so the screen under Fanny
+  /// stays. Returns the notice text; the caller shows it when still mounted.
+  static Future<String> copyScreenOutline({
+    required BuildContext context,
+  }) async {
+    if (_isActive || _isRecording || FlowRecorder.isActive) {
+      return 'A flow is already running';
+    }
+
+    final overlay = Overlay.of(context);
+    final hostContext = context;
+
+    await _leaveShell(context);
+    await _waitForNavigatorIdle();
+    await WidgetsBinding.instance.endOfFrame;
+
+    final outline = UiDriver.screenOutline();
+    final empty = outline == 'No key, text, or label on screen';
+    var notice = empty ? outline : 'Screen copied';
+    try {
+      await Clipboard.setData(ClipboardData(text: outline));
+    } catch (_) {
+      notice = 'Copy failed';
+    }
+
+    if (hostContext.mounted) {
+      return notice;
+    }
+
+    pendingScreenNotice = notice;
+    final reopen = UiFlowConfig.reopenFannyFlow;
+    if (reopen != null && overlay.context.mounted) {
+      reopen(overlay.context);
+    }
+    return notice;
   }
 
   /// Leaves Fanny and records taps / text into a flow catalog on Stop.

@@ -399,6 +399,7 @@ class FlowRunnerCubit extends ChangeNotifier {
             matchCandidates: failContext.matchCandidates,
             visibleKeys: failContext.visibleKeys,
             visibleTexts: failContext.visibleTexts,
+            screenLines: failContext.screenLines,
           ),
         );
         return _haltOrContinue(
@@ -476,6 +477,7 @@ class FlowRunnerCubit extends ChangeNotifier {
           matchCandidates: failContext.matchCandidates,
           visibleKeys: failContext.visibleKeys,
           visibleTexts: failContext.visibleTexts,
+          screenLines: failContext.screenLines,
         ),
       );
       return _haltOrContinue(
