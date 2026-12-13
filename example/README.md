@@ -1,14 +1,17 @@
 # Fanny example
 
-Dark setlist board driven by Fanny. Lanes scroll on their own; the page
-footer (room, note, publish, live) stays on screen without a page scroll.
+**Field desk** — light job board driven by Fanny. Sign in, then scroll
+Open and Done on their own; the page footer (site, note, mark done)
+stays on screen without a page scroll.
 
-**UI** flows: compose tracks with a hidden subflow, `when` gates, room
-dropdown, dialog, Door check-in (long-press VIP, back). **Network** flows:
-DummyJSON catalog and a JSONPlaceholder GET/POST session — each HTTP step
-shows its cURL in the report.
+**UI** flows: login missing/wrong/success, finish a job with a hidden
+subflow, `when` gates, site dropdown, dialog, Site contacts (long-press
+lead, back). **Network** flows: DummyJSON catalog and a JSONPlaceholder
+GET/POST session — each HTTP step shows its cURL in the report.
 
 Starts in **Follow** pace so the HUD is easy to watch.
+
+Demo credentials: `ada@field.test` / `field-note`.
 
 ```bash
 flutter run -d chrome
@@ -18,10 +21,13 @@ flutter run -d chrome
 
 | Id | Domain | Layer | What it shows |
 | --- | --- | --- | --- |
-| `build_setlist` | board | UI | reset, `ui.runFlow`, `when`, selectOption, enterText, dialog, readText |
-| `add_track` | board | UI | hidden subflow with `$params` (scroll + drag) |
-| `rehearse_night` | board | UI | one `ui.runFlow` that runs the whole board |
-| `check_in_guest` | door | UI | navigate, longPress, back, waitUntilGone |
+| `login_missing` | auth | UI | empty fields → error text |
+| `login_wrong` | auth | UI | wrong password → error text |
+| `sign_in` | auth | UI | hidden fragment (credentials → laneOpen) |
+| `finish_job` | board | UI | reset, sign-in, `ui.runFlow`, `when`, selectOption, enterText, dialog, readText |
+| `add_job` | board | UI | hidden subflow with `$params` (scroll + drag) |
+| `check_in_guest` | site | UI | sign-in, navigate, longPress, back, waitUntilGone |
+| `ask_for_note` | board | UI | `ui.ask` / `ui.confirm` (`excludeFromRunAll`) |
 | `load_catalog` | network | Network | DummyJSON fetch + stamp (cURL on the fetch) |
 | `http_session` | network | Network | JSONPlaceholder GET user, GET posts, POST (cURL each step) |
 

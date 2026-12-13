@@ -1,11 +1,6 @@
 import 'package:flutter/material.dart';
 
-const _ink = Color(0xFF0E1116);
-const _card = Color(0xFF242B3D);
-const _muted = Color(0xFF9AA3B5);
-const _cream = Color(0xFFF4F1EA);
-const _amber = Color(0xFFE8A838);
-
+/// Site contact sheet (formerly Door). Add a contact, long-press for lead.
 class DoorPage extends StatefulWidget {
   const DoorPage({super.key});
 
@@ -15,7 +10,7 @@ class DoorPage extends StatefulWidget {
 
 class _DoorPageState extends State<DoorPage> {
   final _nameController = TextEditingController();
-  final _guests = <_Guest>[];
+  final _contacts = <_Contact>[];
 
   @override
   void dispose() {
@@ -23,79 +18,71 @@ class _DoorPageState extends State<DoorPage> {
     super.dispose();
   }
 
-  void _addGuest() {
+  void _addContact() {
     final name = _nameController.text.trim();
     if (name.isEmpty) return;
     setState(() {
-      _guests.add(_Guest(name: name));
+      _contacts.add(_Contact(name: name));
       _nameController.clear();
     });
   }
 
-  void _toggleVip(int index) {
+  void _toggleLead(int index) {
     setState(() {
-      final guest = _guests[index];
-      _guests[index] = guest.copyWith(isVip: !guest.isVip);
+      final contact = _contacts[index];
+      _contacts[index] = contact.copyWith(isLead: !contact.isLead);
     });
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
     return Scaffold(
-      backgroundColor: _ink,
-      appBar: AppBar(
-        title: const Text(
-          'Door',
-          key: ValueKey('doorTitle'),
-        ),
-      ),
+      appBar: AppBar(title: const Text('Site', key: ValueKey('siteTitle'))),
       body: Padding(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Check guests in. Long-press a row to mark VIP.',
-              style: Theme.of(context)
-                  .textTheme
-                  .bodyMedium
-                  ?.copyWith(color: _muted),
+              'Add a contact. Long-press a row to mark the site lead.',
+              style: theme.textTheme.bodyMedium?.copyWith(color: muted),
             ),
             const SizedBox(height: 16),
             TextField(
-              key: const ValueKey('guestNameField'),
+              key: const ValueKey('contactNameField'),
               controller: _nameController,
-              decoration: const InputDecoration(labelText: 'Guest name'),
+              decoration: const InputDecoration(labelText: 'Contact name'),
               textCapitalization: TextCapitalization.words,
               textInputAction: TextInputAction.done,
-              onSubmitted: (_) => _addGuest(),
+              onSubmitted: (_) => _addContact(),
             ),
             const SizedBox(height: 12),
             FilledButton(
-              key: const ValueKey('addGuestButton'),
-              onPressed: _addGuest,
-              child: const Text('Add guest'),
+              key: const ValueKey('addContactButton'),
+              onPressed: _addContact,
+              child: const Text('Add contact'),
             ),
             const SizedBox(height: 20),
             Expanded(
-              child: _guests.isEmpty
+              child: _contacts.isEmpty
                   ? Center(
                       child: Text(
-                        'No guests yet',
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodyMedium
-                            ?.copyWith(color: _muted),
+                        'No contacts yet',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: muted,
+                        ),
                       ),
                     )
                   : ListView.separated(
-                      itemCount: _guests.length,
+                      itemCount: _contacts.length,
                       separatorBuilder: (_, __) => const SizedBox(height: 8),
                       itemBuilder: (context, index) {
-                        final guest = _guests[index];
-                        return _GuestRow(
-                          guest: guest,
-                          onLongPress: () => _toggleVip(index),
+                        final contact = _contacts[index];
+                        return _ContactRow(
+                          contact: contact,
+                          onLongPress: () => _toggleLead(index),
                         );
                       },
                     ),
@@ -107,86 +94,69 @@ class _DoorPageState extends State<DoorPage> {
   }
 }
 
-class _Guest {
-  const _Guest({required this.name, this.isVip = false});
+class _Contact {
+  const _Contact({required this.name, this.isLead = false});
 
   final String name;
-  final bool isVip;
+  final bool isLead;
 
-  _Guest copyWith({String? name, bool? isVip}) {
-    return _Guest(
-      name: name ?? this.name,
-      isVip: isVip ?? this.isVip,
-    );
+  _Contact copyWith({String? name, bool? isLead}) {
+    return _Contact(name: name ?? this.name, isLead: isLead ?? this.isLead);
   }
 }
 
-class _GuestRow extends StatelessWidget {
-  const _GuestRow({
-    required this.guest,
-    required this.onLongPress,
-  });
+class _ContactRow extends StatelessWidget {
+  const _ContactRow({required this.contact, required this.onLongPress});
 
-  final _Guest guest;
+  final _Contact contact;
   final VoidCallback onLongPress;
 
   @override
   Widget build(BuildContext context) {
-    final slug = guest.name.toLowerCase().replaceAll(RegExp(r'\s+'), '_');
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final accent = theme.colorScheme.primary;
+    final slug = contact.name.toLowerCase().replaceAll(RegExp(r'\s+'), '_');
     return Material(
-      color: _card,
-      borderRadius: BorderRadius.circular(14),
+      color: theme.colorScheme.surfaceContainerHighest,
+      borderRadius: BorderRadius.circular(8),
       child: InkWell(
-        key: ValueKey('guestRow_$slug'),
-        borderRadius: BorderRadius.circular(14),
+        key: ValueKey('contactRow_$slug'),
+        borderRadius: BorderRadius.circular(8),
         onLongPress: onLongPress,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
             children: [
               Icon(
-                guest.isVip ? Icons.star_rounded : Icons.person_outline_rounded,
-                color: guest.isVip ? _amber : _muted,
+                contact.isLead
+                    ? Icons.badge_outlined
+                    : Icons.person_outline_rounded,
+                color: contact.isLead ? accent : muted,
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  guest.name,
-                  key: ValueKey('guestName_$slug'),
-                  style: const TextStyle(
-                    color: _cream,
+                  contact.name,
+                  key: ValueKey('contactName_$slug'),
+                  style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
-              if (guest.isVip)
-                Container(
-                  key: ValueKey('vipBadge_$slug'),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _amber.withValues(alpha: 0.16),
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: _amber.withValues(alpha: 0.45)),
-                  ),
-                  child: const Text(
-                    'VIP',
-                    style: TextStyle(
-                      color: _amber,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 12,
-                    ),
+              if (contact.isLead)
+                Text(
+                  'Lead',
+                  key: ValueKey('leadBadge_$slug'),
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: accent,
+                    fontWeight: FontWeight.w700,
                   ),
                 )
               else
                 Text(
-                  'Hold for VIP',
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodySmall
-                      ?.copyWith(color: _muted),
+                  'Hold for lead',
+                  style: theme.textTheme.bodySmall?.copyWith(color: muted),
                 ),
             ],
           ),

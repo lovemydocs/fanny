@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://github.com/lovemydocs/fanny">
-    <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny-banner.png?v=0.5.39" alt="Fanny" />
+    <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny-banner.png?v=0.5.41" alt="Fanny" />
   </a>
 </p>
 
@@ -30,12 +30,12 @@
 
 <p align="center">
   <a href="https://lovemydocs.github.io/fanny/"><strong>Live demo</strong></a>
-  — Open flows → run <strong>Build setlist</strong> (Follow pace):
-  drag, scroll, <code>$vars</code>, dialog.
+  — Open flows → run <strong>Finish job</strong> (Follow pace):
+  sign-in, drag, scroll, <code>$vars</code>, dialog.
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny_demo.gif?v=0.5.39" alt="Fanny demo" />
+  <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny_demo.gif?v=0.5.41" alt="Fanny demo" />
 </p>
 
 ## Why Fanny
@@ -69,7 +69,7 @@ them.
 
 ```yaml
 dependencies:
-  fanny: ^0.5.40
+  fanny: ^0.5.41
 ```
 
 No `flutter_bloc` or code generation required.
@@ -113,8 +113,8 @@ Example UI flow (see `example/`):
 {
   "flows": [
     {
-      "id": "build_setlist",
-      "name": "Build setlist",
+      "id": "finish_job",
+      "name": "Finish job",
       "layer": "ui",
       "steps": [
         {
@@ -123,11 +123,11 @@ Example UI flow (see `example/`):
           "extract": { "title": "title" }
         },
         {
-          "id": "drag_vinyl",
+          "id": "drag_boiler",
           "action": "ui.drag",
           "params": {
-            "fromKey": "ideaVinyl",
-            "toKey": "laneSetlist",
+            "fromKey": "jobBoiler",
+            "toKey": "laneDone",
             "placement": "center"
           }
         },
@@ -142,12 +142,12 @@ Example UI flow (see `example/`):
           "params": { "key": "noteField", "text": "$vars.title" }
         },
         {
-          "id": "tap_publish",
+          "id": "tap_done",
           "action": "ui.tap",
-          "params": { "key": "publishButton" }
+          "params": { "key": "doneButton" }
         },
         {
-          "id": "confirm_live",
+          "id": "confirm_done",
           "action": "ui.confirmDialog",
           "params": {
             "dialogType": "AlertDialog",
@@ -156,9 +156,9 @@ Example UI flow (see `example/`):
           }
         },
         {
-          "id": "wait_live",
+          "id": "wait_done",
           "action": "ui.waitFor",
-          "params": { "key": "liveLabel", "visible": true }
+          "params": { "key": "doneLabel", "visible": true }
         }
       ]
     }
@@ -174,9 +174,10 @@ Or run locally:
 cd example && flutter run -d chrome
 ```
 
-Open **Open flows** → run **Build setlist**. The demo starts in Follow
-pace so you can watch the HUD drag a track, scroll, type `$vars.title`,
-confirm, and wait for **Live: …**.
+Open **Open flows** → run **Finish job**. The full catalog flow resets,
+signs in (`sign_in`), then uses the hidden `add_job` fragment. Follow
+pace shows the HUD sign in, drag a job, scroll, type `$vars.title`,
+confirm, and wait for **Done: …**.
 
 ## Write a flow with a model
 
@@ -186,9 +187,12 @@ of you. The model turns that into steps the HUD already knows how to
 run. A recording only knows what you touched. The same reply can use a
 key from the code, call an `app.*` handler, reuse a fragment with
 `ui.runFlow`, and add an `expect`. Paste the prompt, fill the blanks,
-save the JSON under `assets/dev_flows/`, and run it from the list. If a
-step fails, the HUD says which finder missed; fix that step and run
-again.
+save the JSON under `assets/dev_flows/`, and run it from the list. Or
+copy the JSON block and tap **Paste** on the list — it lasts only for
+this session. With the app on the screen you care about, open Fanny and
+tap **Screen** to copy keys, texts, and labels for the Labels and
+ValueKeys blank. If a step fails, the HUD says which finder missed;
+fix that step and run again.
 
 ### Prompt
 
@@ -260,7 +264,7 @@ Journey:
 <what happens, in order>
 
 Labels and ValueKeys:
-<paste them, or write: read the open file>
+<paste Screen output, or write: read the open file>
 
 Registered types:
 none
@@ -277,8 +281,8 @@ If the model explains instead of answering, send only: `JSON only.`
 ### Filled example (the Fanny demo)
 
 Same prompt with the blanks filled for the example app. The expected
-catalog is `example/assets/dev_flows/build_setlist.json` plus the
-hidden `add_track` fragment.
+catalog is `example/assets/dev_flows/finish_job.json` plus the hidden
+`sign_in` and `add_job` fragments.
 
 ````text
 Write one Fanny flow catalog as JSON. A fenced json code block is fine.
@@ -342,30 +346,33 @@ Rules:
 Fill these blanks (use none when empty):
 
 Journey:
-Reset the board. Wait until Ember is back in the Ideas lane. Ask the
-app for a night title and keep it. Add Ember by running the hidden
-add_track fragment. If Vinyl is visible, add it the same way. Pick
-Rooftop in the venue dropdown. Type the suggested title into the note
-field. Hide the keyboard. Tap Publish. Confirm the dialog. Wait until
-the Live label is visible and read its text.
+Reset the board (signs out). Sign in with the hidden sign_in fragment.
+Ask the app for a job note and keep it. Add Boiler by running the
+hidden add_job fragment. If Gutters is visible, add it the same way.
+Pick Oak St in the site dropdown. Type the suggested title into the
+note field. Hide the keyboard. Tap Mark done. Confirm the dialog. Wait
+until the Done label is visible and read its text.
 
 Labels and ValueKeys:
-ideaEmber, ideaVinyl, laneIdeas, laneSetlist, venueField, noteField,
-publishButton, liveLabel. Venue option text: Rooftop. Dialog:
-AlertDialog, primary FilledButton, secondary TextButton.
+emailField, passwordField, signInButton, laneOpen, laneDone, jobBoiler,
+jobGutters, siteField, noteField, doneButton, doneLabel. Site option
+text: Oak St. Dialog: AlertDialog, primary FilledButton, secondary
+TextButton.
 
 Registered types:
 none
 
 App handlers (id and what they return):
-app.resetBoard clears the board. app.suggest returns
-{ "title": "Blue note" }. Use that title as $vars.title.
+app.resetBoard signs out and clears Done. app.suggest returns
+{ "title": "Boiler follow-up" }. Use that title as $vars.title.
 
 Fragments to call with ui.runFlow:
-add_track, hidden. The parent passes fromKey. The fragment scrolls that
-key inside laneIdeas (ui.scrollUntilVisible), then ui.drag from that
-key to laneSetlist. The parent calls it twice, with fromKey ideaEmber
-and ideaVinyl. The Vinyl call has when.visible on ideaVinyl.
+sign_in, hidden. Enters ada@field.test / field-note and waits for
+laneOpen. add_job, hidden. The parent passes fromKey. The fragment
+scrolls that key inside laneOpen (ui.scrollUntilVisible), then ui.drag
+from that key to laneDone. The parent calls it twice, with fromKey
+jobBoiler and jobGutters. The Gutters call has when.visible on
+jobGutters.
 ````
 
 ### Before you save
@@ -432,6 +439,7 @@ the editor autocompletes the pasted file:
 | `ui.auditScreen` | Report layout overflows / FlutterErrors on the current screen |
 | `ui.hideKeyboard` | Unfocus the keyboard |
 | `ui.back` | Pop the current route |
+| `ui.runFlow` | Run another catalog flow by `flowId`; pass values with `$params` |
 
 ## Find widgets
 
@@ -457,10 +465,10 @@ Both use the same rule shape (`path`, `equals`, `notEmpty`, `min`,
 
 ```json
 {
-  "id": "wait_live",
-  "name": "Wait for Live",
+  "id": "wait_done",
+  "name": "Wait for Done",
   "action": "ui.waitFor",
-  "params": { "key": "liveLabel", "visible": true },
+  "params": { "key": "doneLabel", "visible": true },
   "expect": [
     { "path": "status", "equals": "ok" }
   ]
@@ -469,10 +477,11 @@ Both use the same rule shape (`path`, `equals`, `notEmpty`, `min`,
 
 ## Evidence
 
-Each UI step stores a small PNG of the live frame. The HUD filmstrip
-shows those frames as the run progresses. **Copy run report** pastes a
-JSON summary of the run (no PNG payloads). **Copy JUnit** pastes the
-same run as JUnit XML for a QA archive.
+Each UI step stores a small PNG of the live frame. Open a finished step
+(or a failure) to see those frames; failures also include a **Screen**
+outline (keys, texts, labels). The live HUD does not show a filmstrip.
+**Copy run report** pastes a JSON summary of the run (no PNG payloads).
+**Copy JUnit** pastes the same run as JUnit XML for a QA archive.
 
 ## Parameter interpolation
 
@@ -521,7 +530,21 @@ UiFlowConfig.configure(
   leaveRunnerShell: (context) async { /* pop Fanny */ },
   reopenFannyFlow: (context) { /* push FlowRunnerPage */ },
 );
+
+// Host fetches the catalog. Fanny never sees the URL.
+FannyAssets.extraCatalog = () async {
+  final response = await myClient.get(Uri.parse(catalogUrl));
+  if (response.statusCode != 200) {
+    throw StateError('HTTP ${response.statusCode}');
+  }
+  return response.body; // {"flows":[...]}
+};
 ```
+
+`FannyAssets.extraCatalog` runs once when the runner opens. The host
+owns the request. The returned JSON uses the same `flows` shape as
+`assets/dev_flows/`. A matching `id` replaces the asset copy and shows
+a **Host** badge. A failure keeps the asset flows and shows a notice.
 
 `dialogBuilder` is used for text confirmations (`bodyText`). Dialogs with a
 custom `body` widget (Run All summary) keep Material `AlertDialog` so rich
@@ -535,8 +558,9 @@ capture does nothing.
 
 The [`example/`](example/) app shows:
 
-- A dark **setlist** board with lane scroll only (footer stays on screen)
-- Nested `ui.runFlow`, `when`, room `selectOption`, Door long-press / back
+- **Field desk**: light login + Open/Done job board (lane scroll only)
+- Login error cases, nested `ui.runFlow`, `when`, site `selectOption`,
+  Site long-press / back
 - Follow pace by default so the HUD is watchable
 - **Ask for note** (`excludeFromRunAll`): `ui.ask` → type `$vars.note` →
   `ui.confirm` — run it by hand from the list

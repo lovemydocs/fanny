@@ -15,7 +15,7 @@
           "action": "ui.ask",
           "params": {
             "message": "What should the note say?",
-            "hint": "Night title"
+            "hint": "Job note"
           },
           "extract": {
             "note": "value"

@@ -1,0 +1,54 @@
+{
+  "flows": [
+    {
+      "id": "login_wrong",
+      "name": "Login wrong password",
+      "layer": "ui",
+      "domain": "auth",
+      "description": "Reset, enter a good email and a bad password, wait for Wrong password.",
+      "steps": [
+        {
+          "id": "reset",
+          "name": "Reset board",
+          "action": "app.resetBoard",
+          "params": {}
+        },
+        {
+          "id": "enter_email",
+          "name": "Enter email",
+          "action": "ui.enterText",
+          "params": {
+            "key": "emailField",
+            "text": "ada@field.test"
+          }
+        },
+        {
+          "id": "enter_password",
+          "name": "Enter wrong password",
+          "action": "ui.enterText",
+          "params": {
+            "key": "passwordField",
+            "text": "nope"
+          }
+        },
+        {
+          "id": "tap_sign_in",
+          "name": "Tap Sign in",
+          "action": "ui.tap",
+          "params": {
+            "key": "signInButton"
+          }
+        },
+        {
+          "id": "wait_error",
+          "name": "Wait for wrong-password error",
+          "action": "ui.waitFor",
+          "params": {
+            "text": "Wrong password.",
+            "timeoutSeconds": 10
+          }
+        }
+      ]
+    }
+  ]
+}

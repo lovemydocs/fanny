@@ -1,11 +1,11 @@
 {
   "flows": [
     {
-      "id": "build_setlist",
-      "name": "Build setlist",
+      "id": "finish_job",
+      "name": "Finish job",
       "layer": "ui",
       "domain": "board",
-      "description": "Reset, compose tracks via a subflow, pick a room, publish, and read Live.",
+      "description": "Reset, sign in, drag jobs via a subflow, pick a site, mark done, and read Done.",
       "steps": [
         {
           "id": "reset",
@@ -14,18 +14,16 @@
           "params": {}
         },
         {
-          "id": "wait_ember_in_ideas",
-          "name": "Wait Ember back in Ideas",
-          "action": "ui.waitFor",
+          "id": "sign_in",
+          "name": "Sign in",
+          "action": "ui.runFlow",
           "params": {
-            "key": "ideaEmber",
-            "withinKey": "laneIdeas",
-            "timeoutSeconds": 10
+            "flowId": "sign_in"
           }
         },
         {
           "id": "suggest",
-          "name": "Suggest night title",
+          "name": "Suggest job note",
           "action": "app.suggest",
           "params": {},
           "extract": {
@@ -33,36 +31,36 @@
           }
         },
         {
-          "id": "add_ember",
-          "name": "Add Ember coda",
+          "id": "add_boiler",
+          "name": "Add Boiler job",
           "action": "ui.runFlow",
           "params": {
-            "flowId": "add_track",
-            "fromKey": "ideaEmber"
+            "flowId": "add_job",
+            "fromKey": "jobBoiler"
           }
         },
         {
-          "id": "add_vinyl",
-          "name": "Add Vinyl dust",
+          "id": "add_gutters",
+          "name": "Add Gutters job",
           "action": "ui.runFlow",
           "params": {
-            "flowId": "add_track",
-            "fromKey": "ideaVinyl"
+            "flowId": "add_job",
+            "fromKey": "jobGutters"
           },
           "when": {
             "visible": {
-              "key": "ideaVinyl"
+              "key": "jobGutters"
             },
             "timeoutSeconds": 2
           }
         },
         {
-          "id": "pick_room",
-          "name": "Pick Rooftop",
+          "id": "pick_site",
+          "name": "Pick Oak St",
           "action": "ui.selectOption",
           "params": {
-            "key": "venueField",
-            "text": "Rooftop",
+            "key": "siteField",
+            "text": "Oak St",
             "timeoutSeconds": 15
           }
         },
@@ -82,16 +80,16 @@
           "params": {}
         },
         {
-          "id": "tap_publish",
-          "name": "Tap Publish set",
+          "id": "tap_done",
+          "name": "Tap Mark done",
           "action": "ui.tap",
           "params": {
-            "key": "publishButton"
+            "key": "doneButton"
           }
         },
         {
-          "id": "confirm_live",
-          "name": "Confirm go live",
+          "id": "confirm_done",
+          "name": "Confirm mark done",
           "action": "ui.confirmDialog",
           "params": {
             "dialogType": "AlertDialog",
@@ -102,24 +100,24 @@
           }
         },
         {
-          "id": "wait_live",
-          "name": "Wait for Live label",
+          "id": "wait_done",
+          "name": "Wait for Done label",
           "action": "ui.waitFor",
           "params": {
-            "key": "liveLabel",
+            "key": "doneLabel",
             "visible": true,
             "timeoutSeconds": 15
           }
         },
         {
-          "id": "read_live",
-          "name": "Read Live label",
+          "id": "read_done",
+          "name": "Read Done label",
           "action": "ui.readText",
           "params": {
-            "key": "liveLabel"
+            "key": "doneLabel"
           },
           "extract": {
-            "liveText": "text"
+            "doneText": "text"
           }
         }
       ]

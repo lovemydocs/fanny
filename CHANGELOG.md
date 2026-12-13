@@ -1,7 +1,22 @@
+## 0.5.41
+
+- Example **Field desk**: login (empty / wrong / success), Open/Done
+  job board, Site contacts; flows `finish_job`, `login_*`, `add_job`.
+- Demo GIF and README cache-bust updated for Field desk.
+- Live HUD no longer shows a screenshot filmstrip; step PNGs remain in
+  the finished step / failure detail (with Screen outline on failures).
+- Synthetic `ui.drag` passes pointers through the HUD so drops land on
+  the app under an expanded Follow panel.
+- Run All / Run failed follow the same top-to-bottom order as the list
+  (domains A–Z).
+- Session **Paste** catalog, **Screen** outline copy, and host
+  `FannyAssets.extraCatalog` merge (Host badge).
+
 ## 0.5.40
 
 - README **Why Fanny**: who runs a flow, Flutter SDK as the only
   dependency, and production use across 30 countries.
+- `ui.confirm` / `ui.ask` human prompts; example **Ask for note**.
 
 ## 0.5.39
 

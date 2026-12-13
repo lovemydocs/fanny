@@ -1,0 +1,49 @@
+{
+  "flows": [
+    {
+      "id": "sign_in",
+      "name": "Sign in",
+      "layer": "ui",
+      "domain": "auth",
+      "hidden": true,
+      "description": "Enter demo credentials and wait for the Open lane.",
+      "steps": [
+        {
+          "id": "enter_email",
+          "name": "Enter email",
+          "action": "ui.enterText",
+          "params": {
+            "key": "emailField",
+            "text": "ada@field.test"
+          }
+        },
+        {
+          "id": "enter_password",
+          "name": "Enter password",
+          "action": "ui.enterText",
+          "params": {
+            "key": "passwordField",
+            "text": "field-note"
+          }
+        },
+        {
+          "id": "tap_sign_in",
+          "name": "Tap Sign in",
+          "action": "ui.tap",
+          "params": {
+            "key": "signInButton"
+          }
+        },
+        {
+          "id": "wait_open",
+          "name": "Wait for Open lane",
+          "action": "ui.waitFor",
+          "params": {
+            "key": "laneOpen",
+            "timeoutSeconds": 15
+          }
+        }
+      ]
+    }
+  ]
+}

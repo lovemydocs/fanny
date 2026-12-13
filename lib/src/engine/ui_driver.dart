@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -32,6 +33,7 @@ class UiFailContext {
     this.matchCandidates = const [],
     this.visibleKeys = const [],
     this.visibleTexts = const [],
+    this.screenLines = const [],
   });
 
   final Uint8List? screenshot;
@@ -40,6 +42,9 @@ class UiFailContext {
   final List<Map<String, dynamic>> matchCandidates;
   final List<String> visibleKeys;
   final List<String> visibleTexts;
+
+  /// One finder-ready line per on-screen control ([screenOutlineLines]).
+  final List<String> screenLines;
 }
 
 /// Framework asserts captured during a UI action (not swallowed by retries).
@@ -88,6 +93,7 @@ class UiDriver {
   UiDriver._();
 
   static const _maxVisibleKeys = 60;
+  static const _maxScreenOutlineLines = 80;
   static const _maxVisibleTexts = 15;
   static const _maxMatchCandidates = 8;
   static const _maxFrameworkErrors = 3;
@@ -110,6 +116,12 @@ class UiDriver {
 
   /// True while [pause] is holding the driver before the next action.
   static final ValueNotifier<bool> isPaused = ValueNotifier(false);
+
+  /// When true, the live HUD ignores pointers so synthetic drags can hit
+  /// the app under the expanded steps panel (bottom-right overlays Done).
+  static final ValueNotifier<bool> passPointersThroughHud = ValueNotifier(
+    false,
+  );
 
   /// Optional direct tap for design-system buttons. Return null to use a pointer.
   static VoidCallback? Function(Element element)? buttonTapResolver;
@@ -264,6 +276,7 @@ class UiDriver {
     waitProgress.value = null;
     final keys = _collectVisibleKeys();
     final texts = _collectVisibleTexts();
+    final outline = screenOutlineLines();
     final png = await _capturePng();
     final before = _lastBeforeScreenshot;
     _lastBeforeScreenshot = null;
@@ -274,7 +287,148 @@ class UiDriver {
       matchCandidates: List<Map<String, dynamic>>.from(_lastMatchCandidates),
       visibleKeys: keys,
       visibleTexts: texts,
+      screenLines: outline,
     );
+  }
+
+  /// Plain-text screen map for the AI prompt / clipboard (no coordinates).
+  ///
+  /// One line per on-screen control with a key, text, semantics label, or
+  /// registered [widgetTypes] name. Empty screen → a single notice line.
+  static String screenOutline() {
+    final lines = screenOutlineLines();
+    if (lines.isEmpty) {
+      return 'No key, text, or label on screen';
+    }
+    return lines.join('\n');
+  }
+
+  /// Same rows as [screenOutline], without the empty-screen notice.
+  static List<String> screenOutlineLines() {
+    final lines = <String>[];
+    var overflow = 0;
+    void visitor(Element element) {
+      if (_isFannyHudMeta(element.widget)) return;
+      if (_isOnScreen(element)) {
+        final line = _outlineLineFor(element);
+        if (line != null) {
+          if (lines.length >= _maxScreenOutlineLines) {
+            overflow++;
+          } else {
+            lines.add(line);
+          }
+        }
+      }
+      element.visitChildren(visitor);
+    }
+
+    final root = WidgetsBinding.instance.rootElement;
+    if (root != null) visitor(root);
+    if (overflow > 0) {
+      lines.add('… $overflow more');
+    }
+    return lines;
+  }
+
+  static String? _outlineLineFor(Element element) {
+    final widget = element.widget;
+    final key = widget.key;
+    final keyLabel = key is ValueKey ? key.value?.toString() : null;
+    final hasKey = keyLabel != null && keyLabel.isNotEmpty;
+    final isPlainText = widget is Text || widget is RichText;
+    if (isPlainText && !hasKey) return null;
+
+    final typeName = _registeredTypeName(widget);
+    final label = _semanticsLabelOf(widget);
+    final isShell = _isOutlineShell(widget);
+    if (!hasKey &&
+        !isShell &&
+        label == null &&
+        typeName == null &&
+        widget is! EditableText) {
+      return null;
+    }
+
+    final text = _outlineTextUnder(element);
+    if (!hasKey && text == null && label == null && typeName == null) {
+      return null;
+    }
+
+    final bits = <String>[];
+    if (hasKey) bits.add('key=$keyLabel');
+    if (text != null) {
+      bits.add('text="${_quoteOutline(text)}"');
+    }
+    if (label != null) {
+      bits.add('label="${_quoteOutline(label)}"');
+    }
+    if (typeName != null) bits.add('type=$typeName');
+    return bits.join(' ');
+  }
+
+  static String? _registeredTypeName(Widget widget) {
+    for (final entry in widgetTypes.entries) {
+      if (entry.value(widget)) return entry.key;
+    }
+    return null;
+  }
+
+  static bool _isOutlineShell(Widget widget) {
+    return widget is GestureDetector ||
+        widget is InkWell ||
+        widget is InkResponse ||
+        widget is ButtonStyleButton ||
+        widget is IconButton ||
+        widget is FloatingActionButton ||
+        widget is CupertinoButton ||
+        widget is ListTile ||
+        widget is Checkbox ||
+        widget is Switch ||
+        widget is SwitchListTile ||
+        widget is CheckboxListTile ||
+        widget is RadioListTile ||
+        widget is DropdownButton ||
+        widget is TextField ||
+        widget is EditableText;
+  }
+
+  /// First visible text under [root], skipping children that have a ValueKey.
+  static String? _outlineTextUnder(Element root) {
+    String? found;
+    void visitor(Element element) {
+      if (found != null) return;
+      if (_isFannyHudMeta(element.widget)) return;
+      if (!identical(element, root)) {
+        final childKey = element.widget.key;
+        if (childKey is ValueKey) {
+          final value = childKey.value?.toString();
+          if (value != null && value.isNotEmpty) return;
+        }
+      }
+      final data = _textOf(element.widget)?.trim();
+      if (data != null && data.isNotEmpty && _isOnScreen(element)) {
+        found = data.length > 60 ? '${data.substring(0, 60)}…' : data;
+        return;
+      }
+      element.visitChildren(visitor);
+    }
+
+    visitor(root);
+    return found;
+  }
+
+  static String? _semanticsLabelOf(Widget widget) {
+    if (widget is! Semantics) return null;
+    final properties = widget.properties;
+    final label = properties.label?.trim();
+    if (label != null && label.isNotEmpty) return label;
+    final tooltip = properties.tooltip?.trim();
+    if (tooltip != null && tooltip.isNotEmpty) return tooltip;
+    return null;
+  }
+
+  static String _quoteOutline(String value) {
+    return value.replaceAll(r'\', r'\\').replaceAll('"', r'\"');
   }
 
   /// Small PNG just before a mutating gesture (kept until fail or next step).
@@ -1924,16 +2078,6 @@ class UiDriver {
     return found;
   }
 
-  static String? _semanticsLabelOf(Widget widget) {
-    if (widget is! Semantics) return null;
-    final properties = widget.properties;
-    final label = properties.label?.trim();
-    if (label != null && label.isNotEmpty) return label;
-    final tooltip = properties.tooltip?.trim();
-    if (tooltip != null && tooltip.isNotEmpty) return tooltip;
-    return null;
-  }
-
   static bool _matchesNormalizedString(
     String data,
     String expected, {
@@ -3091,45 +3235,53 @@ class UiDriver {
     final binding = WidgetsBinding.instance;
     final pointer = _nextPointer();
 
-    binding.handlePointerEvent(
-      PointerDownEvent(
-        pointer: pointer,
-        position: start,
-        kind: PointerDeviceKind.touch,
-        viewId: viewId,
-      ),
-    );
-    await Future<void>.delayed(hold);
-    _throwIfStopped();
-
-    const steps = 12;
-    var previous = start;
-    for (var i = 1; i <= steps; i++) {
-      _throwIfStopped();
-      final next = Offset.lerp(start, end, i / steps)!;
+    // Expanded Follow HUD sits bottom-right over Done; without this the
+    // drop lands on the panel and DragTarget never accepts.
+    passPointersThroughHud.value = true;
+    await WidgetsBinding.instance.endOfFrame;
+    try {
       binding.handlePointerEvent(
-        PointerMoveEvent(
+        PointerDownEvent(
           pointer: pointer,
-          position: next,
-          delta: next - previous,
+          position: start,
           kind: PointerDeviceKind.touch,
           viewId: viewId,
         ),
       );
-      previous = next;
-      await Future<void>.delayed(const Duration(milliseconds: 16));
-    }
+      await Future<void>.delayed(hold);
+      _throwIfStopped();
 
-    await Future<void>.delayed(settle);
-    binding.handlePointerEvent(
-      PointerUpEvent(
-        pointer: pointer,
-        position: end,
-        kind: PointerDeviceKind.touch,
-        viewId: viewId,
-      ),
-    );
-    await WidgetsBinding.instance.endOfFrame;
+      const steps = 12;
+      var previous = start;
+      for (var i = 1; i <= steps; i++) {
+        _throwIfStopped();
+        final next = Offset.lerp(start, end, i / steps)!;
+        binding.handlePointerEvent(
+          PointerMoveEvent(
+            pointer: pointer,
+            position: next,
+            delta: next - previous,
+            kind: PointerDeviceKind.touch,
+            viewId: viewId,
+          ),
+        );
+        previous = next;
+        await Future<void>.delayed(const Duration(milliseconds: 16));
+      }
+
+      await Future<void>.delayed(settle);
+      binding.handlePointerEvent(
+        PointerUpEvent(
+          pointer: pointer,
+          position: end,
+          kind: PointerDeviceKind.touch,
+          viewId: viewId,
+        ),
+      );
+      await WidgetsBinding.instance.endOfFrame;
+    } finally {
+      passPointersThroughHud.value = false;
+    }
   }
 
   static Future<void> _tapElement(

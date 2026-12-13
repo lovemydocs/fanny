@@ -1,0 +1,36 @@
+{
+  "flows": [
+    {
+      "id": "login_missing",
+      "name": "Login missing fields",
+      "layer": "ui",
+      "domain": "auth",
+      "description": "Reset, tap Sign in with empty fields, wait for the error.",
+      "steps": [
+        {
+          "id": "reset",
+          "name": "Reset board",
+          "action": "app.resetBoard",
+          "params": {}
+        },
+        {
+          "id": "tap_sign_in",
+          "name": "Tap Sign in",
+          "action": "ui.tap",
+          "params": {
+            "key": "signInButton"
+          }
+        },
+        {
+          "id": "wait_error",
+          "name": "Wait for empty-fields error",
+          "action": "ui.waitFor",
+          "params": {
+            "text": "Enter your email and password.",
+            "timeoutSeconds": 10
+          }
+        }
+      ]
+    }
+  ]
+}
