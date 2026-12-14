@@ -150,9 +150,88 @@ void main() {
 
     expect(savedOrigin, isNotNull);
     expect(savedOrigin!.dx + chipSize.width, lessThanOrEqualTo(stage.width));
-    expect(savedOrigin!.dy + chipSize.height, lessThanOrEqualTo(stage.height));
     expect(savedOrigin!.dx, greaterThanOrEqualTo(0));
-    expect(savedOrigin!.dy, greaterThanOrEqualTo(0));
+    // Bottom of the chip stays on the stage (origin.dy may be negative
+    // when an expanded panel is taller than the space above the bar).
+    final bottom = stage.height - savedOrigin!.dy - chipSize.height;
+    expect(bottom, greaterThanOrEqualTo(0));
+    expect(bottom, lessThanOrEqualTo(stage.height));
+
+    cubit.dispose();
+  });
+
+  testWidgets('expanded HUD can drag the control bar up to the top', (
+    tester,
+  ) async {
+    final cubit = FlowRunnerCubit();
+    final flow = FlowDefinition(
+      id: 'demo',
+      name: 'Demo flow',
+      layer: FlowLayer.ui,
+      steps: [
+        for (var i = 0; i < 16; i++)
+          FlowStep(
+            id: 's$i',
+            name: 'Step $i',
+            action: 'ui.wait',
+            params: const {'ms': 1},
+          ),
+      ],
+    );
+    // Non-compact so the HUD starts expanded.
+    const stage = Size(800, 700);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SizedBox(
+          key: const ValueKey('hudStage'),
+          width: stage.width,
+          height: stage.height,
+          child: Overlay(
+            initialEntries: [
+              OverlayEntry(
+                builder: (_) => UiFlowHud(
+                  cubit: cubit,
+                  flow: flow,
+                  onStop: () {},
+                  onClose: () {},
+                  onOpenFannyFlow: () {},
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
+
+    final handle = find.byTooltip('Drag');
+    expect(handle, findsOneWidget);
+
+    final chip = find.descendant(
+      of: find.byType(UiFlowHud),
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is Material && widget.type == MaterialType.transparency,
+      ),
+    );
+
+    final before = tester.getRect(chip);
+    expect(before.height, greaterThan(120), reason: 'panel starts expanded');
+
+    await tester.drag(handle, const Offset(0, -2000));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
+
+    final after = tester.getRect(chip);
+    final stageTop = tester
+        .getTopLeft(find.byKey(const ValueKey('hudStage')))
+        .dy;
+    // Control bar (chip bottom) can sit just under the stage top; the
+    // steps panel shrinks instead of blocking the drag.
+    expect(after.bottom - stageTop, lessThan(140));
+    expect(after.top, greaterThanOrEqualTo(stageTop - 1));
 
     cubit.dispose();
   });

@@ -54,6 +54,13 @@ class UiFlowHud extends StatefulWidget {
 class _UiFlowHudState extends State<UiFlowHud> {
   static const _edgeInset = 8.0;
 
+  /// Collapsed control-bar height used when clamping drag.
+  ///
+  /// Vertical clamp must not use the expanded panel height: that pinned the
+  /// top of the steps list to the safe top and blocked the bar from moving
+  /// higher. [ConstrainedBox] + [_maxHudHeight] shrink the panel instead.
+  static const _barClampHeight = 72.0;
+
   final _chipKey = GlobalKey();
   late Offset? _topLeft = widget.initialOrigin;
   Size _chipSize = const Size(280, 72);
@@ -119,13 +126,23 @@ class _UiFlowHudState extends State<UiFlowHud> {
 
   Offset _clamp(Offset origin, Size stage, EdgeInsets padding) {
     final minX = padding.left + _edgeInset;
-    final minY = padding.top + _edgeInset;
     final maxX = stage.width - padding.right - _chipSize.width - _edgeInset;
-    final maxY = stage.height - padding.bottom - _chipSize.height - _edgeInset;
-    return Offset(
-      origin.dx.clamp(minX, maxX < minX ? minX : maxX),
-      origin.dy.clamp(minY, maxY < minY ? minY : maxY),
+    final dx = origin.dx.clamp(minX, maxX < minX ? minX : maxX);
+
+    // Anchor on the control-bar bottom (Positioned.bottom). An expanded
+    // panel may make origin.dy negative; maxHudHeight shrinks it to fit.
+    final bottom = stage.height - origin.dy - _chipSize.height;
+    final minBottom = padding.bottom + _edgeInset;
+    final barHeight = _chipSize.height < _barClampHeight
+        ? _chipSize.height
+        : _barClampHeight;
+    final maxBottom = stage.height - padding.top - _edgeInset - barHeight;
+    final clampedBottom = bottom.clamp(
+      minBottom,
+      maxBottom < minBottom ? minBottom : maxBottom,
     );
+    final dy = stage.height - clampedBottom - _chipSize.height;
+    return Offset(dx, dy);
   }
 
   void _setOrigin(Offset origin) {
