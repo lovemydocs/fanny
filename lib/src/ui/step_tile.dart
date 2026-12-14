@@ -4,7 +4,7 @@ import 'package:fanny/src/cubit/flow_runner_state.dart';
 import 'package:fanny/src/models/flow_definition.dart';
 import 'package:fanny/src/ui/step_presentation.dart';
 
-/// Legacy expandable step row. The execution panel uses [FlowStepCanvas].
+/// Legacy expandable step row. The execution panel uses [FlowStepList].
 class StepTile extends StatelessWidget {
   final FlowStep step;
   final int stepIndex;

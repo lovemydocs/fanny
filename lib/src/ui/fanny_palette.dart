@@ -2,9 +2,8 @@ import 'package:flutter/material.dart';
 
 /// Named skins for Fanny's own UI.
 ///
-/// [paper] is the default (host colors from [FannyTheme.apply], Material
-/// chrome). [terminal] is Catppuccin Mocha with TUI chrome (lazygit / k9s /
-/// btop). Hosts choose with [FannyTheme.setPreset]; default is [paper].
+/// [paper] is the default light chrome. [terminal] is the same layout in dark
+/// neutrals (not a separate brand). Hosts choose with [FannyTheme.setPreset].
 enum FannyThemePreset { paper, terminal }
 
 /// Host-overridable colors and dialog chrome for Fanny's own UI.
@@ -60,23 +59,23 @@ abstract final class FannyTheme {
   static Brightness get brightness =>
       isTerminal ? Brightness.dark : Brightness.light;
 
-  /// Card / panel corner radius.
-  static double get radius => isTerminal ? 4.0 : 8.0;
+  /// Panel / card corner radius.
+  static double get radius => 6.0;
 
-  /// Compact control radius (chips, badges).
-  static double get radiusCompact => isTerminal ? 4.0 : 10.0;
+  /// Compact control radius (badges, buttons).
+  static double get radiusCompact => 4.0;
 
-  /// Pill / chip radius. Terminal keeps a small square; paper keeps pills.
-  static double get radiusPill => isTerminal ? 4.0 : 999.0;
+  /// Same as [radiusCompact]; kept for callers that used pill chips.
+  static double get radiusPill => radiusCompact;
 
   static double get borderWidth => 1.0;
 
-  static bool get useElevation => !isTerminal;
+  /// Elevation is off; the HUD may use a short shadow locally.
+  static bool get useElevation => false;
 
-  static String? get monoFontFamily => isTerminal ? 'monospace' : null;
+  static String? get monoFontFamily => 'monospace';
 
-  /// Overlay HUD: dark glass on paper (ink as surface); panel surface on
-  /// terminal so roles match the console.
+  /// Overlay HUD: dark bar on paper; panel surface on terminal.
   static Color get overlaySurface => isTerminal ? surface : ink;
 
   static Color get overlayForeground => isTerminal ? ink : paper;
@@ -191,40 +190,40 @@ abstract final class FannyTheme {
 }
 
 abstract final class _PaperDefaults {
-  static const ink = Color(0xFF1C2430);
+  static const ink = Color(0xFF1A1A1A);
   static const paper = Color(0xFFFFFFFF);
-  static const primary = Color(0xFF1F6FEB);
-  static const warm = Color(0xFFC2410C);
-  static const warmSoft = Color(0xFFFFEDD5);
+  static const primary = Color(0xFF334155);
+  static const warm = Color(0xFFB91C1C);
+  static const warmSoft = Color(0xFFF5F5F5);
   static const green = Color(0xFF15803D);
-  static const lemon = Color(0xFFFEF3C7);
-  static const line = Color(0xFFE7E5E4);
-  static const muted = Color(0xFF78716C);
-  static const mutedStrong = Color(0xFF57534E);
-  static const warning = Color(0xFFB45309);
-  static const info = Color(0xFF0369A1);
-  static const infoSoft = Color(0xFFE0F2FE);
+  static const lemon = Color(0xFFF5F5F5);
+  static const line = Color(0xFFE5E5E5);
+  static const muted = Color(0xFF737373);
+  static const mutedStrong = Color(0xFF525252);
+  static const warning = Color(0xFF737373);
+  static const info = Color(0xFF737373);
+  static const infoSoft = Color(0xFFF5F5F5);
   static const surface = Color(0xFFFFFFFF);
-  static const inset = Color(0xFFF5F5F4);
+  static const inset = Color(0xFFF5F5F5);
 }
 
-/// Catppuccin Mocha tokens for the terminal preset.
+/// Dark neutrals for the terminal preset (same roles as paper).
 abstract final class _TerminalDefaults {
-  static const paper = Color(0xFF1E1E2E);
-  static const surface = Color(0xFF313244);
-  static const inset = Color(0xFF181825);
-  static const ink = Color(0xFFCDD6F4);
-  static const primary = Color(0xFF89B4FA);
-  static const green = Color(0xFFA6E3A1);
-  static const warm = Color(0xFFF38BA8);
-  static const warmSoft = Color(0x33F38BA8);
-  static const warning = Color(0xFFF9E2AF);
-  static const lemon = Color(0x33F9E2AF);
-  static const info = Color(0xFF89DCEB);
-  static const infoSoft = Color(0x3389DCEB);
-  static const line = Color(0xFF585B70);
-  static const muted = Color(0xFFA6ADC8);
-  static const mutedStrong = Color(0xFFBAC2DE);
+  static const paper = Color(0xFF141414);
+  static const surface = Color(0xFF1F1F1F);
+  static const inset = Color(0xFF0F0F0F);
+  static const ink = Color(0xFFE5E5E5);
+  static const primary = Color(0xFF94A3B8);
+  static const green = Color(0xFF4ADE80);
+  static const warm = Color(0xFFF87171);
+  static const warmSoft = Color(0xFF262626);
+  static const warning = Color(0xFFA3A3A3);
+  static const lemon = Color(0xFF262626);
+  static const info = Color(0xFFA3A3A3);
+  static const infoSoft = Color(0xFF262626);
+  static const line = Color(0xFF404040);
+  static const muted = Color(0xFFA3A3A3);
+  static const mutedStrong = Color(0xFFD4D4D4);
 }
 
 /// Spec passed to [FannyTheme.dialogBuilder].
@@ -278,7 +277,7 @@ abstract final class FannyPalette {
 abstract final class FannyStyles {
   static const bodySmall = TextStyle(fontSize: 12, height: 1.35);
   static const bodyMedium = TextStyle(
-    fontSize: 14,
+    fontSize: 13,
     height: 1.35,
     fontWeight: FontWeight.w500,
   );
@@ -288,7 +287,7 @@ abstract final class FannyStyles {
     fontWeight: FontWeight.w600,
   );
   static const headline = TextStyle(
-    fontSize: 20,
+    fontSize: 16,
     height: 1.25,
     fontWeight: FontWeight.w600,
   );
@@ -299,10 +298,10 @@ abstract final class FannyStyles {
     fontWeight: FontWeight.w600,
   );
 
-  /// Prose (names, descriptions) stays sans even on the terminal preset.
+  /// Row labels and short prose.
   static const proseSmall = TextStyle(fontSize: 13, height: 1.35);
 
-  /// Ids, steps, curl, and logs on the terminal preset.
+  /// Ids, params, curl, and logs.
   static const mono = TextStyle(
     fontSize: 12,
     height: 1.4,
@@ -330,9 +329,20 @@ void showFannyNotice(
   required String title,
   Duration duration = const Duration(seconds: 2),
 }) {
-  ScaffoldMessenger.of(
-    context,
-  ).showSnackBar(SnackBar(content: Text(title), duration: duration));
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(
+        title,
+        style: FannyStyles.proseSmall.copyWith(color: FannyPalette.paper),
+      ),
+      duration: duration,
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: FannyPalette.ink,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(FannyTheme.radiusCompact),
+      ),
+    ),
+  );
 }
 
 Future<T?> showFannySheet<T>({
@@ -344,6 +354,11 @@ Future<T?> showFannySheet<T>({
     context: context,
     isScrollControlled: true,
     backgroundColor: FannyPalette.paper,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(
+        top: Radius.circular(FannyTheme.radius),
+      ),
+    ),
     builder: (context) => body,
   ).whenComplete(() => onClose?.call());
 }
@@ -395,20 +410,17 @@ class FannyDialog extends StatelessWidget {
 
     final base = Theme.of(context);
     final radius = BorderRadius.circular(FannyTheme.radius);
+    final shape = RoundedRectangleBorder(
+      borderRadius: radius,
+      side: BorderSide(color: FannyPalette.line),
+    );
     return Theme(
       data: base.copyWith(
         colorScheme: base.colorScheme.copyWith(primary: FannyTheme.primary),
       ),
       child: AlertDialog(
-        backgroundColor: FannyTheme.isTerminal
-            ? FannyPalette.surface
-            : FannyPalette.paper,
-        shape: RoundedRectangleBorder(
-          borderRadius: radius,
-          side: FannyTheme.isTerminal
-              ? BorderSide(color: FannyPalette.line)
-              : BorderSide.none,
-        ),
+        backgroundColor: FannyPalette.paper,
+        shape: shape,
         title: Text(
           titleText,
           style: FannyStyles.title.copyWith(color: FannyPalette.ink),
@@ -426,20 +438,19 @@ class FannyDialog extends StatelessWidget {
           if (secondaryButtonText != null)
             TextButton(
               onPressed: onTapSecondaryButton,
+              style: TextButton.styleFrom(foregroundColor: FannyPalette.muted),
               child: Text(secondaryButtonText!),
             ),
           FilledButton(
             onPressed: onTapPrimaryButton,
-            style: FannyTheme.isTerminal
-                ? FilledButton.styleFrom(
-                    backgroundColor: FannyPalette.blue,
-                    foregroundColor: FannyPalette.paper,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(FannyTheme.radius),
-                    ),
-                    elevation: 0,
-                  )
-                : null,
+            style: FilledButton.styleFrom(
+              backgroundColor: FannyPalette.blue,
+              foregroundColor: FannyPalette.paper,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(FannyTheme.radiusCompact),
+              ),
+              elevation: 0,
+            ),
             child: Text(primaryButtonText),
           ),
         ],
@@ -477,7 +488,7 @@ class FannyAction extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (icon != null) ...[
-                Icon(icon, size: 18),
+                Icon(icon, size: 16),
                 const SizedBox(width: 6),
               ],
               label,
@@ -489,33 +500,29 @@ class FannyAction extends StatelessWidget {
           );
 
     final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(FannyTheme.radius),
+      borderRadius: BorderRadius.circular(FannyTheme.radiusCompact),
     );
 
     if (filled) {
       return FilledButton(
         onPressed: onPressed,
-        style: FannyTheme.isTerminal
-            ? FilledButton.styleFrom(
-                backgroundColor: FannyPalette.blue,
-                foregroundColor: FannyPalette.paper,
-                disabledBackgroundColor: FannyPalette.line,
-                shape: shape,
-                elevation: 0,
-              )
-            : null,
+        style: FilledButton.styleFrom(
+          backgroundColor: FannyPalette.blue,
+          foregroundColor: FannyPalette.paper,
+          disabledBackgroundColor: FannyPalette.line,
+          shape: shape,
+          elevation: 0,
+        ),
         child: child,
       );
     }
     return OutlinedButton(
       onPressed: onPressed,
-      style: FannyTheme.isTerminal
-          ? OutlinedButton.styleFrom(
-              foregroundColor: FannyPalette.ink,
-              side: BorderSide(color: FannyPalette.line),
-              shape: shape,
-            )
-          : null,
+      style: OutlinedButton.styleFrom(
+        foregroundColor: FannyPalette.ink,
+        side: BorderSide(color: FannyPalette.line),
+        shape: shape,
+      ),
       child: child,
     );
   }

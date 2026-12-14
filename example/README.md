@@ -1,13 +1,13 @@
 # Fanny example
 
-**Field desk** — light job board driven by Fanny. Sign in, then scroll
-Open and Done on their own; the page footer (site, note, mark done)
-stays on screen without a page scroll.
+**Field desk** — job board driven by Fanny. Sign in, filter Open, drag
+into Done; site, note, and mark done stay in the footer.
 
 **UI** flows: login missing/wrong/success, finish a job with a hidden
-subflow, `when` gates, site dropdown, dialog, Site contacts (long-press
-lead, back). **Network** flows: DummyJSON catalog and a JSONPlaceholder
-GET/POST session — each HTTP step shows its cURL in the report.
+subflow, search filter, `when` gates, site dropdown, dialog, Site
+contacts (long-press lead, back). **Network** flows: DummyJSON catalog
+and a JSONPlaceholder GET/POST session — each HTTP step shows its cURL
+in the report.
 
 Starts in **Follow** pace so the HUD is easy to watch.
 
@@ -26,6 +26,7 @@ flutter run -d chrome
 | `sign_in` | auth | UI | hidden fragment (credentials → laneOpen) |
 | `finish_job` | board | UI | reset, sign-in, `ui.runFlow`, `when`, selectOption, enterText, dialog, readText |
 | `add_job` | board | UI | hidden subflow with `$params` (scroll + drag) |
+| `find_job` | board | UI | search Open for Boiler; pump filtered out |
 | `check_in_guest` | site | UI | sign-in, navigate, longPress, back, waitUntilGone |
 | `ask_for_note` | board | UI | `ui.ask` / `ui.confirm` (`excludeFromRunAll`) |
 | `load_catalog` | network | Network | DummyJSON fetch + stamp (cURL on the fetch) |

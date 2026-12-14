@@ -783,11 +783,15 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
                     IconButton(
                       tooltip: 'Back',
                       onPressed: () => Navigator.of(context).maybePop(),
-                      icon: Icon(Icons.arrow_back, color: FannyPalette.ink),
+                      icon: Icon(
+                        Icons.arrow_back,
+                        size: 18,
+                        color: FannyPalette.ink,
+                      ),
                     ),
                   Expanded(
                     child: Text(
-                      'Fanny flow',
+                      'Fanny',
                       style: FannyStyles.title.copyWith(
                         color: FannyPalette.ink,
                       ),
@@ -797,8 +801,8 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
                     tooltip: 'Screen',
                     onPressed: canScreen ? _copyScreenOutline : null,
                     icon: Icon(
-                      Icons.screenshot_monitor,
-                      size: 20,
+                      Icons.screenshot_monitor_outlined,
+                      size: 18,
                       color: canScreen ? FannyPalette.ink : FannyPalette.muted,
                     ),
                   ),
@@ -806,8 +810,8 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
                     tooltip: 'Paste',
                     onPressed: canPaste ? _pasteCatalog : null,
                     icon: Icon(
-                      Icons.content_paste,
-                      size: 20,
+                      Icons.content_paste_outlined,
+                      size: 18,
                       color: canPaste ? FannyPalette.ink : FannyPalette.muted,
                     ),
                   ),
@@ -816,7 +820,7 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
                     onPressed: canRecord ? _startRecording : null,
                     icon: Icon(
                       Icons.fiber_manual_record,
-                      size: 20,
+                      size: 16,
                       color: canRecord ? FannyPalette.warm : FannyPalette.muted,
                     ),
                   ),
@@ -955,43 +959,13 @@ class _EmptySelection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (FannyTheme.isTerminal) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Text(
-            'Select a flow · $flowCount available',
-            textAlign: TextAlign.center,
-            style: FannyStyles.proseSmall.copyWith(color: FannyPalette.muted),
-          ),
-        ),
-      );
-    }
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'Fanny flow',
-              style: FannyStyles.title.copyWith(color: FannyPalette.ink),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Select a flow on the left to inspect its steps and run it.',
-              textAlign: TextAlign.center,
-              style: FannyStyles.bodySmall.copyWith(color: FannyPalette.muted),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '$flowCount flow${flowCount == 1 ? '' : 's'} available',
-              style: FannyStyles.bodySmall.copyWith(
-                color: FannyPalette.mutedStrong,
-                fontSize: 11,
-              ),
-            ),
-          ],
+        child: Text(
+          'Select a flow · $flowCount available',
+          textAlign: TextAlign.center,
+          style: FannyStyles.proseSmall.copyWith(color: FannyPalette.muted),
         ),
       ),
     );
@@ -1204,12 +1178,12 @@ class _RunAllSummaryBody extends StatelessWidget {
     final allPassed = failed == 0 && blocked == 0;
     final hasStopped = results.any((r) => r.kind == _SummaryKind.stopped);
     final (verdictIcon, verdictColor, verdictText) = allPassed && !hasStopped
-        ? (Icons.check_circle_rounded, FannyPalette.green, 'All passed')
+        ? (Icons.check, FannyPalette.green, 'All passed')
         : failed > 0
-        ? (Icons.error_rounded, FannyPalette.warm, '$failed failed')
+        ? (Icons.close, FannyPalette.warm, '$failed failed')
         : hasStopped
-        ? (Icons.pause_circle_filled_rounded, FannyPalette.muted, 'Stopped')
-        : (Icons.block_rounded, FannyPalette.warning, '$blocked blocked');
+        ? (Icons.remove, FannyPalette.muted, 'Stopped')
+        : (Icons.close, FannyPalette.warm, '$blocked blocked');
 
     final metaParts = <String>[
       if (elapsed != null) _FlowRunnerPageState._formatRunElapsed(elapsed!),
@@ -1224,7 +1198,7 @@ class _RunAllSummaryBody extends StatelessWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Icon(verdictIcon, color: verdictColor, size: 22),
+            Icon(verdictIcon, color: verdictColor, size: 16),
             const SizedBox(width: 8),
             Expanded(
               child: Text.rich(
@@ -1271,9 +1245,7 @@ class _RunAllSummaryBody extends StatelessWidget {
               TextSpan(
                 text: '$blocked',
                 style: TextStyle(
-                  color: blocked > 0
-                      ? FannyPalette.warning
-                      : FannyPalette.muted,
+                  color: blocked > 0 ? FannyPalette.warm : FannyPalette.muted,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -1314,16 +1286,10 @@ class _SummaryFlowRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (icon, color) = switch (result.kind) {
-      _SummaryKind.passed => (
-        Icons.check_circle_outline_rounded,
-        FannyPalette.green,
-      ),
-      _SummaryKind.failed => (Icons.cancel_outlined, FannyPalette.warm),
-      _SummaryKind.blocked => (Icons.block_flipped, FannyPalette.warning),
-      _SummaryKind.stopped => (
-        Icons.pause_circle_outline_rounded,
-        FannyPalette.muted,
-      ),
+      _SummaryKind.passed => (Icons.check, FannyPalette.green),
+      _SummaryKind.failed => (Icons.close, FannyPalette.warm),
+      _SummaryKind.blocked => (Icons.close, FannyPalette.warm),
+      _SummaryKind.stopped => (Icons.remove, FannyPalette.muted),
     };
 
     final trailing = [

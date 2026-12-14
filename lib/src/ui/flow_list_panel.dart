@@ -97,7 +97,7 @@ class _FlowListPanelState extends State<FlowListPanel> {
       final index = _listEntries.indexWhere((entry) => entry.flow?.id == id);
       if (index < 0) return;
       final position = _scrollController.position;
-      final target = (index * 96.0).clamp(0.0, position.maxScrollExtent);
+      final target = (index * 56.0).clamp(0.0, position.maxScrollExtent);
       _scrollController.jumpTo(target);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -466,121 +466,96 @@ class _FlowListPanelState extends State<FlowListPanel> {
                     final flow = entry.flow!;
                     final isSelected = flow.id == widget.selectedFlow?.id;
                     final included = _isIncluded(flow);
-                    final tile = ListTile(
-                      key: _keyFor(flow.id),
-                      selected: isSelected,
-                      selectedColor: FannyPalette.blue,
-                      selectedTileColor: FannyTheme.isTerminal
-                          ? FannyPalette.surface
-                          : FannyPalette.blue.withValues(alpha: 0.12),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      leading: Checkbox(
-                        value: included,
-                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        visualDensity: VisualDensity.compact,
-                        activeColor: FannyPalette.blue,
-                        onChanged: isRunning
-                            ? null
-                            : (_) => _toggleIncluded(flow),
-                      ),
-                      title: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            flow.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: FannyStyles.bodySmall.copyWith(
-                              color: FannyPalette.ink,
-                              fontSize: 15,
-                              fontWeight: isSelected
-                                  ? FontWeight.bold
-                                  : FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Row(
-                            children: [
-                              Text(
-                                '${flow.steps.length} '
-                                '${flow.steps.length == 1 ? 'step' : 'steps'}',
-                                style: FannyStyles.bodySmall.copyWith(
-                                  color: FannyPalette.muted,
-                                  fontSize: 12,
-                                  fontFamily: FannyTheme.isTerminal
-                                      ? 'monospace'
-                                      : null,
-                                ),
-                              ),
-                              if (flow.layer == FlowLayer.ui) ...[
-                                const SizedBox(width: 6),
-                                const _LayerBadge(label: 'UI'),
-                              ],
-                              if (flow.layer == FlowLayer.mw) ...[
-                                const SizedBox(width: 6),
-                                const _LayerBadge(label: 'Network'),
-                              ],
-                              if (flow.mutates) ...[
-                                const SizedBox(width: 4),
-                                const _WriteBadge(),
-                              ],
-                              if (flow.excludeFromRunAll) ...[
-                                const SizedBox(width: 4),
-                                const _ManualBadge(),
-                              ],
-                              if (widget.pastedFlowIds.contains(flow.id)) ...[
-                                const SizedBox(width: 4),
-                                const _PastedBadge(),
-                              ],
-                              if (widget.hostFlowIds.contains(flow.id)) ...[
-                                const SizedBox(width: 4),
-                                const _HostBadge(),
-                              ],
-                            ],
-                          ),
-                          if (flow.description.isNotEmpty) ...[
-                            const SizedBox(height: 2),
-                            Text(
-                              flow.description,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: FannyStyles.bodySmall.copyWith(
-                                color: FannyPalette.muted,
-                                fontSize: 12,
-                                height: 1.3,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                      trailing: _FlowStatusIcon(
-                        state: widget.flowStatesById[flow.id],
-                      ),
-                      onTap: () => widget.onFlowSelected(flow),
-                    );
-                    if (!FannyTheme.isTerminal || !isSelected) {
-                      return tile;
-                    }
                     return DecoratedBox(
                       decoration: BoxDecoration(
+                        color: isSelected
+                            ? FannyPalette.blue.withValues(alpha: 0.06)
+                            : Colors.transparent,
                         border: Border(
-                          left: BorderSide(color: FannyPalette.blue, width: 2),
+                          left: BorderSide(
+                            color: isSelected
+                                ? FannyPalette.blue
+                                : Colors.transparent,
+                            width: 2,
+                          ),
                         ),
                       ),
-                      child: tile,
+                      child: ListTile(
+                        key: _keyFor(flow.id),
+                        dense: true,
+                        visualDensity: VisualDensity.compact,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 0,
+                        ),
+                        leading: Checkbox(
+                          value: included,
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
+                          visualDensity: VisualDensity.compact,
+                          activeColor: FannyPalette.blue,
+                          onChanged: isRunning
+                              ? null
+                              : (_) => _toggleIncluded(flow),
+                        ),
+                        title: Text(
+                          flow.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: FannyStyles.proseSmall.copyWith(
+                            color: FannyPalette.ink,
+                            fontWeight: isSelected
+                                ? FontWeight.w600
+                                : FontWeight.w500,
+                          ),
+                        ),
+                        subtitle: Row(
+                          children: [
+                            Text(
+                              '${flow.steps.length} '
+                              '${flow.steps.length == 1 ? 'step' : 'steps'}',
+                              style: FannyStyles.caption.copyWith(
+                                color: FannyPalette.muted,
+                              ),
+                            ),
+                            if (flow.layer == FlowLayer.ui) ...[
+                              const SizedBox(width: 6),
+                              const _MetaLabel(label: 'UI'),
+                            ],
+                            if (flow.layer == FlowLayer.mw) ...[
+                              const SizedBox(width: 6),
+                              const _MetaLabel(label: 'Network'),
+                            ],
+                            if (flow.mutates) ...[
+                              const SizedBox(width: 6),
+                              const _MetaLabel(label: 'Write'),
+                            ],
+                            if (flow.excludeFromRunAll) ...[
+                              const SizedBox(width: 6),
+                              const _MetaLabel(label: 'Manual'),
+                            ],
+                            if (widget.pastedFlowIds.contains(flow.id)) ...[
+                              const SizedBox(width: 6),
+                              const _MetaLabel(label: 'Pasted'),
+                            ],
+                            if (widget.hostFlowIds.contains(flow.id)) ...[
+                              const SizedBox(width: 6),
+                              const _MetaLabel(label: 'Host'),
+                            ],
+                          ],
+                        ),
+                        trailing: _FlowStatusIcon(
+                          state: widget.flowStatesById[flow.id],
+                        ),
+                        onTap: () => widget.onFlowSelected(flow),
+                      ),
                     );
                   },
                 ),
         ),
         Divider(height: 1, color: FannyPalette.line),
         Material(
-          color: FannyTheme.isTerminal
-              ? FannyPalette.surface
-              : FannyPalette.paper,
-          elevation: FannyTheme.useElevation ? 8 : 0,
+          color: FannyPalette.paper,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
             child: Column(
@@ -683,27 +658,20 @@ class _DomainHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      color: FannyPalette.line.withValues(alpha: 0.55),
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      color: FannyPalette.inset,
+      padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
       child: Row(
         children: [
           Text(
-            label.toUpperCase(),
-            style: FannyStyles.bodySmall.copyWith(
-              color: FannyPalette.ink,
-              fontWeight: FontWeight.w700,
-              fontSize: 11,
-              letterSpacing: 0.5,
+            label,
+            style: FannyStyles.captionStrong.copyWith(
+              color: FannyPalette.mutedStrong,
             ),
           ),
           const SizedBox(width: 6),
           Text(
             '$count',
-            style: FannyStyles.bodySmall.copyWith(
-              color: FannyPalette.muted,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-            ),
+            style: FannyStyles.caption.copyWith(color: FannyPalette.muted),
           ),
         ],
       ),
@@ -726,51 +694,33 @@ class _DomainChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final labelColor = selected ? FannyPalette.paper : FannyPalette.ink;
-    final countColor = selected
-        ? FannyPalette.paper.withValues(alpha: 0.85)
-        : FannyPalette.muted;
-
-    final radius = BorderRadius.circular(FannyTheme.radiusPill);
+    final radius = BorderRadius.circular(FannyTheme.radiusCompact);
     return Material(
-      color: selected
-          ? FannyPalette.blue
-          : (FannyTheme.isTerminal ? FannyPalette.surface : FannyPalette.paper),
-      borderRadius: radius,
+      color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
         borderRadius: radius,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            borderRadius: radius,
-            border: Border.all(
-              color: selected ? FannyPalette.blue : FannyPalette.mutedStrong,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          child: Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: label,
+                  style: FannyStyles.captionStrong.copyWith(
+                    color: selected ? FannyPalette.blue : FannyPalette.ink,
+                    decoration: selected ? TextDecoration.underline : null,
+                    decorationColor: FannyPalette.blue,
+                  ),
+                ),
+                TextSpan(
+                  text: ' $count',
+                  style: FannyStyles.caption.copyWith(
+                    color: FannyPalette.muted,
+                  ),
+                ),
+              ],
             ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                label,
-                style: FannyStyles.bodySmall.copyWith(
-                  color: labelColor,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13,
-                  height: 1.2,
-                ),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                '$count',
-                style: FannyStyles.bodySmall.copyWith(
-                  color: countColor,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 12,
-                  height: 1.2,
-                ),
-              ),
-            ],
           ),
         ),
       ),
@@ -801,68 +751,39 @@ class _ResultSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (FannyTheme.isTerminal) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
-        child: Row(
-          children: [
-            _K9sStat(count: passed, label: 'ok', color: FannyPalette.green),
-            const SizedBox(width: 12),
-            _K9sStat(
-              count: failed,
-              label: 'fail',
-              color: FannyPalette.warm,
-              selected: failedSelected,
-              onTap: onFailedTap,
-            ),
-            const SizedBox(width: 12),
-            _K9sStat(
-              count: blocked,
-              label: 'block',
-              color: FannyPalette.mutedStrong,
-              selected: blockedSelected,
-              onTap: onBlockedTap,
-            ),
-          ],
-        ),
-      );
-    }
-    return Material(
-      color: FannyPalette.paper,
-      elevation: 1,
-      borderRadius: BorderRadius.circular(8),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _ResultSummaryItem(
-              color: FannyPalette.green,
-              label: 'Passed $passed',
-            ),
-            const SizedBox(width: 10),
-            _ResultSummaryItem(
-              color: FannyPalette.warm,
-              label: 'Failed $failed',
-              selected: failedSelected,
-              onTap: onFailedTap,
-            ),
-            const SizedBox(width: 10),
-            _ResultSummaryItem(
-              color: FannyPalette.ink,
-              label: 'Blocked $blocked',
-              selected: blockedSelected,
-              onTap: onBlockedTap,
-            ),
-          ],
-        ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+      child: Row(
+        children: [
+          _ResultStat(
+            count: passed,
+            label: 'passed',
+            color: FannyPalette.green,
+          ),
+          const SizedBox(width: 12),
+          _ResultStat(
+            count: failed,
+            label: 'failed',
+            color: FannyPalette.warm,
+            selected: failedSelected,
+            onTap: onFailedTap,
+          ),
+          const SizedBox(width: 12),
+          _ResultStat(
+            count: blocked,
+            label: 'blocked',
+            color: FannyPalette.mutedStrong,
+            selected: blockedSelected,
+            onTap: onBlockedTap,
+          ),
+        ],
       ),
     );
   }
 }
 
-class _K9sStat extends StatelessWidget {
-  const _K9sStat({
+class _ResultStat extends StatelessWidget {
+  const _ResultStat({
     required this.count,
     required this.label,
     required this.color,
@@ -883,17 +804,13 @@ class _K9sStat extends StatelessWidget {
         children: [
           TextSpan(
             text: '$count',
-            style: FannyStyles.mono.copyWith(
-              color: color,
-              fontWeight: FontWeight.w700,
-              fontSize: 12,
-            ),
+            style: FannyStyles.captionStrong.copyWith(color: color),
           ),
           TextSpan(
             text: ' $label',
             style: FannyStyles.caption.copyWith(
               color: selected ? FannyPalette.ink : FannyPalette.muted,
-              fontSize: 11,
+              decoration: selected ? TextDecoration.underline : null,
             ),
           ),
         ],
@@ -902,200 +819,25 @@ class _K9sStat extends StatelessWidget {
     if (onTap == null) return child;
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(FannyTheme.radius),
+      borderRadius: BorderRadius.circular(FannyTheme.radiusCompact),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
         child: child,
       ),
     );
   }
 }
 
-class _ResultSummaryItem extends StatelessWidget {
-  final Color color;
-  final String label;
-  final bool selected;
-  final VoidCallback? onTap;
-
-  const _ResultSummaryItem({
-    required this.color,
-    required this.label,
-    this.selected = false,
-    this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final row = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
-        const SizedBox(width: 4),
-        Text(
-          label,
-          style: FannyStyles.bodySmall.copyWith(
-            color: FannyPalette.ink,
-            fontSize: 11,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-          ),
-        ),
-      ],
-    );
-    if (onTap == null) return row;
-    return Tooltip(
-      message: selected ? 'Show all flows' : 'Show only these flows',
-      child: Material(
-        color: selected ? color.withValues(alpha: 0.16) : Colors.transparent,
-        borderRadius: BorderRadius.circular(FannyTheme.radiusPill),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(FannyTheme.radiusPill),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            child: row,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _LayerBadge extends StatelessWidget {
+class _MetaLabel extends StatelessWidget {
   final String label;
 
-  const _LayerBadge({required this.label});
+  const _MetaLabel({required this.label});
 
   @override
   Widget build(BuildContext context) {
-    final color = FannyPalette.ink;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(FannyTheme.radiusPill),
-        border: Border.all(color: color.withValues(alpha: 0.5)),
-      ),
-      child: Text(
-        label,
-        style: FannyStyles.bodySmall.copyWith(
-          color: color,
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
-}
-
-class _WriteBadge extends StatelessWidget {
-  const _WriteBadge();
-
-  @override
-  Widget build(BuildContext context) {
-    final color = FannyPalette.blue;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(FannyTheme.radiusPill),
-        border: Border.all(color: color.withValues(alpha: 0.5)),
-      ),
-      child: Text(
-        'Write',
-        style: FannyStyles.bodySmall.copyWith(
-          color: color,
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
-}
-
-class _ManualBadge extends StatelessWidget {
-  const _ManualBadge();
-
-  @override
-  Widget build(BuildContext context) {
-    final color = FannyPalette.info;
-    return Tooltip(
-      message: 'Not included in Run All',
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.15),
-          borderRadius: BorderRadius.circular(FannyTheme.radiusPill),
-          border: Border.all(color: color.withValues(alpha: 0.5)),
-        ),
-        child: Text(
-          'Manual',
-          style: FannyStyles.bodySmall.copyWith(
-            color: color,
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _HostBadge extends StatelessWidget {
-  const _HostBadge();
-
-  @override
-  Widget build(BuildContext context) {
-    final color = FannyPalette.blue;
-    return Tooltip(
-      message: 'Loaded by the app when Fanny opened',
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(FannyTheme.radiusPill),
-          border: Border.all(color: color.withValues(alpha: 0.45)),
-        ),
-        child: Text(
-          'Host',
-          style: FannyStyles.bodySmall.copyWith(
-            color: color,
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _PastedBadge extends StatelessWidget {
-  const _PastedBadge();
-
-  @override
-  Widget build(BuildContext context) {
-    final color = FannyPalette.mutedStrong;
-    return Tooltip(
-      message: 'Pasted this session; gone when you leave Fanny',
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(FannyTheme.radiusPill),
-          border: Border.all(color: color.withValues(alpha: 0.45)),
-        ),
-        child: Text(
-          'Pasted',
-          style: FannyStyles.bodySmall.copyWith(
-            color: color,
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ),
+    return Text(
+      label,
+      style: FannyStyles.caption.copyWith(color: FannyPalette.muted),
     );
   }
 }
@@ -1107,69 +849,32 @@ class _FlowStatusIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (FannyTheme.isTerminal) {
-      return switch (state) {
-        FlowRunnerStateRunning() => Text(
-          'run',
-          style: FannyStyles.mono.copyWith(
-            color: FannyPalette.blue,
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        FlowRunnerStateFlowCompleted(completedSteps: final steps) => Text(
-          steps.any((s) => s.errorMessage == 'Stopped by user')
-              ? 'stop'
-              : steps.any((s) => s.outcome == StepOutcome.blocked)
-              ? 'block'
-              : 'ok',
-          style: FannyStyles.mono.copyWith(
-            color: steps.any((s) => s.errorMessage == 'Stopped by user')
-                ? FannyPalette.muted
-                : steps.any((s) => s.outcome == StepOutcome.blocked)
-                ? FannyPalette.warning
-                : FannyPalette.green,
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        FlowRunnerStateError() => Text(
-          'fail',
-          style: FannyStyles.mono.copyWith(
-            color: FannyPalette.warm,
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        _ => const SizedBox.shrink(),
-      };
-    }
     return switch (state) {
       FlowRunnerStateRunning() => SizedBox(
-        width: 20,
-        height: 20,
+        width: 14,
+        height: 14,
         child: CircularProgressIndicator(
-          strokeWidth: 2,
-          color: FannyPalette.blue,
+          strokeWidth: 1.5,
+          color: FannyPalette.ink,
         ),
       ),
       FlowRunnerStateFlowCompleted(completedSteps: final steps) => Icon(
         steps.any((s) => s.errorMessage == 'Stopped by user')
-            ? Icons.stop_circle_outlined
+            ? Icons.remove
             : steps.any((s) => s.outcome == StepOutcome.blocked)
-            ? Icons.warning_amber_rounded
-            : Icons.check_circle,
+            ? Icons.close
+            : Icons.check,
         color: steps.any((s) => s.errorMessage == 'Stopped by user')
             ? FannyPalette.muted
             : steps.any((s) => s.outcome == StepOutcome.blocked)
-            ? FannyPalette.ink
+            ? FannyPalette.warm
             : FannyPalette.green,
-        size: 20,
+        size: 14,
       ),
       FlowRunnerStateError() => Icon(
-        Icons.error_outline,
+        Icons.close,
         color: FannyPalette.warm,
-        size: 20,
+        size: 14,
       ),
       _ => const SizedBox.shrink(),
     };

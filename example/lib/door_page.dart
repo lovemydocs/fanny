@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Site contact sheet (formerly Door). Add a contact, long-press for lead.
+/// Site contacts. Add a contact; long-press a row to mark the site lead.
 class DoorPage extends StatefulWidget {
   const DoorPage({super.key});
 
@@ -41,15 +41,10 @@ class _DoorPageState extends State<DoorPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Site', key: ValueKey('siteTitle'))),
       body: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'Add a contact. Long-press a row to mark the site lead.',
-              style: theme.textTheme.bodyMedium?.copyWith(color: muted),
-            ),
-            const SizedBox(height: 16),
             TextField(
               key: const ValueKey('contactNameField'),
               controller: _nameController,
@@ -58,26 +53,26 @@ class _DoorPageState extends State<DoorPage> {
               textInputAction: TextInputAction.done,
               onSubmitted: (_) => _addContact(),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             FilledButton(
               key: const ValueKey('addContactButton'),
               onPressed: _addContact,
               child: const Text('Add contact'),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
             Expanded(
               child: _contacts.isEmpty
                   ? Center(
                       child: Text(
-                        'No contacts yet',
-                        style: theme.textTheme.bodyMedium?.copyWith(
+                        'No contacts',
+                        style: theme.textTheme.bodySmall?.copyWith(
                           color: muted,
                         ),
                       ),
                     )
                   : ListView.separated(
                       itemCount: _contacts.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 8),
+                      separatorBuilder: (_, __) => const Divider(height: 1),
                       itemBuilder: (context, index) {
                         final contact = _contacts[index];
                         return _ContactRow(
@@ -114,52 +109,33 @@ class _ContactRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final muted = theme.colorScheme.onSurfaceVariant;
-    final accent = theme.colorScheme.primary;
     final slug = contact.name.toLowerCase().replaceAll(RegExp(r'\s+'), '_');
-    return Material(
-      color: theme.colorScheme.surfaceContainerHighest,
-      borderRadius: BorderRadius.circular(8),
-      child: InkWell(
-        key: ValueKey('contactRow_$slug'),
-        borderRadius: BorderRadius.circular(8),
-        onLongPress: onLongPress,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
-            children: [
-              Icon(
-                contact.isLead
-                    ? Icons.badge_outlined
-                    : Icons.person_outline_rounded,
-                color: contact.isLead ? accent : muted,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  contact.name,
-                  key: ValueKey('contactName_$slug'),
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
+    return InkWell(
+      key: ValueKey('contactRow_$slug'),
+      onLongPress: onLongPress,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                contact.name,
+                key: ValueKey('contactName_$slug'),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w500,
                 ),
               ),
-              if (contact.isLead)
-                Text(
-                  'Lead',
-                  key: ValueKey('leadBadge_$slug'),
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: accent,
-                    fontWeight: FontWeight.w700,
-                  ),
-                )
-              else
-                Text(
-                  'Hold for lead',
-                  style: theme.textTheme.bodySmall?.copyWith(color: muted),
+            ),
+            if (contact.isLead)
+              Text(
+                'Lead',
+                key: ValueKey('leadBadge_$slug'),
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: theme.colorScheme.onSurface,
+                  fontWeight: FontWeight.w600,
                 ),
-            ],
-          ),
+              ),
+          ],
         ),
       ),
     );

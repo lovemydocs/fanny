@@ -72,41 +72,29 @@ class StepPresentation {
   static Color titleColor(StepPresentationStatus status) {
     return switch (status) {
       StepPresentationStatus.error => FannyPalette.warm,
-      StepPresentationStatus.flaky => FannyPalette.warning,
-      StepPresentationStatus.blocked => FannyPalette.ink,
-      StepPresentationStatus.skipped => FannyPalette.info,
+      StepPresentationStatus.blocked => FannyPalette.warm,
+      StepPresentationStatus.skipped => FannyPalette.muted,
+      StepPresentationStatus.flaky => FannyPalette.mutedStrong,
       _ => FannyPalette.ink,
     };
   }
 
-  static Color borderColor(StepPresentationStatus status) {
+  static Color statusColor(StepPresentationStatus status) {
     return switch (status) {
-      StepPresentationStatus.running => FannyPalette.blue,
       StepPresentationStatus.completed => FannyPalette.green,
-      StepPresentationStatus.flaky => FannyPalette.warning,
-      StepPresentationStatus.error => FannyPalette.warm,
-      StepPresentationStatus.blocked => FannyPalette.ink,
-      StepPresentationStatus.skipped => FannyPalette.info,
-      StepPresentationStatus.pending => FannyPalette.mutedStrong,
+      StepPresentationStatus.error ||
+      StepPresentationStatus.blocked => FannyPalette.warm,
+      StepPresentationStatus.running => FannyPalette.ink,
+      _ => FannyPalette.muted,
     };
   }
 
+  static Color borderColor(StepPresentationStatus status) {
+    return statusColor(status);
+  }
+
   static Color backgroundColor(StepPresentationStatus status) {
-    return switch (status) {
-      StepPresentationStatus.running => FannyPalette.blue.withValues(
-        alpha: 0.08,
-      ),
-      StepPresentationStatus.completed => FannyPalette.green.withValues(
-        alpha: 0.08,
-      ),
-      StepPresentationStatus.flaky => FannyPalette.warning.withValues(
-        alpha: 0.12,
-      ),
-      StepPresentationStatus.error => FannyPalette.warmSoft,
-      StepPresentationStatus.blocked => FannyPalette.lemon,
-      StepPresentationStatus.skipped => FannyPalette.infoSoft,
-      StepPresentationStatus.pending => FannyPalette.paper,
-    };
+    return FannyPalette.paper;
   }
 
   static String? policyLabel(FlowStep step) {
@@ -165,51 +153,40 @@ class StepPresentation {
 
 class StepStatusIcon extends StatelessWidget {
   final StepPresentationStatus status;
+  final double size;
 
-  const StepStatusIcon({super.key, required this.status});
+  const StepStatusIcon({super.key, required this.status, this.size = 8});
 
   @override
   Widget build(BuildContext context) {
-    return switch (status) {
-      StepPresentationStatus.pending => Icon(
-        Icons.circle_outlined,
-        color: FannyPalette.muted,
-        size: 20,
-      ),
-      StepPresentationStatus.running => SizedBox(
-        width: 20,
-        height: 20,
+    final color = StepPresentation.statusColor(status);
+    if (status == StepPresentationStatus.running) {
+      return SizedBox(
+        width: size + 4,
+        height: size + 4,
         child: CircularProgressIndicator(
-          strokeWidth: 2,
-          color: FannyPalette.blue,
+          strokeWidth: 1.5,
+          color: FannyPalette.ink,
         ),
+      );
+    }
+    if (status == StepPresentationStatus.completed) {
+      return Icon(Icons.check, size: size + 4, color: color);
+    }
+    if (status == StepPresentationStatus.error ||
+        status == StepPresentationStatus.blocked) {
+      return Icon(Icons.close, size: size + 4, color: color);
+    }
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: status == StepPresentationStatus.pending
+            ? Colors.transparent
+            : color,
+        shape: BoxShape.circle,
+        border: Border.all(color: color, width: 1.25),
       ),
-      StepPresentationStatus.completed => Icon(
-        Icons.check_circle,
-        color: FannyPalette.green,
-        size: 20,
-      ),
-      StepPresentationStatus.blocked => Icon(
-        Icons.block,
-        color: FannyPalette.ink,
-        size: 20,
-      ),
-      StepPresentationStatus.skipped => Icon(
-        Icons.skip_next,
-        color: FannyPalette.info,
-        size: 20,
-      ),
-      StepPresentationStatus.flaky => Icon(
-        Icons.warning_amber_rounded,
-        color: FannyPalette.warning,
-        size: 20,
-      ),
-      StepPresentationStatus.error => Icon(
-        Icons.cancel,
-        color: FannyPalette.warm,
-        size: 20,
-      ),
-    };
+      child: SizedBox.square(dimension: size),
+    );
   }
 }
 
@@ -248,20 +225,12 @@ class StepMessageSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (label, accent, background) = switch (outcome) {
-      StepOutcome.failed => ('Error', FannyPalette.warm, FannyPalette.warmSoft),
-      StepOutcome.blocked => ('Blocked', FannyPalette.ink, FannyPalette.lemon),
-      StepOutcome.skipped => (
-        'Skipped reason',
-        FannyPalette.info,
-        FannyPalette.infoSoft,
-      ),
-      StepOutcome.flaky => (
-        'Flaky',
-        FannyPalette.warning,
-        FannyPalette.warning.withValues(alpha: 0.12),
-      ),
-      StepOutcome.success => ('Info', FannyPalette.ink, FannyPalette.paper),
+    final (label, accent) = switch (outcome) {
+      StepOutcome.failed => ('Error', FannyPalette.warm),
+      StepOutcome.blocked => ('Blocked', FannyPalette.warm),
+      StepOutcome.skipped => ('Skipped reason', FannyPalette.muted),
+      StepOutcome.flaky => ('Flaky', FannyPalette.mutedStrong),
+      StepOutcome.success => ('Info', FannyPalette.ink),
     };
 
     return Padding(
@@ -270,18 +239,21 @@ class StepMessageSection extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: background,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: accent.withValues(alpha: 0.35)),
+          color: FannyPalette.inset,
+          borderRadius: BorderRadius.circular(FannyTheme.radiusCompact),
+          border: Border.all(color: FannyPalette.line),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label, style: FannyStyles.title.copyWith(color: accent)),
+            Text(
+              label,
+              style: FannyStyles.captionStrong.copyWith(color: accent),
+            ),
             const SizedBox(height: 4),
             SelectableText(
               message,
-              style: FannyStyles.bodySmall.copyWith(color: accent),
+              style: FannyStyles.bodySmall.copyWith(color: FannyPalette.ink),
             ),
           ],
         ),
@@ -429,19 +401,19 @@ class StepFailContextSection extends StatelessWidget {
                 for (final key in keys)
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
+                      horizontal: 6,
+                      vertical: 2,
                     ),
                     decoration: BoxDecoration(
-                      color: FannyPalette.paper,
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(
-                        color: FannyPalette.ink.withValues(alpha: 0.25),
+                      color: FannyPalette.inset,
+                      borderRadius: BorderRadius.circular(
+                        FannyTheme.radiusCompact,
                       ),
+                      border: Border.all(color: FannyPalette.line),
                     ),
                     child: Text(
                       key,
-                      style: FannyStyles.bodySmall.copyWith(
+                      style: FannyStyles.mono.copyWith(
                         color: FannyPalette.ink,
                         fontSize: 11,
                       ),
@@ -534,7 +506,7 @@ class StepScreenshotFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(FannyTheme.radiusCompact),
       child: LayoutBuilder(
         builder: (context, constraints) {
           return Stack(
@@ -693,13 +665,9 @@ class StepScrollableCodeBlock extends StatelessWidget {
               width: double.infinity,
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: FannyTheme.isTerminal
-                    ? FannyPalette.inset
-                    : FannyPalette.line.withValues(alpha: 0.35),
-                borderRadius: BorderRadius.circular(FannyTheme.radius),
-                border: FannyTheme.isTerminal
-                    ? Border.all(color: FannyPalette.line)
-                    : null,
+                color: FannyPalette.inset,
+                borderRadius: BorderRadius.circular(FannyTheme.radiusCompact),
+                border: Border.all(color: FannyPalette.line),
               ),
               child: SingleChildScrollView(
                 child: SelectableText(
