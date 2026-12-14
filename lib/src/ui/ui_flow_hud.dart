@@ -1,5 +1,5 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:fanny/src/ui/fanny_palette.dart';
 import 'package:fanny/src/cubit/flow_runner_cubit.dart';
 import 'package:fanny/src/cubit/flow_runner_state.dart';
@@ -287,9 +287,9 @@ class _HudLocalizations extends StatelessWidget {
     return Localizations(
       locale: const Locale('en'),
       delegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
+        DefaultMaterialLocalizations.delegate,
+        DefaultWidgetsLocalizations.delegate,
+        DefaultCupertinoLocalizations.delegate,
       ],
       child: child,
     );

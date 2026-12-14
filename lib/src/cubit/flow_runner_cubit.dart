@@ -375,9 +375,15 @@ class FlowRunnerCubit extends ChangeNotifier {
         step.extract,
       );
 
+      // curl / curlCommands sit beside the handler result for expect paths.
+      final expectPayload = <String, dynamic>{
+        ...rawResult,
+        'curlCommands': curlCommands,
+        'curl': curlCommands.join('\n\n'),
+      };
       final expectationFailure = FlowPreconditionEvaluator.evaluateOnResult(
         step.expect,
-        rawResult,
+        expectPayload,
       );
       if (expectationFailure != null) {
         final failContext = await _captureUiFailContext(step.action);
@@ -503,14 +509,39 @@ class FlowRunnerCubit extends ChangeNotifier {
     final gate = step.when;
     if (gate == null) return false;
 
+    final hasPlatform = gate.platforms != null && gate.platforms!.isNotEmpty;
     final hasVisible = gate.visible != null;
     final hasNotVisible = gate.notVisible != null;
-    if (hasVisible == hasNotVisible) {
+    if (hasVisible && hasNotVisible) {
       throw StateError(
-        'Step "${step.id}" when requires exactly one of '
+        'Step "${step.id}" when cannot set both visible and notVisible',
+      );
+    }
+    if (!hasPlatform && !hasVisible && !hasNotVisible) {
+      throw StateError(
+        'Step "${step.id}" when requires platform and/or '
         'visible or notVisible',
       );
     }
+
+    // All listed conditions AND: platform first (no UI wait), then finder.
+    if (hasPlatform &&
+        !gate.matchesPlatform(FlowStepWhen.currentPlatformId())) {
+      const message = 'Skipped: when.platform not met';
+      _storeSkippedWhen(
+        context: context,
+        completed: completed,
+        replacePrevious: replacePrevious,
+        flow: flow,
+        index: index,
+        startedAt: startedAt,
+        gate: gate,
+        message: message,
+      );
+      return true;
+    }
+
+    if (!hasVisible && !hasNotVisible) return false;
 
     final finderRaw = hasVisible ? gate.visible! : gate.notVisible!;
     final finder = Map<String, dynamic>.from(
@@ -524,6 +555,29 @@ class FlowRunnerCubit extends ChangeNotifier {
     if (met) return false;
 
     const message = 'Skipped: when not met';
+    _storeSkippedWhen(
+      context: context,
+      completed: completed,
+      replacePrevious: replacePrevious,
+      flow: flow,
+      index: index,
+      startedAt: startedAt,
+      gate: gate,
+      message: message,
+    );
+    return true;
+  }
+
+  void _storeSkippedWhen({
+    required FlowExecutionContext context,
+    required List<StepResult> completed,
+    required bool replacePrevious,
+    required FlowDefinition flow,
+    required int index,
+    required DateTime startedAt,
+    required FlowStepWhen gate,
+    required String message,
+  }) {
     _storeResult(
       context: context,
       completed: completed,
@@ -538,7 +592,6 @@ class FlowRunnerCubit extends ChangeNotifier {
       ),
     );
     _emitStepCompleted(flow, index, completed);
-    return true;
   }
 
   Future<Map<String, dynamic>> _invokeWithRepeat({

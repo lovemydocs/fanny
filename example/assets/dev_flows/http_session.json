@@ -26,6 +26,10 @@
             {
               "path": "name",
               "notEmpty": true
+            },
+            {
+              "path": "curl",
+              "contains": "jsonplaceholder.typicode.com/users/1"
             }
           ]
         },
