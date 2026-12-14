@@ -1,3 +1,12 @@
+## 0.5.42
+
+- Sober Field desk and Fanny chrome: flat surfaces, no icons, slate
+  primary.
+- Example **Find job**: the search field filters Open so Pump drops out
+  and Boiler stays.
+- Drag into Done accepts the drop: opaque hit targets and a longer hold.
+- Demo GIF refreshed; README cache-bust is `?v=0.5.42`.
+
 ## 0.5.41
 
 - Example **Field desk**: login (empty / wrong / success), Open/Done

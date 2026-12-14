@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://github.com/lovemydocs/fanny">
-    <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny-banner.png?v=0.5.41" alt="Fanny" />
+    <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny-banner.png?v=0.5.42" alt="Fanny" />
   </a>
 </p>
 
@@ -30,12 +30,12 @@
 
 <p align="center">
   <a href="https://lovemydocs.github.io/fanny/"><strong>Live demo</strong></a>
-  — Open flows → run <strong>Finish job</strong> (Follow pace):
+  — Open <strong>Flows</strong> → run <strong>Finish job</strong> (Follow pace):
   sign-in, drag, scroll, <code>$vars</code>, dialog.
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny_demo.gif?v=0.5.41" alt="Fanny demo" />
+  <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny_demo.gif?v=0.5.42" alt="Fanny demo" />
 </p>
 
 ## Why Fanny
@@ -69,7 +69,7 @@ them.
 
 ```yaml
 dependencies:
-  fanny: ^0.5.41
+  fanny: ^0.5.42
 ```
 
 No `flutter_bloc` or code generation required.
@@ -174,7 +174,7 @@ Or run locally:
 cd example && flutter run -d chrome
 ```
 
-Open **Open flows** → run **Finish job**. The full catalog flow resets,
+Open **Flows** → run **Finish job**. The full catalog flow resets,
 signs in (`sign_in`), then uses the hidden `add_job` fragment. Follow
 pace shows the HUD sign in, drag a job, scroll, type `$vars.title`,
 confirm, and wait for **Done: …**.
@@ -559,8 +559,10 @@ capture does nothing.
 The [`example/`](example/) app shows:
 
 - **Field desk**: light login + Open/Done job board (lane scroll only)
+  and a search field that filters Open
 - Login error cases, nested `ui.runFlow`, `when`, site `selectOption`,
   Site long-press / back
+- **Find job**: type into `searchField`, wait for Boiler, assert Pump is gone
 - Follow pace by default so the HUD is watchable
 - **Ask for note** (`excludeFromRunAll`): `ui.ask` → type `$vars.note` →
   `ui.confirm` — run it by hand from the list
