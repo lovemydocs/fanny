@@ -1,3 +1,12 @@
+## 0.5.43
+
+- `when.platform` (`ios` / `android` / `web`, …) to skip steps off-target.
+- Step `expect` can assert on captured `curl` / `curlCommands`.
+- `ui.assertAbove`: fail unless one key is drawn above another.
+- Drop `flutter_localizations`; HUD stays English via SDK defaults.
+- HUD drag clamps to the overlay box; an expanded panel no longer
+  blocks moving the control bar to the top.
+
 ## 0.5.42
 
 - Sober Field desk and Fanny chrome: flat surfaces, no icons, slate
