@@ -6,8 +6,8 @@ import 'package:fanny/src/models/flow_definition.dart';
 import 'package:fanny/src/models/step_outcome.dart';
 import 'package:fanny/src/models/step_result.dart';
 import 'package:fanny/src/ui/flow_failure_report.dart';
-import 'package:fanny/src/ui/flow_step_canvas.dart';
 import 'package:fanny/src/ui/flow_step_detail_panel.dart';
+import 'package:fanny/src/ui/flow_step_list.dart';
 import 'package:fanny/src/ui/step_presentation.dart';
 
 class FlowExecutionPanel extends StatefulWidget {
@@ -168,6 +168,21 @@ class _FlowExecutionPanelState extends State<FlowExecutionPanel> {
     return [for (final step in steps) ...step.curlCommands];
   }
 
+  String? get _progressLabel {
+    final total = widget.flow.steps.length;
+    if (total == 0) return null;
+    final current = switch (widget.state) {
+      FlowRunnerStateRunning(:final currentStepIndex) => currentStepIndex + 1,
+      FlowRunnerStateStepCompleted(:final completedStepIndex) =>
+        completedStepIndex + 1,
+      FlowRunnerStateError(:final failedStepIndex) => failedStepIndex + 1,
+      FlowRunnerStateFlowCompleted() => total,
+      FlowRunnerStateIdle() => null,
+    };
+    if (current == null) return null;
+    return '$current / $total';
+  }
+
   @override
   Widget build(BuildContext context) {
     final curls = _allCurlCommands;
@@ -189,12 +204,13 @@ class _FlowExecutionPanelState extends State<FlowExecutionPanel> {
           isRunning: widget.isRunning,
           curlCommands: curls,
           runAllTotal: widget.runAllTotal,
+          progressLabel: _progressLabel,
           onBack: widget.compact ? widget.onBack : null,
         ),
-        const Divider(height: 1),
+        Divider(height: 1, color: FannyPalette.line),
         Expanded(
           child: widget.compact
-              ? FlowStepCanvas(
+              ? FlowStepList(
                   flow: widget.flow,
                   state: widget.state,
                   selectedStepIndex: selectedIndex,
@@ -205,7 +221,7 @@ class _FlowExecutionPanelState extends State<FlowExecutionPanel> {
                   children: [
                     Expanded(
                       flex: showDetail ? 58 : 100,
-                      child: FlowStepCanvas(
+                      child: FlowStepList(
                         flow: widget.flow,
                         state: widget.state,
                         selectedStepIndex: selectedIndex,
@@ -213,7 +229,11 @@ class _FlowExecutionPanelState extends State<FlowExecutionPanel> {
                       ),
                     ),
                     if (showDetail) ...[
-                      const VerticalDivider(width: 1, thickness: 1),
+                      VerticalDivider(
+                        width: 1,
+                        thickness: 1,
+                        color: FannyPalette.line,
+                      ),
                       Expanded(
                         flex: 42,
                         child: FlowStepDetailPanel(
@@ -231,7 +251,7 @@ class _FlowExecutionPanelState extends State<FlowExecutionPanel> {
                   ],
                 ),
         ),
-        const Divider(height: 1),
+        Divider(height: 1, color: FannyPalette.line),
         _Footer(
           state: widget.state,
           flowName: widget.flow.name,
@@ -251,6 +271,7 @@ class _Header extends StatelessWidget {
   final bool isRunning;
   final List<String> curlCommands;
   final int? runAllTotal;
+  final String? progressLabel;
   final VoidCallback? onBack;
 
   const _Header({
@@ -261,13 +282,14 @@ class _Header extends StatelessWidget {
     required this.isRunning,
     required this.curlCommands,
     required this.runAllTotal,
+    required this.progressLabel,
     this.onBack,
   });
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 10, 12, 10),
+      padding: const EdgeInsets.fromLTRB(8, 8, 12, 8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -275,7 +297,7 @@ class _Header extends StatelessWidget {
             IconButton(
               tooltip: 'Back to flows',
               onPressed: onBack,
-              icon: Icon(Icons.arrow_back, color: FannyPalette.ink),
+              icon: Icon(Icons.arrow_back, size: 18, color: FannyPalette.ink),
             ),
           Expanded(
             child: Column(
@@ -290,11 +312,19 @@ class _Header extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: FannyStyles.title.copyWith(
                           color: FannyPalette.ink,
-                          fontSize: 16,
-                          height: 1.2,
                         ),
                       ),
                     ),
+                    if (progressLabel != null) ...[
+                      const SizedBox(width: 8),
+                      Text(
+                        progressLabel!,
+                        style: FannyStyles.caption.copyWith(
+                          color: FannyPalette.muted,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
                     if (flow.mutates) ...[
                       const SizedBox(width: 8),
                       const _HeaderWriteBadge(),
@@ -302,26 +332,24 @@ class _Header extends StatelessWidget {
                   ],
                 ),
                 if (flow.description.isNotEmpty) ...[
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 2),
                   Text(
                     flow.description,
-                    maxLines: 2,
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: FannyStyles.bodySmall.copyWith(
+                    style: FannyStyles.caption.copyWith(
                       color: FannyPalette.muted,
-                      fontSize: 13,
-                      height: 1.35,
                     ),
                   ),
                 ],
               ],
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 8),
           if (FlowFailureReport.forRun(flow, state) != null) ...[
             FlowCopyLink(
               text: 'Copy',
-              iconData: Icons.copy,
+              iconData: Icons.copy_outlined,
               onTap: () {
                 final report = FlowFailureReport.forRun(flow, state);
                 if (report == null) return;
@@ -332,8 +360,8 @@ class _Header extends StatelessWidget {
           ],
           if (curlCommands.isNotEmpty) ...[
             FlowCopyLink(
-              text: 'Copy all cURL',
-              iconData: Icons.copy_all,
+              text: 'cURL',
+              iconData: Icons.copy_all_outlined,
               onTap: () async {
                 await Clipboard.setData(
                   ClipboardData(text: curlCommands.join('\n\n')),
@@ -351,7 +379,7 @@ class _Header extends StatelessWidget {
           if (isRunning)
             FannyAction(
               text: runAllTotal != null ? 'Stop all' : 'Stop',
-              icon: Icons.stop,
+              icon: Icons.stop_outlined,
               filled: false,
               keycap: 's',
               onPressed: onStop,
@@ -359,7 +387,7 @@ class _Header extends StatelessWidget {
           else
             FannyAction(
               text: 'Run',
-              icon: Icons.play_arrow,
+              icon: Icons.play_arrow_outlined,
               keycap: 'r',
               onPressed: onRun,
             ),
@@ -374,21 +402,17 @@ class _HeaderWriteBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = FannyPalette.blue;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(FannyTheme.radiusPill),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
+        borderRadius: BorderRadius.circular(FannyTheme.radiusCompact),
+        border: Border.all(color: FannyPalette.line),
       ),
       child: Text(
         'Write',
-        style: FannyStyles.bodySmall.copyWith(
-          color: color,
-          fontSize: 11,
+        style: FannyStyles.caption.copyWith(
+          color: FannyPalette.mutedStrong,
           fontWeight: FontWeight.w600,
-          height: 1.2,
         ),
       ),
     );
@@ -418,7 +442,7 @@ class _Footer extends StatelessWidget {
     ) = runAllIndex != null && runAllTotal != null && runAllTotal > 0
         ? (
             'Running ${runAllIndex + 1} of $runAllTotal · $flowName',
-            FannyPalette.blue,
+            FannyPalette.mutedStrong,
           )
         : switch (state) {
             FlowRunnerStateIdle() => (
@@ -426,12 +450,12 @@ class _Footer extends StatelessWidget {
               FannyPalette.muted,
             ),
             FlowRunnerStateRunning(currentStepIndex: final i) => (
-              'Running step ${i + 1}…',
-              FannyPalette.blue,
+              'Running step ${i + 1}',
+              FannyPalette.mutedStrong,
             ),
             FlowRunnerStateStepCompleted(completedStepIndex: final i) => (
               'Step ${i + 1} completed',
-              FannyPalette.ink,
+              FannyPalette.muted,
             ),
             FlowRunnerStateFlowCompleted(completedSteps: final steps) =>
               _completedFooter(steps),
@@ -443,10 +467,10 @@ class _Footer extends StatelessWidget {
           };
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: SelectableText(
         message,
-        style: FannyStyles.bodySmall.copyWith(color: color),
+        style: FannyStyles.caption.copyWith(color: color),
       ),
     );
   }
@@ -465,12 +489,9 @@ class _Footer extends StatelessWidget {
       if (skipped > 0) '$skipped skipped',
       if (flaky > 0) '$flaky flaky',
     ];
-    final color = switch ((failed, blocked, flaky)) {
-      (> 0, _, _) => FannyPalette.warm,
-      (_, > 0, _) => FannyPalette.ink,
-      (_, _, > 0) => FannyPalette.warning,
-      _ => FannyPalette.info,
-    };
+    final color = failed > 0 || blocked > 0
+        ? FannyPalette.warm
+        : FannyPalette.muted;
     return (
       'Flow finished with ${parts.join(', ')} (${steps.length} steps)',
       color,

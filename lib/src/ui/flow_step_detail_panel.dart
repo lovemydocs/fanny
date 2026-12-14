@@ -62,32 +62,35 @@ class FlowStepDetailPanel extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
+            padding: const EdgeInsets.fromLTRB(14, 10, 4, 8),
             child: Row(
               children: [
-                StepStatusIcon(status: status),
-                const SizedBox(width: 8),
+                StepStatusIcon(status: status, size: 8),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         step.name,
-                        style: FannyStyles.title.copyWith(color: titleColor),
+                        style: FannyStyles.proseSmall.copyWith(
+                          color: titleColor,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                       Text(
                         StepPresentation.subtitle(
                           status: status,
                           action: step.action,
                         ),
-                        style: FannyStyles.bodySmall.copyWith(
-                          color: titleColor,
+                        style: FannyStyles.caption.copyWith(
+                          color: FannyPalette.muted,
                         ),
                       ),
                       if (policy != null)
                         Text(
                           policy,
-                          style: FannyStyles.bodySmall.copyWith(
+                          style: FannyStyles.caption.copyWith(
                             color: FannyPalette.muted,
                           ),
                         ),
@@ -99,7 +102,7 @@ class FlowStepDetailPanel extends StatelessWidget {
                     padding: const EdgeInsets.only(right: 4),
                     child: Text(
                       StepPresentation.formatDuration(result!.duration!),
-                      style: FannyStyles.bodySmall.copyWith(
+                      style: FannyStyles.caption.copyWith(
                         color: FannyPalette.muted,
                       ),
                     ),
@@ -107,12 +110,12 @@ class FlowStepDetailPanel extends StatelessWidget {
                 IconButton(
                   tooltip: 'Close',
                   onPressed: onClose,
-                  icon: Icon(Icons.close, color: FannyPalette.ink),
+                  icon: Icon(Icons.close, size: 18, color: FannyPalette.ink),
                 ),
               ],
             ),
           ),
-          const Divider(height: 1),
+          Divider(height: 1, color: FannyPalette.line),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.symmetric(vertical: 8),

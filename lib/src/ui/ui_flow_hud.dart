@@ -11,6 +11,7 @@ import 'package:fanny/src/models/step_result.dart';
 import 'package:fanny/src/ui/flow_failure_report.dart';
 import 'package:fanny/src/ui/flow_junit_report.dart';
 import 'package:fanny/src/ui/flow_run_report.dart';
+import 'package:fanny/src/ui/flow_step_list.dart';
 import 'package:fanny/src/ui/step_presentation.dart';
 import 'package:fanny/src/ui/ui_batch_issue.dart';
 
@@ -385,15 +386,12 @@ class _HudChipState extends State<_HudChip> {
 
     return FannyThemeBuilder(
       builder: (context, preset) {
-        final isTerminal = preset == FannyThemePreset.terminal;
         final surface = FannyPalette.overlaySurface.withValues(
           alpha: widget.surfaceAlpha,
         );
         final fg = FannyPalette.overlayForeground;
-        final radius = isTerminal ? FannyTheme.radius : 16.0;
-        final border = Border.all(
-          color: isTerminal ? FannyPalette.line : fg.withValues(alpha: 0.22),
-        );
+        final radius = FannyTheme.radius;
+        final border = Border.all(color: fg.withValues(alpha: 0.18));
 
         return SizedBox(
           width: width,
@@ -408,7 +406,7 @@ class _HudChipState extends State<_HudChip> {
                     maxHeight: _issuesMaxHeight,
                     width: width,
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
                 ],
                 _StepsPanel(
                   flow: displayFlow,
@@ -417,29 +415,26 @@ class _HudChipState extends State<_HudChip> {
                   width: width,
                   surfaceAlpha: widget.surfaceAlpha,
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
               ],
               DecoratedBox(
                 decoration: BoxDecoration(
                   color: surface,
                   borderRadius: BorderRadius.circular(radius),
                   border: border,
-                  boxShadow: isTerminal
-                      ? null
-                      : [
-                          BoxShadow(
-                            color: FannyPalette.ink.withValues(alpha: 0.18),
-                            blurRadius: 12,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
+                  boxShadow: [
+                    BoxShadow(
+                      color: FannyPalette.ink.withValues(alpha: 0.16),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(radius),
                   child: _HudBar(
                     flowName: displayFlow.name,
                     foreground: fg,
-                    isTerminal: isTerminal,
                     expanded: _expanded,
                     onToggle: _toggleExpanded,
                     onDragDelta: widget.onDragDelta,
@@ -535,10 +530,10 @@ class _HudChipState extends State<_HudChip> {
 
   IconData _statusIcon(FlowRunnerState state) {
     return switch (state) {
-      FlowRunnerStateError() => Icons.error_outline,
-      FlowRunnerStateFlowCompleted() => Icons.check_circle_outline,
-      FlowRunnerStateIdle() => Icons.pause_circle_outline,
-      _ => Icons.play_circle_outline,
+      FlowRunnerStateError() => Icons.close,
+      FlowRunnerStateFlowCompleted() => Icons.check,
+      FlowRunnerStateIdle() => Icons.remove,
+      _ => Icons.circle,
     };
   }
 
@@ -619,12 +614,11 @@ typedef _HudDetailLine =
       bool fast,
     });
 
-/// Title on its own row, controls underneath, drag rail at full height.
+/// One-line status bar: drag · status · name · progress · actions.
 class _HudBar extends StatelessWidget {
   const _HudBar({
     required this.flowName,
     required this.foreground,
-    required this.isTerminal,
     required this.expanded,
     required this.onToggle,
     required this.onDragDelta,
@@ -653,11 +647,11 @@ class _HudBar extends StatelessWidget {
     required this.onCopyJunit,
   });
 
-  static const _railWidth = 36.0;
+  static const _railWidth = 28.0;
+  static const _hitSize = 32.0;
 
   final String flowName;
   final Color foreground;
-  final bool isTerminal;
   final bool expanded;
   final VoidCallback onToggle;
   final ValueChanged<Offset> onDragDelta;
@@ -685,112 +679,79 @@ class _HudBar extends StatelessWidget {
   final VoidCallback onCopyRunReport;
   final VoidCallback onCopyJunit;
 
-  static double _hitFor(double maxWidth) {
-    const preferred = 40.0;
-    if (!maxWidth.isFinite || maxWidth >= preferred) return preferred;
-    if (maxWidth < 1) return 1;
-    return maxWidth;
+  String get _progressText {
+    if (stepProgress == null) return '';
+    final total = switch (state) {
+      FlowRunnerStateRunning(:final flow) => flow.steps.length,
+      FlowRunnerStateStepCompleted(:final flow) => flow.steps.length,
+      FlowRunnerStateFlowCompleted(:final flow) => flow.steps.length,
+      FlowRunnerStateError(:final flow) => flow.steps.length,
+      FlowRunnerStateIdle() => 0,
+    };
+    if (total == 0) return '';
+    final current = (stepProgress! * total).round().clamp(1, total);
+    return '$current/$total';
   }
 
   @override
   Widget build(BuildContext context) {
     final fg = foreground;
-    return Stack(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(_railWidth + 8, 10, 8, 10),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: onToggle,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      flowName,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: FannyStyles.bodyMedium.copyWith(
-                        color: fg,
-                        fontWeight: FontWeight.w600,
-                        height: 1.25,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    ColoredBox(
-                      color: fg.withValues(alpha: 0.16),
-                      child: const SizedBox(height: 1),
-                    ),
-                    const SizedBox(height: 8),
-                    _HudLiveStatus(
-                      state: state,
-                      isRunning: isRunning,
-                      stopSignal: stopSignal,
-                      statusIcon: statusIcon,
-                      batchBadge: batchBadge,
-                      batchTally: batchTally,
-                      hasBatchIssues: hasBatchIssues,
-                      expanded: expanded,
-                      foreground: fg,
-                      detailLine: detailLine,
-                    ),
-                  ],
+    return SizedBox(
+      height: 44,
+      child: Row(
+        children: [
+          SizedBox(
+            width: _railWidth,
+            child: _HudDragRail(
+              color: fg.withValues(alpha: 0.75),
+              onDragDelta: onDragDelta,
+            ),
+          ),
+          Expanded(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onToggle,
+              child: Padding(
+                padding: const EdgeInsets.only(left: 6, right: 4),
+                child: _HudLiveStatus(
+                  state: state,
+                  isRunning: isRunning,
+                  stopSignal: stopSignal,
+                  statusIcon: statusIcon,
+                  batchBadge: batchBadge,
+                  batchTally: batchTally,
+                  hasBatchIssues: hasBatchIssues,
+                  expanded: expanded,
+                  foreground: fg,
+                  detailLine: detailLine,
+                  flowName: flowName,
+                  progressText: _progressText,
                 ),
               ),
-              const SizedBox(height: 2),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  return _HudActions(
-                    isRunning: isRunning,
-                    isFinished: isFinished,
-                    isError: isError,
-                    stopSignal: stopSignal,
-                    hitSize: _hitFor(constraints.maxWidth),
-                    onStop: onStop,
-                    onClose: onClose,
-                    onOpenFannyFlow: onOpenFannyFlow,
-                    onRerun: onRerun,
-                    onPause: onPause,
-                    onResume: onResume,
-                    onRetryStep: onRetryStep,
-                    onContinue: onContinue,
-                    canCopyFailure: canCopyFailure,
-                    onCopyFailure: onCopyFailure,
-                    onCopyRunReport: onCopyRunReport,
-                    onCopyJunit: onCopyJunit,
-                  );
-                },
-              ),
-              if (stepProgress != null) ...[
-                const SizedBox(height: 8),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(2),
-                  child: LinearProgressIndicator(
-                    value: stepProgress,
-                    minHeight: isTerminal ? 2 : 3,
-                    backgroundColor: fg.withValues(alpha: 0.24),
-                    color: isTerminal ? FannyPalette.blue : fg,
-                  ),
-                ),
-              ],
-            ],
+            ),
           ),
-        ),
-        Positioned(
-          left: 0,
-          top: 0,
-          bottom: 0,
-          width: _railWidth,
-          child: _HudDragRail(
-            color: fg.withValues(alpha: 0.8),
-            onDragDelta: onDragDelta,
+          _HudActions(
+            isRunning: isRunning,
+            isFinished: isFinished,
+            isError: isError,
+            stopSignal: stopSignal,
+            hitSize: _hitSize,
+            onStop: onStop,
+            onClose: onClose,
+            onOpenFannyFlow: onOpenFannyFlow,
+            onRerun: onRerun,
+            onPause: onPause,
+            onResume: onResume,
+            onRetryStep: onRetryStep,
+            onContinue: onContinue,
+            canCopyFailure: canCopyFailure,
+            onCopyFailure: onCopyFailure,
+            onCopyRunReport: onCopyRunReport,
+            onCopyJunit: onCopyJunit,
           ),
-        ),
-      ],
+          const SizedBox(width: 4),
+        ],
+      ),
     );
   }
 }
@@ -807,6 +768,8 @@ class _HudLiveStatus extends StatelessWidget {
     required this.expanded,
     required this.foreground,
     required this.detailLine,
+    required this.flowName,
+    required this.progressText,
   });
 
   final FlowRunnerState state;
@@ -819,6 +782,8 @@ class _HudLiveStatus extends StatelessWidget {
   final bool expanded;
   final Color foreground;
   final _HudDetailLine detailLine;
+  final String flowName;
+  final String progressText;
 
   @override
   Widget build(BuildContext context) {
@@ -859,68 +824,60 @@ class _HudLiveStatus extends StatelessWidget {
 
   Widget _body(double maxWidth, String detail) {
     final fg = foreground;
-    // Drop the badge and chevron before the row can overflow.
-    final showBadge = batchBadge != null && maxWidth >= 168;
-    final showChevron = maxWidth >= 96;
-    final detailStyle = FannyStyles.bodySmall.copyWith(
-      color: fg.withValues(alpha: 0.92),
-      fontWeight: FontWeight.w500,
-      fontSize: 11,
+    final showBadge = batchBadge != null && maxWidth >= 160;
+    final showChevron = maxWidth >= 72;
+    final nameStyle = FannyStyles.captionStrong.copyWith(color: fg);
+    final metaStyle = FannyStyles.caption.copyWith(
+      color: fg.withValues(alpha: 0.78),
     );
-    if (!maxWidth.isFinite || maxWidth < 48) {
-      return Text(
-        detail,
-        maxLines: 1,
-        softWrap: false,
-        overflow: TextOverflow.ellipsis,
-        style: detailStyle,
-      );
-    }
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    final line = [
+      flowName,
+      if (progressText.isNotEmpty) progressText,
+      if (detail.isNotEmpty) detail,
+      if (batchTally != null) batchTally!,
+    ].join(' · ');
+
+    return Row(
       children: [
-        Row(
-          children: [
-            Icon(statusIcon, color: fg, size: 16),
-            if (showBadge) ...[
-              const SizedBox(width: 6),
-              _BatchBadge(label: batchBadge!),
-            ],
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                detail,
-                maxLines: 1,
-                softWrap: false,
-                overflow: TextOverflow.ellipsis,
-                style: detailStyle,
-              ),
+        Icon(statusIcon, color: fg, size: 14),
+        if (showBadge) ...[
+          const SizedBox(width: 6),
+          _BatchBadge(label: batchBadge!),
+        ],
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(text: flowName, style: nameStyle),
+                if (progressText.isNotEmpty)
+                  TextSpan(text: ' · $progressText', style: metaStyle),
+                if (maxWidth >= 200)
+                  TextSpan(text: ' · $detail', style: metaStyle),
+                if (batchTally != null && maxWidth >= 240)
+                  TextSpan(
+                    text: ' · $batchTally',
+                    style: metaStyle.copyWith(
+                      color: hasBatchIssues
+                          ? FannyPalette.warm
+                          : fg.withValues(alpha: 0.72),
+                    ),
+                  ),
+              ],
             ),
-            if (showChevron)
-              Icon(
-                expanded ? Icons.expand_more : Icons.expand_less,
-                color: fg.withValues(alpha: 0.85),
-                size: 18,
-              ),
-          ],
-        ),
-        if (batchTally != null) ...[
-          const SizedBox(height: 4),
-          Text(
-            batchTally!,
             maxLines: 1,
             softWrap: false,
             overflow: TextOverflow.ellipsis,
-            style: FannyStyles.bodySmall.copyWith(
-              color: hasBatchIssues
-                  ? FannyPalette.warm
-                  : fg.withValues(alpha: 0.72),
-              fontWeight: hasBatchIssues ? FontWeight.w600 : FontWeight.w400,
-              fontSize: 10,
-            ),
+            // Keep a plain fallback for tiny widths.
+            semanticsLabel: line,
           ),
-        ],
+        ),
+        if (showChevron)
+          Icon(
+            expanded ? Icons.expand_more : Icons.expand_less,
+            color: fg.withValues(alpha: 0.85),
+            size: 16,
+          ),
       ],
     );
   }
@@ -1037,25 +994,12 @@ class _BatchIssuesPanel extends StatelessWidget {
         constraints: BoxConstraints(maxHeight: maxHeight),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: FannyPalette.warmSoft,
-            borderRadius: BorderRadius.circular(
-              FannyTheme.isTerminal ? FannyTheme.radius : 16,
-            ),
-            border: Border.all(color: FannyPalette.warm.withValues(alpha: 0.5)),
-            boxShadow: FannyTheme.useElevation
-                ? [
-                    BoxShadow(
-                      color: FannyPalette.ink.withValues(alpha: 0.12),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ]
-                : null,
+            color: FannyPalette.paper.withValues(alpha: 0.96),
+            borderRadius: BorderRadius.circular(FannyTheme.radius),
+            border: Border.all(color: FannyPalette.line),
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(
-              FannyTheme.isTerminal ? FannyTheme.radius : 16,
-            ),
+            borderRadius: BorderRadius.circular(FannyTheme.radius),
             child: ListView.builder(
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
               shrinkWrap: true,
@@ -1427,16 +1371,12 @@ class _HudIconButton extends StatelessWidget {
         visualDensity: VisualDensity.compact,
       ),
       onPressed: onPressed,
-      icon: Icon(
-        icon,
-        color: muted ? fg.withValues(alpha: 0.5) : fg,
-        size: side < 32 ? 16 : 20,
-      ),
+      icon: Icon(icon, color: muted ? fg.withValues(alpha: 0.5) : fg, size: 16),
     );
   }
 }
 
-class _StepsPanel extends StatefulWidget {
+class _StepsPanel extends StatelessWidget {
   const _StepsPanel({
     required this.flow,
     required this.state,
@@ -1452,202 +1392,24 @@ class _StepsPanel extends StatefulWidget {
   final double surfaceAlpha;
 
   @override
-  State<_StepsPanel> createState() => _StepsPanelState();
-}
-
-class _StepsPanelState extends State<_StepsPanel> {
-  static const _itemExtent = 32.0;
-  static const _listPadding = 8.0;
-
-  final ScrollController _controller = ScrollController();
-  int? _scrolledIndex;
-  int _scrollAttempts = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _scheduleScroll();
-  }
-
-  @override
-  void didUpdateWidget(_StepsPanel oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.flow.id != widget.flow.id) {
-      _scrolledIndex = null;
-    }
-    if (_focusIndex() != _scrolledIndex) _scheduleScroll();
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  int? _focusIndex() {
-    final steps = widget.flow.steps;
-    if (steps.isEmpty) return null;
-    final index = switch (widget.state) {
-      FlowRunnerStateRunning(:final currentStepIndex) => currentStepIndex,
-      FlowRunnerStateStepCompleted(:final completedStepIndex) =>
-        completedStepIndex,
-      FlowRunnerStateError(:final failedStepIndex) => failedStepIndex,
-      FlowRunnerStateFlowCompleted() => steps.length - 1,
-      FlowRunnerStateIdle() => 0,
-    };
-    return index.clamp(0, steps.length - 1);
-  }
-
-  void _scheduleScroll() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      _scrollToFocus();
-    });
-  }
-
-  void _scrollToFocus() {
-    final index = _focusIndex();
-    if (index == null || index == _scrolledIndex) return;
-    final ready =
-        _controller.hasClients && _controller.position.hasContentDimensions;
-    if (!ready) {
-      if (_scrollAttempts > 8) return;
-      _scrollAttempts++;
-      _scheduleScroll();
-      return;
-    }
-    _scrollAttempts = 0;
-    final position = _controller.position;
-    final itemStart = _listPadding + index * _itemExtent;
-    final raw = itemStart - (position.viewportDimension - _itemExtent) / 2;
-    final target = raw
-        .clamp(position.minScrollExtent, position.maxScrollExtent)
-        .toDouble();
-    _scrolledIndex = index;
-    if ((position.pixels - target).abs() < 1) return;
-    _controller.animateTo(
-      target,
-      duration: const Duration(milliseconds: 250),
-      curve: Curves.easeOut,
-    );
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final flow = widget.flow;
-    final state = widget.state;
     return SizedBox(
-      width: widget.width,
+      width: width,
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: widget.maxHeight),
+        constraints: BoxConstraints(maxHeight: maxHeight),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: FannyTheme.isTerminal
-                ? FannyPalette.surface.withValues(alpha: widget.surfaceAlpha)
-                : FannyPalette.paper.withValues(alpha: widget.surfaceAlpha),
-            borderRadius: BorderRadius.circular(
-              FannyTheme.isTerminal ? FannyTheme.radius : 16,
-            ),
-            border: Border.all(
-              color: FannyTheme.isTerminal
-                  ? FannyPalette.line
-                  : FannyPalette.ink.withValues(alpha: 0.12),
-            ),
-            boxShadow: FannyTheme.useElevation
-                ? [
-                    BoxShadow(
-                      color: FannyPalette.ink.withValues(alpha: 0.12),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ]
-                : null,
+            color: FannyPalette.paper.withValues(alpha: surfaceAlpha),
+            borderRadius: BorderRadius.circular(FannyTheme.radius),
+            border: Border.all(color: FannyPalette.line),
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(
-              FannyTheme.isTerminal ? FannyTheme.radius : 16,
-            ),
-            child: ListView.builder(
-              controller: _controller,
-              primary: false,
-              padding: const EdgeInsets.symmetric(vertical: _listPadding),
-              shrinkWrap: true,
-              itemExtent: _itemExtent,
-              itemCount: flow.steps.length,
-              itemBuilder: (context, index) {
-                final step = flow.steps[index];
-                final result = StepPresentation.resolveResult(
-                  stepIndex: index,
-                  state: state,
-                );
-                final status = StepPresentation.resolveStatus(
-                  stepIndex: index,
-                  state: state,
-                  result: result,
-                );
-                final isCurrent = status == StepPresentationStatus.running;
-                final prevGroup = index > 0
-                    ? flow.steps[index - 1].group
-                    : null;
-                final showGroup =
-                    step.group != null &&
-                    step.group!.isNotEmpty &&
-                    step.group != prevGroup;
-                return Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Row(
-                    children: [
-                      StepStatusIcon(status: status),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: showGroup
-                            ? Text.rich(
-                                TextSpan(
-                                  children: [
-                                    TextSpan(
-                                      text: '${step.group} · ',
-                                      style: FannyStyles.bodySmall.copyWith(
-                                        color: FannyPalette.muted,
-                                        fontWeight: FontWeight.w400,
-                                      ),
-                                    ),
-                                    TextSpan(
-                                      text: step.name,
-                                      style: FannyStyles.bodySmall.copyWith(
-                                        color: FannyPalette.ink,
-                                        fontWeight: isCurrent
-                                            ? FontWeight.w600
-                                            : FontWeight.w400,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              )
-                            : Text(
-                                step.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: FannyStyles.bodySmall.copyWith(
-                                  color: FannyPalette.ink,
-                                  fontWeight: isCurrent
-                                      ? FontWeight.w600
-                                      : FontWeight.w400,
-                                ),
-                              ),
-                      ),
-                      Text(
-                        '${index + 1}',
-                        style: FannyStyles.bodySmall.copyWith(
-                          color: FannyPalette.muted,
-                          fontSize: 11,
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              },
+            borderRadius: BorderRadius.circular(FannyTheme.radius),
+            child: FlowStepList(
+              flow: flow,
+              state: state,
+              dense: true,
+              padding: const EdgeInsets.symmetric(vertical: 4),
             ),
           ),
         ),
@@ -1772,9 +1534,14 @@ class _UiFlowHighlightOverlayState extends State<UiFlowHighlightOverlay>
                     scale: _scale.value,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        border: Border.all(color: FannyPalette.blue, width: 2),
-                        borderRadius: BorderRadius.circular(10),
-                        color: FannyPalette.blue.withValues(alpha: 0.08),
+                        border: Border.all(
+                          color: FannyPalette.blue,
+                          width: 1.5,
+                        ),
+                        borderRadius: BorderRadius.circular(
+                          FannyTheme.radiusCompact,
+                        ),
+                        color: FannyPalette.blue.withValues(alpha: 0.06),
                       ),
                     ),
                   ),

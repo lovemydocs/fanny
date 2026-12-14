@@ -147,7 +147,18 @@ class _AskDialogState extends State<_AskDialog> {
             decoration: InputDecoration(
               hintText: widget.hint,
               isDense: true,
-              border: const OutlineInputBorder(),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(FannyTheme.radiusCompact),
+                borderSide: BorderSide(color: FannyPalette.line),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(FannyTheme.radiusCompact),
+                borderSide: BorderSide(color: FannyPalette.line),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(FannyTheme.radiusCompact),
+                borderSide: BorderSide(color: FannyPalette.blue),
+              ),
             ),
           ),
         ],
