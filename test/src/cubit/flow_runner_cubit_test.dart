@@ -28,7 +28,7 @@ void runnerTest(
 }
 
 void main() {
-  final singleStepFlow = FlowDefinition(
+  const singleStepFlow = FlowDefinition(
     id: 'single',
     name: 'Single Step Flow',
     steps: [
@@ -42,7 +42,7 @@ void main() {
     ],
   );
 
-  final twoStepFlow = FlowDefinition(
+  const twoStepFlow = FlowDefinition(
     id: 'two',
     name: 'Two Step Flow',
     steps: [
@@ -83,10 +83,10 @@ void main() {
       },
       act: (c) => c.runFlow(singleStepFlow),
       expected: () => [
-        FlowRunnerState.running(
+        const FlowRunnerState.running(
           flow: singleStepFlow,
           currentStepIndex: 0,
-          completedSteps: const [],
+          completedSteps: [],
         ),
         isA<FlowRunnerStateStepCompleted>()
             .having((s) => s.completedStepIndex, 'completedStepIndex', 0)
@@ -186,7 +186,7 @@ void main() {
         );
       },
       act: (c) => c.runFlow(
-        FlowDefinition(
+        const FlowDefinition(
           id: 'blocked',
           name: 'Blocked Flow',
           steps: [
@@ -202,7 +202,7 @@ void main() {
               name: 'Share',
               action: 'test.second',
               params: {},
-              require: const [
+              require: [
                 FlowStepRequire(
                   path: r'$steps[0].recipientSource',
                   equals: 'friendships',
@@ -234,7 +234,7 @@ void main() {
         );
       },
       act: (c) => c.runFlow(
-        FlowDefinition(
+        const FlowDefinition(
           id: 'expect-fail',
           name: 'Expect Fail',
           steps: [
@@ -243,7 +243,7 @@ void main() {
               name: 'Get privacy',
               action: 'test.noop',
               params: {},
-              expect: const [
+              expect: [
                 FlowStepRequire(
                   path: 'data.privacy',
                   equals: 'Private',
@@ -351,10 +351,10 @@ void main() {
         );
       },
       act: (c) => c.runFlow(
-        FlowDefinition(
+        const FlowDefinition(
           id: 'continue-fail',
           name: 'Continue On Fail',
-          steps: const [
+          steps: [
             FlowStep(
               id: 'step_0',
               name: 'First',
@@ -407,10 +407,10 @@ void main() {
         );
       },
       act: (c) => c.runFlow(
-        FlowDefinition(
+        const FlowDefinition(
           id: 'continue-blocked',
           name: 'Continue On Blocked',
-          steps: const [
+          steps: [
             FlowStep(
               id: 'step_0',
               name: 'Resolve',
@@ -471,10 +471,10 @@ void main() {
         );
       },
       act: (c) => c.runFlow(
-        FlowDefinition(
+        const FlowDefinition(
           id: 'cleanup-on-fail',
           name: 'Cleanup On Fail',
-          steps: const [
+          steps: [
             FlowStep(
               id: 'step_0',
               name: 'Create',
@@ -529,10 +529,10 @@ void main() {
       },
       act: (c) async {
         final run = c.runFlow(
-          FlowDefinition(
+          const FlowDefinition(
             id: 'cleanup-on-stop',
             name: 'Cleanup On Stop',
-            steps: const [
+            steps: [
               FlowStep(
                 id: 'step_0',
                 name: 'Create',
@@ -593,10 +593,10 @@ void main() {
         );
       },
       act: (c) => c.runFlow(
-        FlowDefinition(
+        const FlowDefinition(
           id: 'skip-group',
           name: 'Skip Group',
-          steps: const [
+          steps: [
             FlowStep(
               id: 'step_0',
               name: 'Gate',
@@ -669,10 +669,10 @@ void main() {
         );
       },
       act: (c) => c.runFlow(
-        FlowDefinition(
+        const FlowDefinition(
           id: 'skip-group-drain',
           name: 'Skip Group Drain',
-          steps: const [
+          steps: [
             FlowStep(
               id: 'step_0',
               name: 'Fail',

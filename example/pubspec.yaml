@@ -13,6 +13,9 @@ dependencies:
     path: ../
   http: ^1.6.0
 
+dev_dependencies:
+  flutter_lints: ^2.0.1
+
 flutter:
   uses-material-design: true
   assets:

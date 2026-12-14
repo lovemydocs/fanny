@@ -174,7 +174,7 @@ void main() {
           hidden: true,
           steps: [step(id: 'leaf', action: 'test.noop', alwaysRun: true)],
         ),
-        FlowDefinition(
+        const FlowDefinition(
           id: 'mid',
           name: 'Mid',
           hidden: true,
@@ -190,7 +190,7 @@ void main() {
       ]);
 
       final expanded = FlowStepExpander.expand(
-        FlowDefinition(
+        const FlowDefinition(
           id: 'outer',
           name: 'Outer',
           steps: [
@@ -221,7 +221,7 @@ void main() {
       ]);
 
       final expanded = FlowStepExpander.expand(
-        FlowDefinition(
+        const FlowDefinition(
           id: 'parent',
           name: 'Parent',
           steps: [

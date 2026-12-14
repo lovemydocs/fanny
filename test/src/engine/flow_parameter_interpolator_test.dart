@@ -55,7 +55,7 @@ void main() {
     });
 
     test('\$steps[0].field resolves from step 0 extracted results', () {
-      ctx.addResult(StepResult(rawResult: {}, extracted: {'spaceId': 42}));
+      ctx.addResult(const StepResult(rawResult: {}, extracted: {'spaceId': 42}));
       final params = <String, dynamic>{'id': '\$steps[0].spaceId'};
       final result = FlowParameterInterpolator.interpolate(params, ctx);
       expect(result['id'], 42);
@@ -70,7 +70,7 @@ void main() {
     });
 
     test('throws InterpolationException when field not in extracted', () {
-      ctx.addResult(StepResult(rawResult: {}, extracted: {}));
+      ctx.addResult(const StepResult(rawResult: {}, extracted: {}));
       final params = <String, dynamic>{'id': '\$steps[0].missingField'};
       expect(
         () => FlowParameterInterpolator.interpolate(params, ctx),
@@ -85,7 +85,7 @@ void main() {
     });
 
     test('mixed params: static + \$today + \$steps all in one map', () {
-      ctx.addResult(StepResult(rawResult: {}, extracted: {'eventId': 'abc'}));
+      ctx.addResult(const StepResult(rawResult: {}, extracted: {'eventId': 'abc'}));
       final now = DateTime.now();
       final today =
           '${now.year.toString().padLeft(4, '0')}-'
@@ -107,7 +107,7 @@ void main() {
 
     test('\$vars.field resolves from merged extract maps', () {
       ctx.addResult(
-        StepResult(rawResult: {}, extracted: {'spaceName': 'Desk A'}),
+        const StepResult(rawResult: {}, extracted: {'spaceName': 'Desk A'}),
       );
       final params = <String, dynamic>{'text': r'$vars.spaceName'};
       final result = FlowParameterInterpolator.interpolate(params, ctx);
@@ -115,9 +115,9 @@ void main() {
     });
 
     test('\$vars.field survives inserting steps before the extract', () {
-      ctx.addResult(StepResult(rawResult: {}, extracted: {}));
+      ctx.addResult(const StepResult(rawResult: {}, extracted: {}));
       ctx.addResult(
-        StepResult(rawResult: {}, extracted: {'spaceName': 'Room 1'}),
+        const StepResult(rawResult: {}, extracted: {'spaceName': 'Room 1'}),
       );
       final params = <String, dynamic>{'text': r'$vars.spaceName'};
       final result = FlowParameterInterpolator.interpolate(params, ctx);

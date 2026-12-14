@@ -400,7 +400,7 @@ class _DeskPageState extends State<DeskPage> {
             onPressed: _openSite,
             child: const Text('Site'),
           ),
-          TextButton(onPressed: _openFlows, child: const Text('Open flows')),
+          const TextButton(onPressed: _openFlows, child: Text('Open flows')),
         ],
       ),
       body: Padding(
