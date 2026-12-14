@@ -73,4 +73,87 @@ void main() {
 
     cubit.dispose();
   });
+
+  testWidgets('HUD clamps to the overlay box, not MediaQuery.size', (
+    tester,
+  ) async {
+    Offset? savedOrigin;
+    final cubit = FlowRunnerCubit();
+    const flow = FlowDefinition(
+      id: 'demo',
+      name: 'Demo flow',
+      layer: FlowLayer.ui,
+      steps: [],
+    );
+    const stage = Size(420, 320);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(size: Size(2000, 2000)),
+          child: Center(
+            child: SizedBox(
+              key: const ValueKey('hudStage'),
+              width: stage.width,
+              height: stage.height,
+              child: Overlay(
+                initialEntries: [
+                  OverlayEntry(
+                    builder: (_) => UiFlowHud(
+                      cubit: cubit,
+                      flow: flow,
+                      onOriginChanged: (origin) => savedOrigin = origin,
+                      onStop: () {},
+                      onClose: () {},
+                      onOpenFannyFlow: () {},
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
+
+    final handle = find.byTooltip('Drag');
+    expect(handle, findsOneWidget);
+
+    final overlayTopLeft = tester.getTopLeft(
+      find.byKey(const ValueKey('hudStage')),
+    );
+    final chip = find.descendant(
+      of: find.byType(UiFlowHud),
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is Material && widget.type == MaterialType.transparency,
+      ),
+    );
+    final chipTopLeft = tester.getTopLeft(chip);
+    final chipSize = tester.getSize(chip);
+
+    expect(chipTopLeft.dx, greaterThanOrEqualTo(overlayTopLeft.dx - 1));
+    expect(chipTopLeft.dy, greaterThanOrEqualTo(overlayTopLeft.dy - 1));
+    expect(
+      chipTopLeft.dx + chipSize.width,
+      lessThanOrEqualTo(overlayTopLeft.dx + stage.width + 1),
+    );
+    expect(
+      chipTopLeft.dy + chipSize.height,
+      lessThanOrEqualTo(overlayTopLeft.dy + stage.height + 1),
+    );
+
+    await tester.drag(handle, const Offset(2000, 2000));
+    await tester.pump();
+
+    expect(savedOrigin, isNotNull);
+    expect(savedOrigin!.dx + chipSize.width, lessThanOrEqualTo(stage.width));
+    expect(savedOrigin!.dy + chipSize.height, lessThanOrEqualTo(stage.height));
+    expect(savedOrigin!.dx, greaterThanOrEqualTo(0));
+    expect(savedOrigin!.dy, greaterThanOrEqualTo(0));
+
+    cubit.dispose();
+  });
 }
