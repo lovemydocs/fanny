@@ -10,7 +10,7 @@ void main() {
 
     test('addResult appends to steps', () {
       final ctx = FlowExecutionContext();
-      final r = StepResult(rawResult: {}, extracted: {});
+      const r = StepResult(rawResult: {}, extracted: {});
       ctx.addResult(r);
       expect(ctx.steps, [r]);
     });

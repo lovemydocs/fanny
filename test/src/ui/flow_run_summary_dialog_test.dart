@@ -8,23 +8,23 @@ void main() {
   testWidgets('batch handoff shows elapsed time and final status', (
     tester,
   ) async {
-    final flow = FlowDefinition(
+    const flow = FlowDefinition(
       id: 'desk',
       name: 'Book desk',
       layer: FlowLayer.ui,
       domain: 'board',
-      steps: const [
+      steps: [
         FlowStep(id: 'open', name: 'Open', action: 'ui.tap', params: {}),
       ],
     );
     UiFlowHandoff.openWithBatch({
-      flow.id: FlowRunnerState.flowCompleted(
+      flow.id: const FlowRunnerState.flowCompleted(
         flow: flow,
         completedSteps: [
           StepResult(
-            rawResult: const {'status': 'ok'},
-            extracted: const {},
-            duration: const Duration(milliseconds: 420),
+            rawResult: {'status': 'ok'},
+            extracted: {},
+            duration: Duration(milliseconds: 420),
           ),
         ],
       ),

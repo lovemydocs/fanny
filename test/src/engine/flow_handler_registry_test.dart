@@ -36,7 +36,7 @@ void main() {
     });
 
     test('UnregisteredActionException.toString includes action name', () {
-      final e = const UnregisteredActionException('foo.bar');
+      const e = UnregisteredActionException('foo.bar');
       expect(e.toString(), contains('foo.bar'));
     });
 
@@ -56,10 +56,10 @@ void main() {
         (_) async => {'ok': true},
       );
       final flows = [
-        FlowDefinition(
+        const FlowDefinition(
           id: 'book',
           name: 'Book',
-          steps: const [
+          steps: [
             FlowStep(
               id: '1',
               name: 'Tap',
@@ -85,10 +85,10 @@ void main() {
         (_) async => {'ok': true},
       );
       final flows = [
-        FlowDefinition(
+        const FlowDefinition(
           id: 'parent',
           name: 'Parent',
-          steps: const [
+          steps: [
             FlowStep(
               id: 'run',
               name: 'Run child',
@@ -97,11 +97,11 @@ void main() {
             ),
           ],
         ),
-        FlowDefinition(
+        const FlowDefinition(
           id: 'child',
           name: 'Child',
           hidden: true,
-          steps: const [
+          steps: [
             FlowStep(
               id: 'bad',
               name: 'Bad',

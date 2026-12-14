@@ -639,8 +639,9 @@ class UiFlowLauncher {
 
     pendingScreenNotice = notice;
     final reopen = UiFlowConfig.reopenFannyFlow;
-    if (reopen != null && overlay.context.mounted) {
-      reopen(overlay.context);
+    final overlayContext = overlay.context;
+    if (reopen != null && overlayContext.mounted) {
+      reopen(overlayContext);
     }
     return notice;
   }

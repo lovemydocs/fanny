@@ -6,7 +6,7 @@ void main() {
     test('passes when equals matches', () {
       final context = FlowExecutionContext()
         ..addResult(
-          StepResult(
+          const StepResult(
             rawResult: {},
             extracted: {'recipientSource': 'friendships'},
           ),
@@ -25,7 +25,7 @@ void main() {
     test('fails when equals does not match', () {
       final context = FlowExecutionContext()
         ..addResult(
-          StepResult(
+          const StepResult(
             rawResult: {},
             extracted: {'recipientSource': 'usersByFilter'},
           ),
@@ -46,7 +46,7 @@ void main() {
     test('fails notEmpty when value is null', () {
       final context = FlowExecutionContext()
         ..addResult(
-          StepResult(rawResult: {}, extracted: {'recipientId': null}),
+          const StepResult(rawResult: {}, extracted: {'recipientId': null}),
         );
 
       final failure = FlowPreconditionEvaluator.evaluate([
@@ -58,7 +58,7 @@ void main() {
 
     test('fails min when count is too low', () {
       final context = FlowExecutionContext()
-        ..addResult(StepResult(rawResult: {}, extracted: {'count': 0}));
+        ..addResult(const StepResult(rawResult: {}, extracted: {'count': 0}));
 
       final failure = FlowPreconditionEvaluator.evaluate([
         const FlowStepRequire(path: r'$steps[0].count', min: 1),
