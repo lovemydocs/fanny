@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://github.com/lovemydocs/fanny">
-    <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny-banner.png?v=0.5.42" alt="Fanny" />
+    <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny-banner.png?v=0.5.43" alt="Fanny" />
   </a>
 </p>
 
@@ -35,7 +35,7 @@
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny_demo.gif?v=0.5.42" alt="Fanny demo" />
+  <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny_demo.gif?v=0.5.43" alt="Fanny demo" />
 </p>
 
 ## Why Fanny
@@ -69,7 +69,7 @@ them.
 
 ```yaml
 dependencies:
-  fanny: ^0.5.42
+  fanny: ^0.5.43
 ```
 
 No `flutter_bloc` or code generation required.
@@ -238,17 +238,20 @@ Rules:
    ui.enterText, ui.waitFor, ui.waitUntilGone, ui.readText,
    ui.selectOption, ui.confirmDialog, ui.confirm, ui.ask,
    ui.scrollUntilVisible, ui.drag, ui.swipe, ui.auditScreen,
-   ui.hideKeyboard, ui.back, ui.runFlow, plus any app.* listed below.
-   Nothing else.
+   ui.assertAbove, ui.hideKeyboard, ui.back, ui.runFlow, plus any
+   app.* listed below. Nothing else.
 4. After ui.enterText, do not ui.tap the same text: that tap skips the
    field.
 5. ui.drag needs fromKey and toKey. ui.swipe needs direction (up, down,
    left, right). ui.confirmDialog needs dialogType and primaryType.
    ui.confirm / ui.ask need message; store ui.ask with extract on value.
+   ui.assertAbove needs key and thanKey.
 6. Dates: $today, $today+2d, $today-1d.day. A value from an earlier
    step: extract then $vars.name.
-7. require runs before the action. expect checks the result. Fields:
-   path, equals, notEmpty, min, contains, message.
+7. require runs before the action. expect checks the result (including
+   curl / curlCommands from FlowTraffic). Fields: path, equals,
+   notEmpty, min, contains, message. when may use platform (ios,
+   android, web, …) and/or visible / notVisible.
 8. Do not add a step you cannot name with key, text, or label. Do not
    invent waits: the finder already waits.
 9. If a blank says none, do not invent that kind of step.
@@ -323,17 +326,20 @@ Rules:
    ui.enterText, ui.waitFor, ui.waitUntilGone, ui.readText,
    ui.selectOption, ui.confirmDialog, ui.confirm, ui.ask,
    ui.scrollUntilVisible, ui.drag, ui.swipe, ui.auditScreen,
-   ui.hideKeyboard, ui.back, ui.runFlow, plus any app.* listed below.
-   Nothing else.
+   ui.assertAbove, ui.hideKeyboard, ui.back, ui.runFlow, plus any
+   app.* listed below. Nothing else.
 4. After ui.enterText, do not ui.tap the same text: that tap skips the
    field.
 5. ui.drag needs fromKey and toKey. ui.swipe needs direction (up, down,
    left, right). ui.confirmDialog needs dialogType and primaryType.
    ui.confirm / ui.ask need message; store ui.ask with extract on value.
+   ui.assertAbove needs key and thanKey.
 6. Dates: $today, $today+2d, $today-1d.day. A value from an earlier
    step: extract then $vars.name.
-7. require runs before the action. expect checks the result. Fields:
-   path, equals, notEmpty, min, contains, message.
+7. require runs before the action. expect checks the result (including
+   curl / curlCommands from FlowTraffic). Fields: path, equals,
+   notEmpty, min, contains, message. when may use platform (ios,
+   android, web, …) and/or visible / notVisible.
 8. Do not add a step you cannot name with key, text, or label. Do not
    invent waits: the finder already waits.
 9. If a blank says none, do not invent that kind of step.
@@ -427,6 +433,7 @@ the editor autocompletes the pasted file:
 | `ui.tap` | Tap a matched widget; after `ui.enterText`, a tap with the same `text` skips the field and prefers another match |
 | `ui.waitFor` | Wait until a widget exists (optionally visible / enabled) |
 | `ui.waitUntilGone` | Wait until a match disappears |
+| `ui.assertAbove` | Fail unless `key` is drawn higher than `thanKey` |
 | `ui.enterText` | Type into a text field |
 | `ui.readText` | Read visible text under a match |
 | `ui.selectOption` | Open a dropdown by `key`, then tap the item `text` |
@@ -562,7 +569,8 @@ The [`example/`](example/) app shows:
   and a search field that filters Open
 - Login error cases, nested `ui.runFlow`, `when`, site `selectOption`,
   Site long-press / back
-- **Find job**: type into `searchField`, wait for Boiler, assert Pump is gone
+- **Find job**: assert Boiler above Gutters, type into `searchField`,
+  wait for Boiler, assert Pump is gone; hide keyboard only on mobile
 - Follow pace by default so the HUD is watchable
 - **Ask for note** (`excludeFromRunAll`): `ui.ask` → type `$vars.note` →
   `ui.confirm` — run it by hand from the list

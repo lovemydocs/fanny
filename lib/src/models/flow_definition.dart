@@ -180,6 +180,12 @@ extension FlowStepRequireJson on FlowStepRequire {
 /// Conditional gate before a step runs (Maestro-style `when`).
 final class FlowStepWhen {
   const FlowStepWhen({
+    /// Run only on these platforms (`ios`, `android`, `web`, …).
+    ///
+    /// A string or list in JSON becomes this list. Combined with [visible] /
+    /// [notVisible] with AND.
+    this.platforms,
+
     /// Run only if this finder is visible.
     this.visible,
 
@@ -193,18 +199,43 @@ final class FlowStepWhen {
     this.timeoutSeconds = 0,
   });
 
+  final List<String>? platforms;
   final Map<String, dynamic>? visible;
   final Map<String, dynamic>? notVisible;
   final bool skipGroup;
   final int timeoutSeconds;
 
+  /// True when [platforms] is null/empty or contains [platformId].
+  bool matchesPlatform(String platformId) {
+    final allowed = platforms;
+    if (allowed == null || allowed.isEmpty) return true;
+    return allowed.contains(platformId);
+  }
+
+  /// Runtime id for [matchesPlatform]: `web`, `ios`, `android`, …
+  static String currentPlatformId() {
+    if (kIsWeb) return 'web';
+    return switch (defaultTargetPlatform) {
+      TargetPlatform.iOS => 'ios',
+      TargetPlatform.android => 'android',
+      TargetPlatform.macOS => 'macos',
+      TargetPlatform.windows => 'windows',
+      TargetPlatform.linux => 'linux',
+      TargetPlatform.fuchsia => 'fuchsia',
+    };
+  }
+
   FlowStepWhen copyWith({
+    Object? platforms = _unset,
     Object? visible = _unset,
     Object? notVisible = _unset,
     bool? skipGroup,
     int? timeoutSeconds,
   }) {
     return FlowStepWhen(
+      platforms: identical(platforms, _unset)
+          ? this.platforms
+          : platforms as List<String>?,
       visible: identical(visible, _unset)
           ? this.visible
           : visible as Map<String, dynamic>?,
@@ -220,6 +251,7 @@ final class FlowStepWhen {
   bool operator ==(Object other) {
     return identical(this, other) ||
         other is FlowStepWhen &&
+            listEquals(other.platforms, platforms) &&
             mapEquals(other.visible, visible) &&
             mapEquals(other.notVisible, notVisible) &&
             other.skipGroup == skipGroup &&
@@ -228,6 +260,7 @@ final class FlowStepWhen {
 
   @override
   int get hashCode => Object.hash(
+    platforms == null ? null : Object.hashAll(platforms!),
     visible == null ? null : Object.hashAll(visible!.entries),
     notVisible == null ? null : Object.hashAll(notVisible!.entries),
     skipGroup,
@@ -241,12 +274,32 @@ extension FlowStepWhenJson on FlowStepWhen {
     final visible = json['visible'];
     final notVisible = json['notVisible'];
     return FlowStepWhen(
+      platforms: _platformsFromJson(json['platform']),
       visible: visible is Map ? Map<String, dynamic>.from(visible) : null,
       notVisible: notVisible is Map
           ? Map<String, dynamic>.from(notVisible)
           : null,
       skipGroup: json['skipGroup'] as bool? ?? false,
       timeoutSeconds: (json['timeoutSeconds'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  static List<String>? _platformsFromJson(Object? raw) {
+    if (raw == null) return null;
+    if (raw is String) {
+      final value = raw.trim().toLowerCase();
+      return value.isEmpty ? null : [value];
+    }
+    if (raw is List) {
+      final values = <String>[
+        for (final entry in raw)
+          if (entry != null && '$entry'.trim().isNotEmpty)
+            '$entry'.trim().toLowerCase(),
+      ];
+      return values.isEmpty ? null : values;
+    }
+    throw const FormatException(
+      'when.platform must be a string or a list of strings',
     );
   }
 }

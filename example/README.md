@@ -26,7 +26,7 @@ flutter run -d chrome
 | `sign_in` | auth | UI | hidden fragment (credentials → laneOpen) |
 | `finish_job` | board | UI | reset, sign-in, `ui.runFlow`, `when`, selectOption, enterText, dialog, readText |
 | `add_job` | board | UI | hidden subflow with `$params` (scroll + drag) |
-| `find_job` | board | UI | search Open for Boiler; pump filtered out |
+| `find_job` | board | UI | assertAbove, search Open for Boiler; pump filtered out; hideKeyboard on mobile only |
 | `check_in_guest` | site | UI | sign-in, navigate, longPress, back, waitUntilGone |
 | `ask_for_note` | board | UI | `ui.ask` / `ui.confirm` (`excludeFromRunAll`) |
 | `load_catalog` | network | Network | DummyJSON fetch + stamp (cURL on the fetch) |

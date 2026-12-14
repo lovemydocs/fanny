@@ -79,12 +79,19 @@ class FlowPreconditionEvaluator {
     }
 
     if (rule.contains != null) {
-      final text = value?.toString() ?? '';
-      if (!text.contains(rule.contains!)) {
+      final needle = rule.contains!;
+      final matched = switch (value) {
+        final String text => text.contains(needle),
+        final Iterable items => items.any(
+          (item) => item?.toString().contains(needle) ?? false,
+        ),
+        _ => (value?.toString() ?? '').contains(needle),
+      };
+      if (!matched) {
         return FlowPreconditionFailure(
           message:
               rule.message ??
-              'Expected ${rule.path} to contain "${rule.contains}", '
+              'Expected ${rule.path} to contain "$needle", '
                   'got $value',
           rule: rule,
         );
