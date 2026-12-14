@@ -93,5 +93,31 @@ void main() {
 
       expect(failure, isNull);
     });
+
+    test('evaluateOnResult contains matches joined curl', () {
+      final failure = FlowPreconditionEvaluator.evaluateOnResult(
+        [const FlowStepRequire(path: 'curl', contains: 'users/1')],
+        {
+          'curl': "curl -X GET 'https://example.com/users/1'",
+          'curlCommands': ["curl -X GET 'https://example.com/users/1'"],
+        },
+      );
+
+      expect(failure, isNull);
+    });
+
+    test('evaluateOnResult contains matches any curlCommands entry', () {
+      final failure = FlowPreconditionEvaluator.evaluateOnResult(
+        [const FlowStepRequire(path: 'curlCommands', contains: 'POST')],
+        {
+          'curlCommands': [
+            "curl -X GET 'https://example.com/users/1'",
+            "curl -X POST 'https://example.com/posts'",
+          ],
+        },
+      );
+
+      expect(failure, isNull);
+    });
   });
 }

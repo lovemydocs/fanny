@@ -782,6 +782,80 @@ class UiDriver {
     });
   }
 
+  /// Fails unless [key] is drawn higher on screen than [thanKey].
+  static Future<Map<String, dynamic>> assertAbove(
+    Map<String, dynamic> params,
+  ) async {
+    return _withFrameworkErrorCapture(() async {
+      params = UiTextResolver.resolveParams(params);
+      await _awaitIfPaused();
+      final key = params['key'] as String?;
+      final thanKey = params['thanKey'] as String?;
+      if (key == null || key.isEmpty) {
+        throw ArgumentError('key is required for ui.assertAbove');
+      }
+      if (thanKey == null || thanKey.isEmpty) {
+        throw ArgumentError('thanKey is required for ui.assertAbove');
+      }
+      if (key == thanKey) {
+        throw ArgumentError('key and thanKey must differ for ui.assertAbove');
+      }
+
+      final timeoutSeconds = params['timeoutSeconds'] ?? 15;
+      final upperParams = <String, dynamic>{
+        'key': key,
+        'timeoutSeconds': timeoutSeconds,
+      };
+      final lowerParams = <String, dynamic>{
+        'key': thanKey,
+        'timeoutSeconds': timeoutSeconds,
+      };
+
+      final upperWait = await _waitForElement(
+        upperParams,
+        requireVisible: false,
+      );
+      final lowerWait = await _waitForElement(
+        lowerParams,
+        requireVisible: false,
+      );
+      final upperElement = upperWait.element;
+      final lowerElement = lowerWait.element;
+      _rememberMatch(
+        upperElement,
+        candidates: [upperElement, lowerElement],
+        params: upperParams,
+      );
+
+      final upperBox = upperElement.renderObject;
+      final lowerBox = lowerElement.renderObject;
+      if (upperBox is! RenderBox ||
+          lowerBox is! RenderBox ||
+          !upperBox.hasSize ||
+          !lowerBox.hasSize) {
+        throw StateError(
+          'ui.assertAbove could not measure key=$key / thanKey=$thanKey',
+        );
+      }
+      final upperY = upperBox.localToGlobal(Offset.zero).dy;
+      final lowerY = lowerBox.localToGlobal(Offset.zero).dy;
+      if (upperY >= lowerY) {
+        throw StateError(
+          'Expected key=$key above thanKey=$thanKey '
+          '(y=$upperY is not above y=$lowerY)',
+        );
+      }
+      return {
+        'status': 'ok',
+        'action': 'assertAbove',
+        'key': key,
+        'thanKey': thanKey,
+        'upperY': upperY,
+        'lowerY': lowerY,
+      };
+    });
+  }
+
   static Future<Map<String, dynamic>> readText(
     Map<String, dynamic> params,
   ) async {

@@ -22,6 +22,27 @@
           }
         },
         {
+          "id": "scroll_gutters",
+          "name": "Scroll Open to Gutters",
+          "action": "ui.scrollUntilVisible",
+          "params": {
+            "key": "jobGutters",
+            "withinKey": "laneOpen",
+            "direction": "down",
+            "timeoutSeconds": 20
+          }
+        },
+        {
+          "id": "boiler_above_gutters",
+          "name": "Boiler above Gutters",
+          "action": "ui.assertAbove",
+          "params": {
+            "key": "jobBoiler",
+            "thanKey": "jobGutters",
+            "timeoutSeconds": 15
+          }
+        },
+        {
           "id": "search",
           "name": "Search Boiler",
           "action": "ui.enterText",
@@ -34,7 +55,10 @@
           "id": "hide_keyboard",
           "name": "Hide keyboard",
           "action": "ui.hideKeyboard",
-          "params": {}
+          "params": {},
+          "when": {
+            "platform": ["ios", "android"]
+          }
         },
         {
           "id": "wait_boiler",

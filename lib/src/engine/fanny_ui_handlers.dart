@@ -17,6 +17,7 @@ void registerFannyUiHandlers(FlowHandlerRegistry registry) {
   registry.register('ui.ask', HumanPrompt.ask);
   registry.register('ui.waitFor', UiDriver.waitFor);
   registry.register('ui.waitUntilGone', UiDriver.waitUntilGone);
+  registry.register('ui.assertAbove', UiDriver.assertAbove);
   registry.register('ui.readText', UiDriver.readText);
   registry.register('ui.enterText', UiDriver.enterText);
   registry.register('ui.back', UiDriver.back);

@@ -1,5 +1,5 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:fanny/src/ui/fanny_palette.dart';
 import 'package:fanny/src/cubit/flow_runner_cubit.dart';
 import 'package:fanny/src/cubit/flow_runner_state.dart';
@@ -54,9 +54,23 @@ class UiFlowHud extends StatefulWidget {
 class _UiFlowHudState extends State<UiFlowHud> {
   static const _edgeInset = 8.0;
 
+  /// Collapsed control-bar height used when clamping drag.
+  ///
+  /// Vertical clamp must not use the expanded panel height: that pinned the
+  /// top of the steps list to the safe top and blocked the bar from moving
+  /// higher. [ConstrainedBox] + [_maxHudHeight] shrink the panel instead.
+  static const _barClampHeight = 72.0;
+
   final _chipKey = GlobalKey();
   late Offset? _topLeft = widget.initialOrigin;
   Size _chipSize = const Size(280, 72);
+
+  /// Layout size of the Overlay this HUD is positioned in.
+  ///
+  /// [MediaQuery.size] is the window. Under a scaled frame (portal or
+  /// device preview) the Positioned space is smaller, so clamp and drag
+  /// use this box instead.
+  Size? _stage;
 
   /// False until the chip has been measured once. The first measure must not
   /// shift a restored drag origin; later height changes (expand) keep the
@@ -98,15 +112,37 @@ class _UiFlowHudState extends State<UiFlowHud> {
     );
   }
 
-  Offset _clamp(Offset origin, Size screen, EdgeInsets padding) {
+  /// Overlay box when the incoming constraints are bounded; otherwise the
+  /// window size from [MediaQuery].
+  Size _stageSize(BoxConstraints constraints, Size mediaSize) {
+    final width = constraints.hasBoundedWidth
+        ? constraints.maxWidth
+        : mediaSize.width;
+    final height = constraints.hasBoundedHeight
+        ? constraints.maxHeight
+        : mediaSize.height;
+    return Size(width, height);
+  }
+
+  Offset _clamp(Offset origin, Size stage, EdgeInsets padding) {
     final minX = padding.left + _edgeInset;
-    final minY = padding.top + _edgeInset;
-    final maxX = screen.width - padding.right - _chipSize.width - _edgeInset;
-    final maxY = screen.height - padding.bottom - _chipSize.height - _edgeInset;
-    return Offset(
-      origin.dx.clamp(minX, maxX < minX ? minX : maxX),
-      origin.dy.clamp(minY, maxY < minY ? minY : maxY),
+    final maxX = stage.width - padding.right - _chipSize.width - _edgeInset;
+    final dx = origin.dx.clamp(minX, maxX < minX ? minX : maxX);
+
+    // Anchor on the control-bar bottom (Positioned.bottom). An expanded
+    // panel may make origin.dy negative; maxHudHeight shrinks it to fit.
+    final bottom = stage.height - origin.dy - _chipSize.height;
+    final minBottom = padding.bottom + _edgeInset;
+    final barHeight = _chipSize.height < _barClampHeight
+        ? _chipSize.height
+        : _barClampHeight;
+    final maxBottom = stage.height - padding.top - _edgeInset - barHeight;
+    final clampedBottom = bottom.clamp(
+      minBottom,
+      maxBottom < minBottom ? minBottom : maxBottom,
     );
+    final dy = stage.height - clampedBottom - _chipSize.height;
+    return Offset(dx, dy);
   }
 
   void _setOrigin(Offset origin) {
@@ -114,60 +150,71 @@ class _UiFlowHudState extends State<UiFlowHud> {
     widget.onOriginChanged?.call(origin);
   }
 
-  void _syncChipLayout(Size screen, EdgeInsets padding) {
+  void _syncChipLayout(Size stage, EdgeInsets padding) {
     final box = _chipKey.currentContext?.findRenderObject() as RenderBox?;
     if (box == null || !box.hasSize) return;
     final size = box.size;
     final needsPlace = _topLeft == null;
     final sizeChanged = size != _chipSize;
-    if (!needsPlace && !sizeChanged) return;
+    final origin = _topLeft;
+    final drifted = origin != null && _clamp(origin, stage, padding) != origin;
+    if (!needsPlace && !sizeChanged && !drifted) return;
     setState(() {
       final previousHeight = _chipSize.height;
       final keepBottom = _hasMeasuredSize && _topLeft != null;
       _chipSize = size;
       _hasMeasuredSize = true;
-      var current = _topLeft ?? _defaultOrigin(screen, padding, size.width);
+      var current = _topLeft ?? _defaultOrigin(stage, padding, size.width);
       if (keepBottom) {
         current = Offset(
           current.dx,
           current.dy - (size.height - previousHeight),
         );
       }
-      _setOrigin(_clamp(current, screen, padding));
+      _setOrigin(_clamp(current, stage, padding));
     });
   }
 
   void _onDragDelta(Offset delta) {
     final media = MediaQuery.of(context);
+    final stage = _stage ?? media.size;
     final current =
-        _topLeft ??
-        _defaultOrigin(media.size, media.padding, _cardWidth(media.size));
+        _topLeft ?? _defaultOrigin(stage, media.padding, _cardWidth(stage));
     setState(() {
-      _setOrigin(_clamp(current + delta, media.size, media.padding));
+      _setOrigin(_clamp(current + delta, stage, media.padding));
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final media = MediaQuery.of(context);
-    final screen = media.size;
-    final padding = media.padding;
-    final compact = _isCompact(screen);
-    final width = _cardWidth(screen);
-    final origin = _topLeft ?? _defaultOrigin(screen, padding, width);
-    final bottom = screen.height - origin.dy - _chipSize.height;
-    final maxHud = _maxHudHeight(screen, padding, origin);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final media = MediaQuery.of(context);
+        final stage = _stageSize(constraints, media.size);
+        _stage = stage;
+        return _buildOnStage(media.padding, stage);
+      },
+    );
+  }
+
+  Widget _buildOnStage(EdgeInsets padding, Size stage) {
+    final compact = _isCompact(stage);
+    final width = _cardWidth(stage);
+    final origin = _topLeft ?? _defaultOrigin(stage, padding, width);
+    final bottom = stage.height - origin.dy - _chipSize.height;
+    final maxHud = _maxHudHeight(stage, padding, origin);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _syncChipLayout(screen, padding);
+      _syncChipLayout(stage, padding);
     });
 
     // Own Stack so Positioned does not need the overlay theater. The
     // isolate shell sits above this entry and would block stack parent
     // data if Positioned were the OverlayEntry root. `bottom` keeps the
     // control bar put when the steps panel opens: the column grows
-    // upward.
+    // upward. The Stack fills the Overlay box: clamp against that, not
+    // the window, so a scaled portal and the host app share one limit.
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -184,7 +231,7 @@ class _UiFlowHudState extends State<UiFlowHud> {
                 onNotification: (_) {
                   WidgetsBinding.instance.addPostFrameCallback((_) {
                     if (!mounted) return;
-                    _syncChipLayout(screen, padding);
+                    _syncChipLayout(stage, padding);
                   });
                   return true;
                 },
@@ -219,7 +266,7 @@ class _UiFlowHudState extends State<UiFlowHud> {
                                 batchIssues: widget.batchIssues,
                                 cardWidth: width,
                                 panelMaxHeight: _panelMaxHeight(
-                                  screen,
+                                  stage,
                                   padding,
                                   origin,
                                 ),
@@ -257,9 +304,9 @@ class _HudLocalizations extends StatelessWidget {
     return Localizations(
       locale: const Locale('en'),
       delegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
+        DefaultMaterialLocalizations.delegate,
+        DefaultWidgetsLocalizations.delegate,
+        DefaultCupertinoLocalizations.delegate,
       ],
       child: child,
     );
