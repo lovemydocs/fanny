@@ -7,6 +7,10 @@
   "required": ["flows"],
   "additionalProperties": false,
   "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Editor hint; ignored by the runner."
+    },
     "flows": {
       "type": "array",
       "items": { "$ref": "#/$defs/flow" }
@@ -101,6 +105,14 @@
             "initial": {
               "type": "string",
               "description": "Initial text for ui.ask."
+            },
+            "l10n": {
+              "type": "string",
+              "description": "Translation key resolved through UiTextResolver.lookup, used instead of text."
+            },
+            "failOnError": {
+              "type": "boolean",
+              "description": "ui.auditScreen: throw when an overflow is found (default true)."
             }
           }
         },
@@ -132,7 +144,8 @@
         "key": { "type": "string" },
         "type": { "type": "string" },
         "icon": { "type": "string" },
-        "label": { "type": "string" }
+        "label": { "type": "string" },
+        "l10n": { "type": "string" }
       }
     },
     "assertion": {

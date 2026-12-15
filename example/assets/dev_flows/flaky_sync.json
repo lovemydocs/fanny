@@ -1,0 +1,73 @@
+{
+  "$schema": "https://raw.githubusercontent.com/lovemydocs/fanny/main/schema/fanny-flow.schema.json",
+  "flows": [
+    {
+      "id": "flaky_sync",
+      "name": "Flaky sync",
+      "layer": "ui",
+      "domain": "sync",
+      "mutates": true,
+      "description": "Turns the flaky sync lab switch on: app.flakySync fails twice and the third attempt succeeds, so retry: 2 reports the step as flaky instead of failed. The cleanup step runs even after Stop.",
+      "steps": [
+        {
+          "id": "reset",
+          "name": "Reset board",
+          "action": "app.resetBoard",
+          "params": {}
+        },
+        {
+          "id": "enable",
+          "name": "Turn flaky sync on",
+          "action": "app.setLab",
+          "params": {
+            "flag": "flakySync",
+            "value": true
+          },
+          "expect": [
+            {
+              "path": "value",
+              "equals": true
+            }
+          ]
+        },
+        {
+          "id": "sync",
+          "name": "Sync with retries",
+          "action": "app.flakySync",
+          "params": {},
+          "retry": 2,
+          "expect": [
+            {
+              "path": "status",
+              "equals": "ok"
+            }
+          ]
+        },
+        {
+          "id": "stamp",
+          "name": "Stamp the recovered run",
+          "action": "app.stamp",
+          "params": {
+            "label": "flaky-recovered"
+          },
+          "expect": [
+            {
+              "path": "stamp",
+              "contains": "flaky-recovered"
+            }
+          ]
+        },
+        {
+          "id": "cleanup",
+          "name": "Turn flaky sync off",
+          "action": "app.setLab",
+          "params": {
+            "flag": "flakySync",
+            "value": false
+          },
+          "alwaysRun": true
+        }
+      ]
+    }
+  ]
+}

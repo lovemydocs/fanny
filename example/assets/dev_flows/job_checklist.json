@@ -1,0 +1,197 @@
+{
+  "$schema": "https://raw.githubusercontent.com/lovemydocs/fanny/main/schema/fanny-flow.schema.json",
+  "flows": [
+    {
+      "id": "job_checklist",
+      "name": "Job checklist",
+      "layer": "ui",
+      "domain": "board",
+      "mutates": true,
+      "description": "Opens a job, waits for the loader to go, stars it by icon, repeats the checklist button, waits for Complete to become enabled, then orders a part with a nested finder.",
+      "steps": [
+        {
+          "id": "reset",
+          "name": "Reset board",
+          "action": "app.resetBoard",
+          "params": {}
+        },
+        {
+          "id": "sign_in",
+          "name": "Sign in",
+          "action": "ui.runFlow",
+          "params": {
+            "flowId": "sign_in"
+          }
+        },
+        {
+          "id": "open_job",
+          "name": "Open the Boiler job",
+          "action": "ui.tap",
+          "params": {
+            "key": "jobBoiler",
+            "timeoutSeconds": 15
+          }
+        },
+        {
+          "id": "loader_gone",
+          "name": "Wait for the loader",
+          "action": "ui.waitUntilGone",
+          "params": {
+            "key": "jobLoader",
+            "timeoutSeconds": 15
+          }
+        },
+        {
+          "id": "wait_summary",
+          "name": "Wait for the summary",
+          "action": "ui.waitFor",
+          "params": {
+            "key": "jobSummary",
+            "visible": true,
+            "timeoutSeconds": 15
+          }
+        },
+        {
+          "id": "star",
+          "name": "Star the job by icon",
+          "action": "ui.tap",
+          "params": {
+            "icon": "star"
+          }
+        },
+        {
+          "id": "wait_starred",
+          "name": "Wait for the filled star",
+          "action": "ui.waitFor",
+          "params": {
+            "icon": "starFilled",
+            "visible": true,
+            "timeoutSeconds": 10
+          }
+        },
+        {
+          "id": "check_steps",
+          "name": "Check every step",
+          "action": "ui.tap",
+          "params": {
+            "key": "nextStepButton"
+          },
+          "repeat": {
+            "times": 3
+          }
+        },
+        {
+          "id": "read_progress",
+          "name": "Read the checklist progress",
+          "action": "ui.readText",
+          "params": {
+            "key": "checklistProgress"
+          },
+          "extract": {
+            "progress": "text"
+          },
+          "expect": [
+            {
+              "path": "text",
+              "contains": "3"
+            }
+          ]
+        },
+        {
+          "id": "wait_enabled",
+          "name": "Wait until Complete is enabled",
+          "action": "ui.waitFor",
+          "params": {
+            "key": "completeButton",
+            "enabled": true,
+            "timeoutSeconds": 10
+          }
+        },
+        {
+          "id": "complete",
+          "name": "Complete the job",
+          "action": "ui.tap",
+          "params": {
+            "key": "completeButton"
+          }
+        },
+        {
+          "id": "wait_status",
+          "name": "Wait for the completed label",
+          "action": "ui.waitFor",
+          "params": {
+            "key": "jobStatus",
+            "visible": true,
+            "timeoutSeconds": 10
+          }
+        },
+        {
+          "id": "open_parts",
+          "name": "Open the Parts tab",
+          "action": "ui.tap",
+          "params": {
+            "key": "tabParts"
+          }
+        },
+        {
+          "id": "order_part",
+          "name": "Order the part below the seal kit",
+          "action": "ui.tap",
+          "params": {
+            "text": "Order",
+            "below": {
+              "text": "Seal kit 24mm"
+            }
+          }
+        },
+        {
+          "id": "read_order",
+          "name": "Read what was ordered",
+          "action": "ui.readText",
+          "params": {
+            "key": "orderStatus"
+          },
+          "extract": {
+            "ordered": "text"
+          },
+          "expect": [
+            {
+              "path": "text",
+              "contains": "Gasket"
+            }
+          ]
+        },
+        {
+          "id": "swipe_photos",
+          "name": "Swipe the photo strip",
+          "action": "ui.swipe",
+          "params": {
+            "key": "photoStrip",
+            "direction": "left"
+          },
+          "expect": [
+            {
+              "path": "status",
+              "equals": "ok"
+            }
+          ]
+        },
+        {
+          "id": "back",
+          "name": "Back to the board",
+          "action": "ui.back",
+          "params": {}
+        },
+        {
+          "id": "job_gone",
+          "name": "Wait until the detail is gone",
+          "action": "ui.waitUntilGone",
+          "params": {
+            "key": "jobSummary",
+            "timeoutSeconds": 10
+          }
+        }
+      ]
+    }
+  ]
+}

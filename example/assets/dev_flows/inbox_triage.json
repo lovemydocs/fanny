@@ -1,0 +1,104 @@
+{
+  "$schema": "https://raw.githubusercontent.com/lovemydocs/fanny/main/schema/fanny-flow.schema.json",
+  "flows": [
+    {
+      "id": "inbox_triage",
+      "name": "Inbox triage",
+      "layer": "ui",
+      "domain": "inbox",
+      "mutates": true,
+      "description": "Archives every message by swiping the first row until none is left: repeat.whileVisible with a cap, driven by a shared semantics label.",
+      "steps": [
+        {
+          "id": "reset",
+          "name": "Reset board",
+          "action": "app.resetBoard",
+          "params": {}
+        },
+        {
+          "id": "sign_in",
+          "name": "Sign in",
+          "action": "ui.runFlow",
+          "params": {
+            "flowId": "sign_in"
+          }
+        },
+        {
+          "id": "seed",
+          "name": "Seed the inbox",
+          "action": "app.seedInbox",
+          "params": {
+            "count": 4
+          },
+          "expect": [
+            {
+              "path": "count",
+              "min": 1
+            }
+          ]
+        },
+        {
+          "id": "open_inbox",
+          "name": "Open Inbox",
+          "action": "ui.tap",
+          "params": {
+            "key": "navInbox"
+          }
+        },
+        {
+          "id": "wait_rows",
+          "name": "Wait for a message",
+          "action": "ui.waitFor",
+          "params": {
+            "label": "inboxMessage",
+            "visible": true,
+            "timeoutSeconds": 15
+          }
+        },
+        {
+          "id": "archive_each",
+          "name": "Swipe messages away",
+          "action": "ui.swipe",
+          "params": {
+            "label": "inboxMessage",
+            "index": 0,
+            "direction": "left"
+          },
+          "repeat": {
+            "whileVisible": {
+              "label": "inboxMessage"
+            },
+            "max": 6
+          }
+        },
+        {
+          "id": "wait_empty",
+          "name": "Wait for inbox zero",
+          "action": "ui.waitFor",
+          "params": {
+            "key": "inboxEmpty",
+            "visible": true,
+            "timeoutSeconds": 15
+          }
+        },
+        {
+          "id": "read_count",
+          "name": "Read the counter",
+          "action": "ui.readText",
+          "params": {
+            "key": "inboxCount"
+          },
+          "extract": {
+            "count": "text"
+          },
+          "expect": [
+            {
+              "path": "text",
+              "equals": "0"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

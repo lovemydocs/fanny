@@ -1,0 +1,148 @@
+{
+  "$schema": "https://raw.githubusercontent.com/lovemydocs/fanny/main/schema/fanny-flow.schema.json",
+  "flows": [
+    {
+      "id": "dashboard_metrics",
+      "name": "Dashboard metrics",
+      "layer": "ui",
+      "domain": "dashboard",
+      "description": "Compares what the dashboard shows with what app.metrics returns, using extract, require ($vars and $steps) and expect (min / notEmpty).",
+      "steps": [
+        {
+          "id": "reset",
+          "name": "Reset board",
+          "action": "app.resetBoard",
+          "params": {},
+          "extract": {
+            "jobCount": "count"
+          }
+        },
+        {
+          "id": "sign_in",
+          "name": "Sign in",
+          "action": "ui.runFlow",
+          "params": {
+            "flowId": "sign_in"
+          }
+        },
+        {
+          "id": "open_dashboard",
+          "name": "Open Dashboard",
+          "action": "ui.tap",
+          "params": {
+            "key": "navDashboard"
+          }
+        },
+        {
+          "id": "wait_open",
+          "name": "Wait for the open counter",
+          "action": "ui.waitFor",
+          "params": {
+            "key": "metricOpen",
+            "visible": true,
+            "timeoutSeconds": 15
+          }
+        },
+        {
+          "id": "read_open",
+          "name": "Read the open counter",
+          "action": "ui.readText",
+          "params": {
+            "key": "metricOpen"
+          },
+          "extract": {
+            "openText": "text"
+          },
+          "expect": [
+            {
+              "path": "text",
+              "notEmpty": true
+            }
+          ]
+        },
+        {
+          "id": "read_overdue",
+          "name": "Read the overdue counter",
+          "action": "ui.readText",
+          "params": {
+            "key": "metricOverdue"
+          },
+          "extract": {
+            "overdueText": "text"
+          }
+        },
+        {
+          "id": "metrics",
+          "name": "Ask the app for counters",
+          "action": "app.metrics",
+          "params": {},
+          "extract": {
+            "open": "open",
+            "overdue": "overdue"
+          },
+          "expect": [
+            {
+              "path": "open",
+              "min": 1,
+              "message": "No open jobs to show"
+            },
+            {
+              "path": "status",
+              "equals": "ok"
+            }
+          ]
+        },
+        {
+          "id": "stamp",
+          "name": "Stamp the comparison",
+          "action": "app.stamp",
+          "params": {
+            "label": "metrics"
+          },
+          "require": [
+            {
+              "path": "$vars.open",
+              "min": 1
+            },
+            {
+              "path": "$steps[0].jobCount",
+              "min": 8,
+              "message": "Reset should report the seeded catalog"
+            }
+          ],
+          "expect": [
+            {
+              "path": "stamp",
+              "contains": "metrics"
+            }
+          ]
+        },
+        {
+          "id": "sync",
+          "name": "Sync from the dashboard",
+          "action": "ui.tap",
+          "params": {
+            "key": "refreshButton"
+          }
+        },
+        {
+          "id": "read_sync",
+          "name": "Read the sync status",
+          "action": "ui.readText",
+          "params": {
+            "key": "syncStatus"
+          },
+          "extract": {
+            "sync": "text"
+          },
+          "expect": [
+            {
+              "path": "text",
+              "notEmpty": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 {
+  "$schema": "https://raw.githubusercontent.com/lovemydocs/fanny/main/schema/fanny-flow.schema.json",
   "flows": [
     {
       "id": "http_session",

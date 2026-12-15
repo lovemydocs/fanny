@@ -1,8 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../../design/design.dart';
+import '../../l10n/app_strings.dart';
+
 const demoEmail = 'ada@field.test';
 const demoPassword = 'field-note';
 
+/// Sign-in screen. Keys (`emailField`, `passwordField`, `signInButton`,
+/// `loginError`) are the ones the `sign_in`, `login_missing` and
+/// `login_wrong` flows rely on.
 class LoginPage extends StatefulWidget {
   const LoginPage({
     super.key,
@@ -21,6 +27,7 @@ class _LoginPageState extends State<LoginPage> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   String? _error;
+  bool _busy = false;
 
   @override
   void dispose() {
@@ -29,7 +36,7 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
-  void _signIn() {
+  Future<void> _signIn() async {
     final email = _emailController.text.trim();
     final password = _passwordController.text;
     if (email.isEmpty || password.isEmpty) {
@@ -40,84 +47,154 @@ class _LoginPageState extends State<LoginPage> {
       setState(() => _error = 'Wrong password.');
       return;
     }
-    setState(() => _error = null);
+    setState(() {
+      _error = null;
+      _busy = true;
+    });
+    await Future<void>.delayed(const Duration(milliseconds: 220));
+    if (!mounted) return;
+    setState(() => _busy = false);
     widget.onSignedIn();
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final muted = theme.colorScheme.onSurfaceVariant;
+    final scheme = theme.colorScheme;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Field desk'),
-        actions: [
-          TextButton(onPressed: widget.onOpenFlows, child: const Text('Flows')),
-        ],
-      ),
       body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 360),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'Field desk',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final wide = constraints.maxWidth >= 880;
+            final form = Center(
+              child: SingleChildScrollView(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 380),
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: _form(context),
                   ),
-                  const SizedBox(height: 20),
-                  TextField(
-                    key: const ValueKey('emailField'),
-                    controller: _emailController,
-                    keyboardType: TextInputType.emailAddress,
-                    textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(labelText: 'Email'),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    key: const ValueKey('passwordField'),
-                    controller: _passwordController,
-                    obscureText: true,
-                    textInputAction: TextInputAction.done,
-                    onSubmitted: (_) => _signIn(),
-                    decoration: const InputDecoration(labelText: 'Password'),
-                  ),
-                  if (_error != null) ...[
-                    const SizedBox(height: 10),
-                    Text(
-                      _error!,
-                      key: const ValueKey('loginError'),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.error,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    key: const ValueKey('signInButton'),
-                    onPressed: _signIn,
-                    child: const Text('Sign in'),
-                  ),
-                  const Spacer(),
-                  Text(
-                    '$demoEmail / $demoPassword',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: muted,
-                      fontSize: 11,
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ),
-          ),
+            );
+            if (!wide) return form;
+            return Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    color: scheme.primary,
+                    padding: const EdgeInsets.all(48),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          t('app.title'),
+                          style: theme.textTheme.headlineMedium?.copyWith(
+                            color: scheme.onPrimary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          t('app.subtitle'),
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: scheme.onPrimary.withValues(alpha: 0.82),
+                            fontWeight: FontWeight.w400,
+                          ),
+                        ),
+                        const SizedBox(height: 28),
+                        Text(
+                          'Driven end to end by Fanny flows:\n'
+                          'taps, drags, dialogs, waits and audits.',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: scheme.onPrimary.withValues(alpha: 0.72),
+                            height: 1.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Expanded(child: form),
+              ],
+            );
+          },
         ),
       ),
+    );
+  }
+
+  Widget _form(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                t('action.signIn'),
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            AppButton(
+              label: t('action.flows'),
+              iconName: 'flows',
+              variant: AppButtonVariant.ghost,
+              compact: true,
+              onPressed: widget.onOpenFlows,
+            ),
+          ],
+        ),
+        const SizedBox(height: 20),
+        AppField(
+          fieldKey: 'emailField',
+          label: t('field.email'),
+          controller: _emailController,
+          keyboardType: TextInputType.emailAddress,
+          textInputAction: TextInputAction.next,
+        ),
+        const SizedBox(height: AppTokens.gapSmall),
+        AppField(
+          fieldKey: 'passwordField',
+          label: t('field.password'),
+          controller: _passwordController,
+          obscureText: true,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _signIn(),
+        ),
+        if (_error != null) ...[
+          const SizedBox(height: 10),
+          Text(
+            _error!,
+            key: const ValueKey('loginError'),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.error,
+            ),
+          ),
+        ],
+        const SizedBox(height: 18),
+        AppButton(
+          key: const ValueKey('signInButton'),
+          label: t('action.signIn'),
+          expand: true,
+          loading: _busy,
+          onPressed: _signIn,
+        ),
+        const SizedBox(height: 18),
+        Text(
+          '$demoEmail / $demoPassword',
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+            fontSize: 11,
+          ),
+        ),
+      ],
     );
   }
 }

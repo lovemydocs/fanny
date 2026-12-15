@@ -1,0 +1,143 @@
+{
+  "$schema": "https://raw.githubusercontent.com/lovemydocs/fanny/main/schema/fanny-flow.schema.json",
+  "flows": [
+    {
+      "id": "offline_recovery",
+      "name": "Offline recovery",
+      "layer": "ui",
+      "domain": "board",
+      "mutates": true,
+      "description": "Fails the job detail on purpose with the offline switch, reads the error, clears the switch and retries. The last two steps share a group that is skipped because the job was never completed.",
+      "steps": [
+        {
+          "id": "reset",
+          "name": "Reset board",
+          "action": "app.resetBoard",
+          "params": {}
+        },
+        {
+          "id": "sign_in",
+          "name": "Sign in",
+          "action": "ui.runFlow",
+          "params": {
+            "flowId": "sign_in"
+          }
+        },
+        {
+          "id": "go_offline",
+          "name": "Simulate offline",
+          "action": "app.setLab",
+          "params": {
+            "flag": "offline",
+            "value": true
+          }
+        },
+        {
+          "id": "open_job",
+          "name": "Open the Boiler job",
+          "action": "ui.tap",
+          "params": {
+            "key": "jobBoiler",
+            "timeoutSeconds": 15
+          }
+        },
+        {
+          "id": "wait_error",
+          "name": "Wait for the offline error",
+          "action": "ui.waitFor",
+          "params": {
+            "key": "jobError",
+            "visible": true,
+            "timeoutSeconds": 15
+          }
+        },
+        {
+          "id": "read_error",
+          "name": "Read the error",
+          "action": "ui.readText",
+          "params": {
+            "key": "jobError"
+          },
+          "extract": {
+            "error": "text"
+          },
+          "expect": [
+            {
+              "path": "text",
+              "contains": "Offline"
+            }
+          ]
+        },
+        {
+          "id": "back_online",
+          "name": "Clear the offline switch",
+          "action": "app.setLab",
+          "params": {
+            "flag": "offline",
+            "value": false
+          }
+        },
+        {
+          "id": "retry_load",
+          "name": "Retry the load",
+          "action": "ui.tap",
+          "params": {
+            "key": "retryButton"
+          },
+          "retry": 1
+        },
+        {
+          "id": "wait_summary",
+          "name": "Wait for the summary",
+          "action": "ui.waitFor",
+          "params": {
+            "key": "jobSummary",
+            "visible": true,
+            "timeoutSeconds": 15
+          }
+        },
+        {
+          "id": "wrapup_gate",
+          "name": "Read the completed label",
+          "action": "ui.readText",
+          "params": {
+            "key": "jobStatus"
+          },
+          "group": "wrapup",
+          "when": {
+            "visible": {
+              "key": "jobStatus"
+            },
+            "skipGroup": true,
+            "timeoutSeconds": 2
+          }
+        },
+        {
+          "id": "wrapup_stamp",
+          "name": "Stamp the completion",
+          "action": "app.stamp",
+          "params": {
+            "label": "offline-complete"
+          },
+          "group": "wrapup"
+        },
+        {
+          "id": "back",
+          "name": "Back to the board",
+          "action": "ui.back",
+          "params": {}
+        },
+        {
+          "id": "cleanup",
+          "name": "Make sure offline is off",
+          "action": "app.setLab",
+          "params": {
+            "flag": "offline",
+            "value": false
+          },
+          "alwaysRun": true
+        }
+      ]
+    }
+  ]
+}

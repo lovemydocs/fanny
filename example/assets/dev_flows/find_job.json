@@ -1,4 +1,5 @@
 {
+  "$schema": "https://raw.githubusercontent.com/lovemydocs/fanny/main/schema/fanny-flow.schema.json",
   "flows": [
     {
       "id": "find_job",
@@ -57,7 +58,10 @@
           "action": "ui.hideKeyboard",
           "params": {},
           "when": {
-            "platform": ["ios", "android"]
+            "platform": [
+              "ios",
+              "android"
+            ]
           }
         },
         {

@@ -1,0 +1,108 @@
+{
+  "$schema": "https://raw.githubusercontent.com/lovemydocs/fanny/main/schema/fanny-flow.schema.json",
+  "flows": [
+    {
+      "id": "theme_tour",
+      "name": "Dark mode and HUD preset",
+      "layer": "ui",
+      "domain": "theme",
+      "description": "Turns on dark mode, switches the Fanny HUD to its terminal preset, audits the dark layout, and restores both in one cleanup step.",
+      "steps": [
+        {
+          "id": "reset",
+          "name": "Reset board",
+          "action": "app.resetBoard",
+          "params": {}
+        },
+        {
+          "id": "sign_in",
+          "name": "Sign in",
+          "action": "ui.runFlow",
+          "params": {
+            "flowId": "sign_in"
+          }
+        },
+        {
+          "id": "open_settings",
+          "name": "Open Settings",
+          "action": "ui.tap",
+          "params": {
+            "key": "navSettings"
+          }
+        },
+        {
+          "id": "dark_on",
+          "name": "Turn dark mode on",
+          "action": "ui.tap",
+          "params": {
+            "key": "darkModeSwitch"
+          }
+        },
+        {
+          "id": "hud_terminal",
+          "name": "Switch the HUD to terminal",
+          "action": "ui.tap",
+          "params": {
+            "key": "presetTerminal"
+          }
+        },
+        {
+          "id": "audit_dark",
+          "name": "Audit the dark layout",
+          "action": "ui.auditScreen",
+          "params": {
+            "failOnError": true
+          },
+          "expect": [
+            {
+              "path": "overflowCount",
+              "equals": 0
+            }
+          ]
+        },
+        {
+          "id": "open_dashboard",
+          "name": "Open Dashboard in the dark",
+          "action": "ui.tap",
+          "params": {
+            "key": "navDashboard"
+          }
+        },
+        {
+          "id": "wait_metric",
+          "name": "Wait for the metrics",
+          "action": "ui.waitFor",
+          "params": {
+            "key": "metricOpen",
+            "visible": true,
+            "timeoutSeconds": 15
+          }
+        },
+        {
+          "id": "audit_dashboard",
+          "name": "Audit the dark dashboard",
+          "action": "ui.auditScreen",
+          "params": {
+            "failOnError": true
+          },
+          "expect": [
+            {
+              "path": "overflowCount",
+              "equals": 0
+            }
+          ]
+        },
+        {
+          "id": "cleanup",
+          "name": "Restore light mode and the paper preset",
+          "action": "app.setTheme",
+          "params": {
+            "dark": false,
+            "preset": "paper"
+          },
+          "alwaysRun": true
+        }
+      ]
+    }
+  ]
+}

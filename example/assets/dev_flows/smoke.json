@@ -1,0 +1,63 @@
+{
+  "$schema": "https://raw.githubusercontent.com/lovemydocs/fanny/main/schema/fanny-flow.schema.json",
+  "flows": [
+    {
+      "id": "smoke",
+      "name": "Smoke",
+      "layer": "ui",
+      "domain": "general",
+      "description": "Shortest end-to-end run: reset, sign in, open the Dashboard and read the open counter. The host catalog ships a flow with this same id, so turning Host catalog on replaces it and adds a Host badge.",
+      "steps": [
+        {
+          "id": "reset",
+          "name": "Reset board",
+          "action": "app.resetBoard",
+          "params": {}
+        },
+        {
+          "id": "sign_in",
+          "name": "Sign in",
+          "action": "ui.runFlow",
+          "params": {
+            "flowId": "sign_in"
+          }
+        },
+        {
+          "id": "open_dashboard",
+          "name": "Open Dashboard",
+          "action": "ui.tap",
+          "params": {
+            "key": "navDashboard"
+          }
+        },
+        {
+          "id": "wait_metric",
+          "name": "Wait for the open counter",
+          "action": "ui.waitFor",
+          "params": {
+            "key": "metricOpen",
+            "visible": true,
+            "timeoutSeconds": 15
+          }
+        },
+        {
+          "id": "read_open",
+          "name": "Read the open counter",
+          "action": "ui.readText",
+          "params": {
+            "key": "metricOpen"
+          },
+          "extract": {
+            "open": "text"
+          },
+          "expect": [
+            {
+              "path": "text",
+              "notEmpty": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
