@@ -3,7 +3,7 @@ import 'package:flutter/widgets.dart';
 /// Tiny in-memory localization table.
 ///
 /// Fanny flows can target a control by its translation key instead of the
-/// visible string: `{"action": "ui.tap", "params": {"l10n": "action.flows"}}`.
+/// visible string: `{"action": "ui.tap", "params": {"l10n": "action.runAutomations"}}`.
 /// [main] wires [lookup] into `UiTextResolver.lookup`, so the same flow runs
 /// in every locale the app ships.
 abstract final class AppStrings {
@@ -20,7 +20,8 @@ abstract final class AppStrings {
     'nav.schedule': 'Schedule',
     'nav.inbox': 'Inbox',
     'nav.settings': 'Settings',
-    'action.flows': 'Flows',
+    'action.runAutomations': 'Run automations',
+    'action.runAutomationsShort': 'Automations',
     'action.signIn': 'Sign in',
     'action.signOut': 'Sign out',
     'action.markDone': 'Mark done',
@@ -107,7 +108,8 @@ abstract final class AppStrings {
     'nav.schedule': 'Agenda',
     'nav.inbox': 'Bandeja',
     'nav.settings': 'Ajustes',
-    'action.flows': 'Flujos',
+    'action.runAutomations': 'Ejecutar automatizaciones',
+    'action.runAutomationsShort': 'Automatizar',
     'action.signIn': 'Entrar',
     'action.signOut': 'Salir',
     'action.markDone': 'Marcar hecho',

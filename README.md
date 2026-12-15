@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://github.com/lovemydocs/fanny">
-    <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny-banner.png?v=0.5.43" alt="Fanny" />
+    <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny-banner.png?v=1.0.0" alt="Fanny" />
   </a>
 </p>
 
@@ -30,76 +30,122 @@
 
 <p align="center">
   <a href="https://lovemydocs.github.io/fanny/"><strong>Live demo</strong></a>
-  — Open <strong>Flows</strong> → run <strong>Finish job</strong> (Follow pace):
+  — Open <strong>Run automations</strong> → run <strong>Finish job</strong> (Follow pace):
   sign-in, drag, scroll, <code>$vars</code>, dialog.
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny_demo.gif?v=0.5.43" alt="Fanny demo" />
+  <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny_demo.gif?v=1.0.0" alt="Fanny demo" />
 </p>
+
+## At a glance
+
+- **Fanny is the framework; the flows are yours.** The package brings the
+  runner, the HUD and the `ui.*` steps. A flow is just JSON under
+  `assets/dev_flows/`, so you can write one by hand, record it in the app,
+  or **ask an AI model to write it for you** — Claude, ChatGPT, Gemini,
+  Grok, Copilot, whichever you already use.
+  [See how](#write-a-flow-with-an-ai-model).
+- **A HUD drives the live widget tree** in the same isolate: taps, text,
+  gestures, waits, dialogs. No driver process.
+- **Host hooks teach it your design system**, so steps find *your* buttons,
+  dialogs and loaders, not just Material ones.
+- **UI and app/API steps in one flow**: `ui.tap` next to your own
+  `app.seedInbox`, sharing extracted values.
+- **One dependency: the Flutter SDK.** No code generation, no test target.
+
+**Contents** — [Why Fanny](#why-fanny) · [Install](#install) ·
+[Quick start](#quick-start) · [Write a flow with an AI model](#write-a-flow-with-an-ai-model) ·
+[Record a flow](#record-a-flow) · [UI actions](#ui-actions) ·
+[Find widgets](#find-widgets) · [Assertions](#assertions) ·
+[Evidence](#evidence) · [Interpolation](#parameter-interpolation) ·
+[Host hooks](#host-hooks) · [What it does not do](#what-it-does-not-do) ·
+[Example](#example) · [Versioning and support](#versioning-and-support)
 
 ## Why Fanny
 
-Most Flutter UI testing tools take a lot of effort to set up and even more to maintain. Without a dedicated UI automation team, keeping external suites in sync with a fast-moving app becomes a bottleneck.
+We built Fanny because UI automation had become the part of our process
+nobody wanted to own.
 
-Developers and QA run the flows as part of their work. A release manager or a product owner can start the same flow inside the app when they want to see a release for themselves, with no external driver and no heavy test harness. Watching it run live is enough to check what is about to ship.
+We had tried the usual route — `integration_test`, Patrol, external
+runners — and on paper it worked. In practice our apps kept moving, and
+the suites did not move with them for free. Every design change meant a
+round of broken finders. Every new screen meant a new test project
+convention to learn. The flows lived next to the app instead of in it, so
+keeping them green turned into a steady, invisible cost: hours that were
+not going into the product, in a team with no dedicated automation
+engineer. When that cost gets high enough, the suite quietly stops being
+run, which is the worst outcome of all.
 
-The package stays small and clean. Its only dependency is the Flutter SDK, and there is no code generation to maintain.
+So we moved the flows inside the app. A flow is JSON in your assets; a HUD
+drives the live widget tree. There is no driver process, no second project
+to maintain and no code generation — when a widget changes you edit one
+step in one JSON file, usually without leaving the screen you were looking
+at. And because it runs inside a normal build, anyone can run it:
+developers and QA as they work, and a release manager or a product owner
+who just wants to open a build and watch the flow go through, which is
+often all the checking a release needs.
 
-We use it on our production Flutter apps for iOS, Android, and Web, across 30 countries and several languages.
-
-The package is named after Fanny, our team's QA engineer.
-
-Most UI tools run **outside** your app. Fanny runs **inside** it.
+None of this replaces a gated CI pipeline, and it is not meant to. Those
+tools are good at what they do, and they stay in our pipelines.
+Fanny covers the other half of the job — the part where you need a flow
+today, from the screen in front of you, without starting a project to
+hold it.
 
 | | Fanny | `integration_test` / Patrol | Maestro |
 | --- | --- | --- | --- |
-| Where it runs | Same isolate, live tree | Test isolate / driver | External automation |
-| Authoring | JSON catalog, written by you or a model | Dart tests | YAML flows |
-| Design-system widgets | Host hooks (`registerWidgetType`, dialog builder, …) | Finders in test code | Accessibility / view IDs |
-| UI + app/API steps | Same runner (`ui.*` and `app.*`) | Separate layers | UI-focused |
-| Dependencies | Flutter SDK only | Test packages + often extra tooling | CLI / cloud runner |
-| Best for | Dev/QA iteration, repro, smoke inside a debug menu | Formal CI regression | Black-box E2E / multi-app |
+| Where it runs | Inside the app, same isolate, live widget tree | Test isolate, driven from a test target | Outside the app, driving the device |
+| How a flow is written | JSON in your assets — by hand, from a model, or recorded in-app | Dart test code | YAML flows |
+| Who can run one | Anyone with the build: dev, QA, PM, release manager | CI, and whoever runs the suite locally | CI, or someone with the CLI |
+| Your design system | Host hooks teach it your components (`registerWidgetType`, dialog builder, …) | Finders written in the test | Accessibility / view IDs |
+| UI + app/API steps | One runner: `ui.*` and `app.*` in the same flow | Separate layers | UI-focused |
+| When a step fails | The HUD names the finder that missed, the candidates it saw, and the screen outline | Stack trace and logs | Logs, screenshots, video |
+| Where it fits | Authoring, iteration, repro, a smoke run from a debug menu | Gated CI regression | Black-box E2E, multi-app journeys |
 
-Fanny does **not** replace CI E2E. Use it to author and debug flows quickly;
-keep Patrol / `integration_test` / Maestro for gated pipelines when you need
-them.
+We run it on our own production Flutter apps for iOS, Android and Web,
+across 30 countries and several languages. The package is named after
+Fanny, our team's QA engineer.
 
 ## Install
 
 ```yaml
 dependencies:
-  fanny: ^0.5.43
+  fanny: ^1.0.0
 ```
 
-No `flutter_bloc` or code generation required.
+It belongs in `dependencies`, not `dev_dependencies`: the runner is a page
+of your app, not a test. Keep it out of production builds the way you
+already gate a debug menu — `kDebugMode`, a flavor, or a dev-only entry
+point.
+
+Nothing else to add: the only dependency is the Flutter SDK, and there is
+no `flutter_bloc` and no code generation.
 
 ## Quick start
 
-1. Register UI handlers (and any app actions).
-2. Ship JSON under `assets/dev_flows/`.
-3. Open `FlowRunnerPage` from a debug menu.
+Fanny is a dev tool you bolt onto an app you already have. Your widget tree
+does not change: you register the `ui.*` actions, drop a JSON file in an
+asset folder, and push one page from your debug menu. Five steps, about ten
+minutes.
 
-Point the editor at the catalog schema for autocomplete:
+### 1. Register the UI actions
 
-```json
-{
-  "$schema": "https://raw.githubusercontent.com/lovemydocs/fanny/main/schema/fanny-flow.schema.json",
-  "flows": []
-}
-```
+`registerFannyUiHandlers` teaches the registry every `ui.*` step
+(`ui.tap`, `ui.enterText`, `ui.waitFor`, `ui.drag`, …). Call it once:
 
 ```dart
 import 'package:fanny/fanny.dart';
 
 void main() {
   registerFannyUiHandlers(FlowHandlerRegistry.instance);
-  FlowHandlerRegistry.instance.register('app.stamp', (params) async {
-    return {'stamp': params['label'] ?? 'ok'};
-  });
   runApp(const MyApp());
 }
 ```
+
+### 2. Declare the catalog folder
+
+Fanny reads every `*.json` under `assets/dev_flows/`. Create the folder and
+list it in `pubspec.yaml`:
 
 ```yaml
 flutter:
@@ -107,14 +153,127 @@ flutter:
     - assets/dev_flows/
 ```
 
-Example UI flow (see `example/`):
+Need a second folder? `FannyAssets.prefixes.add('assets/qa_flows/');`
+
+### 3. Open the runner from your debug menu
+
+`FlowRunnerPage` is an ordinary page — push it the way you push any other:
+
+```dart
+import 'package:flutter/foundation.dart' show kDebugMode;
+
+// inside your debug menu's `children: [ ... ]`
+if (kDebugMode)
+  ListTile(
+    title: const Text('Run automations'),
+    onTap: () => Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const FlowRunnerPage()),
+    ),
+  ),
+```
+
+That is the whole integration. No wrapper around `MaterialApp`, no overlay
+to insert, nothing left running when the page is closed. To start a flow,
+Fanny pops its own page, floats a HUD over your live screens, drives them,
+and pushes itself back when the run ends.
+
+### 4. Key the widgets you want to drive
+
+A step finds a widget by key, text, type, icon, or semantics label. Keys are
+the stable choice: they survive copy changes and translations.
+
+```dart
+TextField(key: const ValueKey('emailField'), …)
+FilledButton(key: const ValueKey('signInButton'), …)
+```
+
+You do not have to key everything up front — key the screen you are
+automating now. With that screen in front of you, open Fanny and tap
+**Screen**: it copies every key, text, and label currently on it, ready to
+paste into a flow or into the model prompt below.
+
+### 5. Write the first flow
+
+Save this as `assets/dev_flows/smoke.json`:
+
+```json
+{
+  "$schema": "https://raw.githubusercontent.com/lovemydocs/fanny/main/schema/fanny-flow.schema.json",
+  "flows": [
+    {
+      "id": "sign_in",
+      "name": "Sign in",
+      "layer": "ui",
+      "steps": [
+        {
+          "id": "email",
+          "action": "ui.enterText",
+          "params": { "key": "emailField", "text": "ada@field.test" }
+        },
+        {
+          "id": "password",
+          "action": "ui.enterText",
+          "params": { "key": "passwordField", "text": "field-note" }
+        },
+        {
+          "id": "submit",
+          "action": "ui.tap",
+          "params": { "key": "signInButton" }
+        },
+        {
+          "id": "landed",
+          "action": "ui.waitFor",
+          "params": { "key": "homeTitle", "visible": true }
+        }
+      ]
+    }
+  ]
+}
+```
+
+Restart the app — a new asset file is picked up by a build, not by hot
+reload — then open the runner, pick the flow and press **Run**. Switch the
+pace to **Follow** to watch each step highlight before it fires.
+
+`layer: "ui"` marks a flow as one that drives the live tree, which is how
+the list shows the **UI** badge and filter (Fanny also infers it from any
+`ui.*` step, but say it explicitly). The `$schema` line is optional and
+pays for itself: editors then autocomplete actions, parameters, and
+finders as you type.
+
+When a step fails, the HUD names the finder that missed, lists the
+candidates it did see, and shows the screen outline at that moment. Fix
+that one step and run again.
+
+### What to wire next
+
+Each row is optional and independent — add one when you hit the need.
+
+| You have | Add this |
+| --- | --- |
+| Setup a flow needs (seed data, a token, a reset) | `FlowHandlerRegistry.instance.register('app.reset', (params) async => {'ok': true})`, then call it as an `app.reset` step |
+| `go_router`, nested navigators, or a shell Fanny cannot `pop` | `UiFlowConfig.configure(leaveRunnerShell: …, reopenFannyFlow: …, resetToHome: …)` |
+| Your own design system (buttons, dialogs, loaders) | [Host hooks](#host-hooks): `registerWidgetType`, `buttonTapResolver`, `enabledTest`, `loaderTest` |
+| A translated UI | `UiTextResolver.lookup`, so `{"l10n": "action.save"}` resolves in every locale |
+| Flows that must not run unattended in **Run All** | `"excludeFromRunAll": true` on the flow |
+
+Without any of those, Fanny still works: it falls back to `Navigator.pop` /
+`Navigator.push` around the run, and to Material finders for Material
+widgets.
+
+### A fuller flow
+
+Once the first one is green, this is the shape real flows take — extract a
+value, drag, scroll, type it back, confirm a dialog, assert the result
+(plain Material widgets; the app in `example/` registers its own
+design-system types instead):
 
 ```json
 {
   "flows": [
     {
-      "id": "finish_job",
-      "name": "Finish job",
+      "id": "close_job",
+      "name": "Close job",
       "layer": "ui",
       "steps": [
         {
@@ -166,33 +325,52 @@ Example UI flow (see `example/`):
 }
 ```
 
-Try it in the browser: **[lovemydocs.github.io/fanny](https://lovemydocs.github.io/fanny/)**.
+`app.suggest` is a host handler; `extract` puts its `title` into `$vars`,
+and `ui.enterText` types it back two steps later.
 
-Or run locally:
+### See a full catalog running
 
-```bash
-cd example && flutter run -d chrome
-```
+Open the [live demo](https://lovemydocs.github.io/fanny/) (or run
+[`example/`](#example) locally), tap **Run automations** and pick **Finish
+job**: it resets the board, signs in through the `sign_in` fragment, adds
+two jobs with the hidden `add_job` fragment (each one a drag into the Done
+lane), picks a site, types `$vars.title`, confirms an `AppDialog` and reads
+back **Done: …** — in Follow pace, so you can watch every step land.
 
-Open **Flows** → run **Finish job**. The full catalog flow resets,
-signs in (`sign_in`), then uses the hidden `add_job` fragment. Follow
-pace shows the HUD sign in, drag a job, scroll, type `$vars.title`,
-confirm, and wait for **Done: …**.
+## Write a flow with an AI model
 
-## Write a flow with a model
+This is the part people tend to like most, so it is worth being concrete:
+**you do not have to write the JSON yourself.** Describe the journey in
+plain words and let a model turn it into a flow Fanny can run.
 
-Fanny already runs JSON. Any chat works: no plugin, no CLI, no special
-mode. You describe the journey with the labels and `ValueKey`s in front
-of you. The model turns that into steps the HUD already knows how to
-run. A recording only knows what you touched. The same reply can use a
-key from the code, call an `app.*` handler, reuse a fragment with
-`ui.runFlow`, and add an `expect`. Paste the prompt, fill the blanks,
-save the JSON under `assets/dev_flows/`, and run it from the list. Or
-copy the JSON block and tap **Paste** on the list — it lasts only for
-this session. With the app on the screen you care about, open Fanny and
-tap **Screen** to copy keys, texts, and labels for the Labels and
-ValueKeys blank. If a step fails, the HUD says which finder missed;
-fix that step and run again.
+It works with whatever you already pay for — Claude, ChatGPT, Gemini,
+Grok, Copilot, a local model — because there is nothing to integrate. No
+plugin, no CLI, no API key, no MCP server, no "AI mode" inside the
+package. Fanny runs JSON, and writing JSON from a description is exactly
+what these models are good at. You paste one prompt (below) into the chat
+you already have open.
+
+Why this beats recording a session: a recording only knows what your
+finger touched. A model can use a `ValueKey` straight from your code, call
+your own `app.*` handler for setup, reuse a fragment with `ui.runFlow`, and
+add an `expect` so the step actually asserts something — in the same
+reply.
+
+The loop takes about two minutes:
+
+1. With the app on the screen you care about, open Fanny and tap
+   **Screen**. It copies every key, text and label on that screen.
+2. Paste the prompt below into the chat, fill the blanks with what you
+   just copied, and say what the flow should do.
+3. Save the JSON under `assets/dev_flows/` and run it — or skip the file
+   entirely: copy the JSON block and tap **Paste** in the flow list, which
+   keeps it for this session only.
+4. If a step misses, the HUD names the finder and lists the candidates it
+   saw. Paste that back into the chat and the model fixes the step.
+
+Models get finders wrong sometimes, which is fine: the failure report is
+specific enough that the second attempt almost always lands, and you never
+leave the app to find out.
 
 ### Prompt
 
@@ -360,25 +538,27 @@ note field. Hide the keyboard. Tap Mark done. Confirm the dialog. Wait
 until the Done label is visible and read its text.
 
 Labels and ValueKeys:
-emailField, passwordField, signInButton, laneOpen, laneDone, jobBoiler,
-jobGutters, siteField, noteField, doneButton, doneLabel. Site option
-text: Oak St. Dialog: AlertDialog, primary FilledButton, secondary
-TextButton.
+emailField, passwordField, signInButton, flowsButton, navDashboard,
+navBoard, navSchedule, navInbox, navSettings, searchField, laneOpen,
+laneDone, jobBoiler, jobGutters, siteField, noteField, doneButton,
+doneLabel. Site option text: Oak St. Dialog: AppDialog, primary
+AppPrimaryButton, secondary AppSecondaryButton.
 
 Registered types:
-none
+AppButton, AppPrimaryButton, AppSecondaryButton, AppDialog, AppCard,
+AppChip, AppField, AppNavButton.
 
 App handlers (id and what they return):
 app.resetBoard signs out and clears Done. app.suggest returns
 { "title": "Boiler follow-up" }. Use that title as $vars.title.
 
 Fragments to call with ui.runFlow:
-sign_in, hidden. Enters ada@field.test / field-note and waits for
-laneOpen. add_job, hidden. The parent passes fromKey. The fragment
-scrolls that key inside laneOpen (ui.scrollUntilVisible), then ui.drag
-from that key to laneDone. The parent calls it twice, with fromKey
-jobBoiler and jobGutters. The Gutters call has when.visible on
-jobGutters.
+sign_in, hidden. Enters ada@field.test / field-note, waits for
+flowsButton, taps navBoard and waits for laneOpen. add_job, hidden. The
+parent passes fromKey. The fragment scrolls that key inside laneOpen
+(ui.scrollUntilVisible), then ui.drag from that key to laneDone. The
+parent calls it twice, with fromKey jobBoiler and jobGutters. The
+Gutters call has when.visible on jobGutters.
 ````
 
 ### Before you save
@@ -561,27 +741,91 @@ tinted with `FannyTheme.primary`.
 `FlowTraffic.capture` can record HTTP traffic for the step report; the default
 capture does nothing.
 
+## What it does not do
+
+Fanny lives inside your Flutter app, which sets clear limits. None of these
+are on a roadmap to change:
+
+- **Anything outside the Flutter tree.** OS permission prompts, native
+  share sheets, the system keyboard's own chrome, notifications — Fanny
+  cannot see or tap them. `ui.hideKeyboard` dismisses the field, not the
+  platform UI.
+- **Platform views.** A WebView or a native map renders outside the widget
+  tree; Fanny can tap *around* it, not inside it.
+- **More than one app.** No app switching, no deep-link journeys that leave
+  the build and come back.
+- **Gated CI.** A flow starts from the HUD in a running build, so it is not
+  a pipeline gate. You can archive a run (**Copy JUnit**, **Copy run
+  report**), but keep `integration_test`, Patrol or Maestro for the gate
+  itself.
+- **Layout audits in release builds.** `ui.auditScreen` listens for the
+  framework's overflow errors, and Flutter only reports those in debug.
+- **Video.** Evidence is a small PNG per step plus the screen outline, not
+  a recording.
+
 ## Example
 
-The [`example/`](example/) app shows:
+The [`example/`](example/) app is **Field desk**, a small field-service
+app with a responsive shell (navigation rail or bottom bar), a dashboard,
+the Open/Done board, job detail, scheduling, an inbox and settings. It
+ships its own design system, so it wires every host hook a real app
+needs:
 
-- **Field desk**: light login + Open/Done job board (lane scroll only)
-  and a search field that filters Open
-- Login error cases, nested `ui.runFlow`, `when`, site `selectOption`,
-  Site long-press / back
-- **Find job**: assert Boiler above Gutters, type into `searchField`,
-  wait for Boiler, assert Pump is gone; hide keyboard only on mobile
-- Follow pace by default so the HUD is watchable
-- **Ask for note** (`excludeFromRunAll`): `ui.ask` → type `$vars.note` →
-  `ui.confirm` — run it by hand from the list
-- **Network** flows: DummyJSON catalog and JSONPlaceholder GET/POST with
-  cURL on each step
+- `registerWidgetType` per button variant, `buttonTapResolver`,
+  `enabledTest`, `loaderTest`, `iconResolver`,
+  `FannyTheme.apply(dialogBuilder:)`
+- `UiTextResolver.lookup` with English / Spanish, so flows find controls
+  by `l10n` key instead of by the visible string
+- `FannyAssets.extraCatalog` (Host badge) and `UiFlowConfig.resetToHome`
+
+Around 20 flows cover the surface: `repeat` (`times` and `whileVisible`),
+`retry` on a handler that fails twice, `continueOnFail`, `alwaysRun`
+cleanup, `when.platform` / `when.visible` / `skipGroup`,
+`ui.auditScreen`, `ui.swipe`, finders by `icon` / `label` / `below` /
+`{"enabled": true}`, and `$today+2d` / `$timestamp` / `$steps[n]`.
+
+Settings has an **automation lab** (broken layout, flaky sync, offline,
+host catalog) so the failure paths are reproducible on demand. **Run
+All** skips the two flows that need a person or fail on purpose. The app
+opens in dark mode and in Follow pace, so the HUD is watchable from the
+first step.
 
 Live: [lovemydocs.github.io/fanny](https://lovemydocs.github.io/fanny/)
 
 ```bash
 cd example && flutter run -d chrome
 ```
+
+## Versioning and support
+
+Fanny follows [semver](https://semver.org). From **1.0.0** the public API —
+`FlowRunnerPage`, the `UiDriver` host hooks, `UiFlowConfig`, `FannyAssets`,
+the `ui.*` action set and the flow JSON schema — is stable: new actions and
+parameters arrive in minor releases, and anything that would break an
+existing catalog waits for the next major. Every release is listed in the
+[changelog](CHANGELOG.md).
+
+It is not a side project we might drop: Fanny is the automation tool for
+our own production Flutter apps on iOS, Android and Web, so it keeps
+getting fixed as those apps move. Each release is tested against the
+current stable Flutter (minimum `3.32.0`).
+
+Found a bug, or a flow that cannot express what you need?
+[Open an issue](https://github.com/lovemydocs/fanny/issues) — a failing
+step's report (**Copy failure report** in the HUD) is usually all we need
+to reproduce it. Pull requests are welcome; see
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Try it
+
+The fastest way to judge Fanny is to watch it drive an app:
+
+1. Open the [live demo](https://lovemydocs.github.io/fanny/) and run
+   **Finish job** in Follow pace.
+2. Add the dependency and follow the [Quick start](#quick-start) — a first
+   flow in your own app takes about ten minutes.
+3. Tell us how it went in an
+   [issue](https://github.com/lovemydocs/fanny/issues). We read them.
 
 ## Learn more
 
@@ -590,3 +834,4 @@ cd example && flutter run -d chrome
 - [Example app](example/)
 - [Changelog](CHANGELOG.md)
 - [Issues](https://github.com/lovemydocs/fanny/issues)
+- [Contributing](CONTRIBUTING.md)

@@ -3,11 +3,11 @@
   "flows": [
     {
       "id": "audit_overflow",
-      "name": "Audit overflow (fails on purpose)",
+      "name": "Layout audit (overflow on purpose)",
       "layer": "ui",
       "domain": "quality",
       "excludeFromRunAll": true,
-      "description": "Breaks the Settings layout from the UI, then audits it. The failing audit step keeps going with continueOnFail so the run report shows the overflow, the screen outline and the frame. Excluded from Run All.",
+      "description": "Breaks the Settings layout from the UI. Flutter reports the overflow on the frame that step produces, so Fanny fails it with the framework error and continueOnFail keeps the run going. The last audit proves the fixed screen is clean. Excluded from Run All.",
       "steps": [
         {
           "id": "reset",
@@ -33,11 +33,12 @@
         },
         {
           "id": "break_layout",
-          "name": "Turn the broken layout on",
+          "name": "Turn the broken layout on (overflows)",
           "action": "ui.tap",
           "params": {
             "key": "brokenLayoutSwitch"
-          }
+          },
+          "continueOnFail": true
         },
         {
           "id": "wait_broken",
@@ -46,33 +47,8 @@
           "params": {
             "text": "Overflowing card 1",
             "timeoutSeconds": 10
-          }
-        },
-        {
-          "id": "audit_fail",
-          "name": "Audit (fails on purpose)",
-          "action": "ui.auditScreen",
-          "params": {
-            "failOnError": true
           },
           "continueOnFail": true
-        },
-        {
-          "id": "audit_report",
-          "name": "Audit again and count overflows",
-          "action": "ui.auditScreen",
-          "params": {
-            "failOnError": false
-          },
-          "extract": {
-            "overflows": "overflowCount"
-          },
-          "expect": [
-            {
-              "path": "overflowCount",
-              "min": 1
-            }
-          ]
         },
         {
           "id": "fix_layout",

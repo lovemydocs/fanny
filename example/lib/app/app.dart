@@ -36,7 +36,10 @@ class FannyExampleApp extends StatelessWidget {
                       onOpenFlows: openFlowRunner,
                     );
                   }
-                  return const AppShell();
+                  // Keyed by locale: a const AppShell would be the identical
+                  // widget after a language change and Flutter would skip
+                  // rebuilding the subtree.
+                  return AppShell(key: ValueKey('shell-$locale'));
                 },
               ),
             );

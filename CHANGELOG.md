@@ -1,3 +1,56 @@
+## 1.0.0
+
+First stable release. The public API (`FlowRunnerPage`, `UiDriver` host
+hooks, `UiFlowConfig`, `FannyAssets`, the JSON catalog schema) is what
+we run in production and is now covered by semver: breaking changes wait
+for 2.0.0.
+
+- Example reborn as a multi-screen **Field desk**: responsive shell
+  (rail / bottom bar), dashboard, board, job detail, schedule, inbox,
+  settings, and its own design system (`AppButton`, `AppCard`,
+  `AppDialog`, `AppLoader`, …).
+- The example now wires every host hook: `registerWidgetType` per button
+  variant, `buttonTapResolver`, `enabledTest`, `loaderTest`,
+  `iconResolver`, `UiTextResolver.lookup` (en / es),
+  `FannyTheme.apply(dialogBuilder:)`, `FannyAssets.extraCatalog` and
+  `UiFlowConfig.resetToHome`.
+- Eleven new flows cover `repeat` (times / whileVisible), `retry`,
+  `continueOnFail`, `alwaysRun`, `when.skipGroup`, `ui.auditScreen`,
+  `ui.swipe`, finders by `icon` / `l10n` / `label` / `below` /
+  `enabled`, and `$today` / `$timestamp` / `$steps[n]`.
+- Settings ships an **automation lab** (broken layout, flaky sync,
+  offline, host catalog) so failure paths are reproducible on demand.
+- Schema: `$schema` is accepted at the catalog root (the README asked
+  for a line the schema rejected), plus `l10n` and `failOnError`.
+- `ui.readText` and `ui.enterText` now resolve `l10n` keys like every other
+  finder-taking action. `ui.readText {"l10n": ...}` used to wait on an empty
+  finder and time out with `(unspecified)`.
+- Visibility: a hit that lands on an **ancestor** of the target is no longer
+  reported as `covered`. A large box whose content is centered (an empty
+  state, a card) could fail `visible: true` when the HUD happened to sit
+  over the centre probe point.
+- Example: the `add_job` fragment drags with
+  `repeat.whileVisible {key, withinKey: laneOpen}`, so a long-press the
+  browser swallows is retried instead of leaving the next step to fail.
+- The example opens in dark mode, and its app-bar action is now
+  **Run automations** (**Automations** on phone widths). `theme_tour`
+  sets light mode first, so tapping `darkModeSwitch` still turns dark
+  *on* whatever the app state, and its cleanup restores the dark default.
+- README: Quick start rewritten as five concrete integration steps for an
+  app you already have (register handlers, declare the asset folder, push
+  `FlowRunnerPage`, key the widgets, first flow) with a "what to wire
+  next" table, and `dependencies` vs `dev_dependencies` spelled out.
+  **Write a flow with a model** is now **Write a flow with an AI model**,
+  with the two-minute loop spelled out and the models it works with named
+  (any chat: Claude, ChatGPT, Gemini, Grok, Copilot, local).
+  **Why Fanny** rewritten, plus **At a glance** with a table of contents,
+  **What it does not do**, **Versioning and support**, and a
+  [CONTRIBUTING.md](CONTRIBUTING.md).
+- Example: the dashboard metric row forced an infinite height inside the
+  scroll view (`CrossAxisAlignment.stretch` with no bounded height); it is
+  wrapped in `IntrinsicHeight` now. `example/test/` covers the shell
+  layout at both widths.
+
 ## 0.5.43
 
 - `when.platform` (`ios` / `android` / `web`, …) to skip steps off-target.

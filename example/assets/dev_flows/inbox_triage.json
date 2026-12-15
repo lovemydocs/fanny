@@ -7,7 +7,7 @@
       "layer": "ui",
       "domain": "inbox",
       "mutates": true,
-      "description": "Archives every message by swiping the first row until none is left: repeat.whileVisible with a cap, driven by a shared semantics label.",
+      "description": "Archives every message by repeating one tap until no row is left: repeat.whileVisible with a cap, driven by a shared semantics label.",
       "steps": [
         {
           "id": "reset",
@@ -57,16 +57,15 @@
         },
         {
           "id": "archive_each",
-          "name": "Swipe messages away",
-          "action": "ui.swipe",
+          "name": "Archive every message",
+          "action": "ui.tap",
           "params": {
-            "label": "inboxMessage",
-            "index": 0,
-            "direction": "left"
+            "label": "archiveMessage",
+            "index": 0
           },
           "repeat": {
             "whileVisible": {
-              "label": "inboxMessage"
+              "label": "archiveMessage"
             },
             "max": 6
           }

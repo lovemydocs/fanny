@@ -105,7 +105,9 @@ class AppShell extends StatelessWidget {
           padding: const EdgeInsets.only(right: 12),
           child: AppButton(
             key: const ValueKey('flowsButton'),
-            label: t('action.flows'),
+            label: wide
+                ? t('action.runAutomations')
+                : t('action.runAutomationsShort'),
             iconName: 'flows',
             variant: AppButtonVariant.ghost,
             compact: true,

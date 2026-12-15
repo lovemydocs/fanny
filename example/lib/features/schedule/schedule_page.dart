@@ -133,6 +133,45 @@ class _SchedulePageState extends State<SchedulePage> {
             ),
           ),
           const SizedBox(height: AppTokens.gap),
+          ValueListenableBuilder<String?>(
+            valueListenable: AppState.bookedVisit,
+            builder: (context, booked, _) {
+              if (booked == null) {
+                return AppCard(
+                  child: Text(
+                    t('schedule.none'),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                );
+              }
+              return AppCard(
+                accented: true,
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.event_available_outlined,
+                      size: 18,
+                      color: theme.colorScheme.primary,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        booked,
+                        key: const ValueKey('visitLabel'),
+                        style: TextStyle(
+                          color: theme.colorScheme.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: AppTokens.gap),
           AppCard(
             title: t('schedule.title'),
             child: Column(
@@ -173,45 +212,6 @@ class _SchedulePageState extends State<SchedulePage> {
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: AppTokens.gap),
-          ValueListenableBuilder<String?>(
-            valueListenable: AppState.bookedVisit,
-            builder: (context, booked, _) {
-              if (booked == null) {
-                return AppCard(
-                  child: Text(
-                    t('schedule.none'),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                );
-              }
-              return AppCard(
-                accented: true,
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.event_available_outlined,
-                      size: 18,
-                      color: theme.colorScheme.primary,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        booked,
-                        key: const ValueKey('visitLabel'),
-                        style: TextStyle(
-                          color: theme.colorScheme.primary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
           ),
         ],
       ),

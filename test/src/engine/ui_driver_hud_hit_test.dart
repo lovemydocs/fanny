@@ -26,6 +26,52 @@ void main() {
 
     expect(visible, isFalse);
   });
+
+  testWidgets('a hit on an ancestor is not a cover', (tester) async {
+    await tester.pumpWidget(_transparentAreaHarness());
+    await tester.pump();
+
+    // Centre point sits under the HUD; the inset point lands on the card
+    // behind the keyed box, which is an ancestor, not something on top.
+    final visible = UiDriver.debugIsHitVisible(<String, dynamic>{
+      'key': 'emptyState',
+    });
+
+    expect(visible, isTrue);
+  });
+}
+
+/// A large keyed box whose content is centered, with Fanny's HUD over the
+/// lower half: the exact shape that used to report `covered`.
+Widget _transparentAreaHarness() {
+  return MaterialApp(
+    home: Scaffold(
+      body: Stack(
+        children: [
+          const Positioned.fill(
+            child: Material(
+              color: Colors.white,
+              child: KeyedSubtree(
+                key: Key('emptyState'),
+                child: Center(child: Text('Inbox zero')),
+              ),
+            ),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 280,
+            bottom: 0,
+            child: MetaData(
+              metaData: UiFlowConfig.hudHitTestToken,
+              behavior: HitTestBehavior.opaque,
+              child: const SizedBox.expand(),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 Widget _coverHarness({required bool hud}) {

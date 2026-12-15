@@ -92,7 +92,6 @@ class _BoardPageState extends State<BoardPage> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return ValueListenableBuilder<List<Job>>(
       valueListenable: AppState.catalog,
       builder: (context, open, _) {
@@ -100,136 +99,171 @@ class _BoardPageState extends State<BoardPage> {
           valueListenable: AppState.done,
           builder: (context, done, _) {
             final visibleOpen = _visibleOpen(open);
-            return SingleChildScrollView(
+            // No page-level scrolling on purpose: every control a flow drives
+            // (siteField, noteField, doneButton) stays on screen, so steps
+            // that do not scroll by themselves still find them.
+            return Padding(
               padding: AppTokens.pagePadding,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final wide = constraints.maxWidth >= 780;
+                  final lanes = _lanes(visibleOpen, done);
+                  final form = _form(context, done);
+                  if (wide) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _search(context),
+                        const SizedBox(height: AppTokens.gap),
+                        Expanded(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(flex: 3, child: lanes),
+                              const SizedBox(width: AppTokens.gap),
+                              SizedBox(
+                                width: 300,
+                                child: SingleChildScrollView(child: form),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    );
+                  }
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(
-                        child: AppField(
-                          fieldKey: 'searchField',
-                          label: t('field.search'),
-                          hint: t('field.searchHint'),
-                          controller: _searchController,
-                          textInputAction: TextInputAction.search,
-                          suffix: const Icon(Icons.search, size: 18),
-                        ),
-                      ),
-                      const SizedBox(width: AppTokens.gapSmall),
-                      AppButton(
-                        key: const ValueKey('siteButton'),
-                        label: t('action.site'),
-                        iconName: 'site',
-                        variant: AppButtonVariant.secondary,
-                        onPressed: openSitePage,
-                      ),
+                      _search(context),
+                      const SizedBox(height: AppTokens.gap),
+                      form,
+                      const SizedBox(height: AppTokens.gap),
+                      Expanded(child: lanes),
                     ],
-                  ),
-                  const SizedBox(height: AppTokens.gap),
-                  SizedBox(
-                    height: 320,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(
-                          child: _Lane(
-                            title: t('board.open'),
-                            count: visibleOpen.length,
-                            emptyHint: t('board.empty'),
-                            jobs: visibleOpen,
-                            listKey: const ValueKey('laneOpen'),
-                            onAccept: null,
-                          ),
-                        ),
-                        const SizedBox(width: AppTokens.gap),
-                        Expanded(
-                          child: _Lane(
-                            title: t('board.done'),
-                            count: done.length,
-                            emptyHint: t('board.doneEmpty'),
-                            jobs: done,
-                            accented: true,
-                            dropKey: const ValueKey('laneDone'),
-                            onAccept: AppState.markDone,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: AppTokens.gap),
-                  AppCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        AppSelect(
-                          fieldKey: 'siteField',
-                          label: t('field.site'),
-                          value: _site,
-                          options: sites,
-                          onChanged: (value) => setState(() => _site = value),
-                        ),
-                        const SizedBox(height: AppTokens.gapSmall),
-                        AppField(
-                          fieldKey: 'noteField',
-                          label: t('field.note'),
-                          controller: _noteController,
-                          textInputAction: TextInputAction.done,
-                        ),
-                        const SizedBox(height: AppTokens.gap),
-                        AppButton(
-                          key: const ValueKey('doneButton'),
-                          label: t('action.markDone'),
-                          iconName: 'done',
-                          expand: true,
-                          onPressed: done.isEmpty ? null : _onMarkDone,
-                        ),
-                        const SizedBox(height: AppTokens.gap),
-                        if (_doneLine != null)
-                          Container(
-                            key: const ValueKey('doneLabel'),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 10,
-                            ),
-                            decoration: BoxDecoration(
-                              color: theme.colorScheme.primary.withValues(
-                                alpha: 0.08,
-                              ),
-                              borderRadius: AppTokens.borderSmall,
-                              border: Border.all(
-                                color: theme.colorScheme.primary.withValues(
-                                  alpha: 0.35,
-                                ),
-                              ),
-                            ),
-                            child: Text(
-                              _doneLine!,
-                              style: TextStyle(
-                                color: theme.colorScheme.primary,
-                                fontWeight: FontWeight.w600,
-                                fontSize: 13,
-                              ),
-                            ),
-                          )
-                        else
-                          Text(
-                            t('board.nothingDone'),
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
+                  );
+                },
               ),
             );
           },
         );
       },
+    );
+  }
+
+  Widget _search(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: AppField(
+            fieldKey: 'searchField',
+            label: t('field.search'),
+            hint: t('field.searchHint'),
+            controller: _searchController,
+            textInputAction: TextInputAction.search,
+            suffix: const Icon(Icons.search, size: 18),
+          ),
+        ),
+        const SizedBox(width: AppTokens.gapSmall),
+        AppButton(
+          key: const ValueKey('siteButton'),
+          label: t('action.site'),
+          iconName: 'site',
+          variant: AppButtonVariant.secondary,
+          onPressed: openSitePage,
+        ),
+      ],
+    );
+  }
+
+  Widget _lanes(List<Job> visibleOpen, List<Job> done) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: _Lane(
+            title: t('board.open'),
+            count: visibleOpen.length,
+            emptyHint: t('board.empty'),
+            jobs: visibleOpen,
+            listKey: const ValueKey('laneOpen'),
+            onAccept: null,
+          ),
+        ),
+        const SizedBox(width: AppTokens.gap),
+        Expanded(
+          child: _Lane(
+            title: t('board.done'),
+            count: done.length,
+            emptyHint: t('board.doneEmpty'),
+            jobs: done,
+            accented: true,
+            dropKey: const ValueKey('laneDone'),
+            onAccept: AppState.markDone,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _form(BuildContext context, List<Job> done) {
+    final theme = Theme.of(context);
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AppSelect(
+            fieldKey: 'siteField',
+            label: t('field.site'),
+            value: _site,
+            options: sites,
+            onChanged: (value) => setState(() => _site = value),
+          ),
+          const SizedBox(height: AppTokens.gapSmall),
+          AppField(
+            fieldKey: 'noteField',
+            label: t('field.note'),
+            controller: _noteController,
+            textInputAction: TextInputAction.done,
+          ),
+          const SizedBox(height: AppTokens.gap),
+          AppButton(
+            key: const ValueKey('doneButton'),
+            label: t('action.markDone'),
+            iconName: 'done',
+            expand: true,
+            onPressed: done.isEmpty ? null : _onMarkDone,
+          ),
+          const SizedBox(height: AppTokens.gapSmall),
+          if (_doneLine != null)
+            Container(
+              key: const ValueKey('doneLabel'),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.primary.withValues(alpha: 0.08),
+                borderRadius: AppTokens.borderSmall,
+                border: Border.all(
+                  color: theme.colorScheme.primary.withValues(alpha: 0.35),
+                ),
+              ),
+              child: Text(
+                _doneLine!,
+                style: TextStyle(
+                  color: theme.colorScheme.primary,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                ),
+              ),
+            )
+          else
+            Text(
+              t('board.nothingDone'),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
