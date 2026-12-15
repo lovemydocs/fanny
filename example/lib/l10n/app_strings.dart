@@ -1,0 +1,212 @@
+import 'package:flutter/widgets.dart';
+
+/// Tiny in-memory localization table.
+///
+/// Fanny flows can target a control by its translation key instead of the
+/// visible string: `{"action": "ui.tap", "params": {"l10n": "action.flows"}}`.
+/// [main] wires [lookup] into `UiTextResolver.lookup`, so the same flow runs
+/// in every locale the app ships.
+abstract final class AppStrings {
+  /// Active locale code. The app rebuilds when this changes.
+  static final locale = ValueNotifier<String>('en');
+
+  static const supported = <String>['en', 'es'];
+
+  static const _en = <String, String>{
+    'app.title': 'Field desk',
+    'app.subtitle': 'Field service operations',
+    'nav.dashboard': 'Dashboard',
+    'nav.board': 'Board',
+    'nav.schedule': 'Schedule',
+    'nav.inbox': 'Inbox',
+    'nav.settings': 'Settings',
+    'action.flows': 'Flows',
+    'action.signIn': 'Sign in',
+    'action.signOut': 'Sign out',
+    'action.markDone': 'Mark done',
+    'action.confirm': 'Confirm',
+    'action.cancel': 'Cancel',
+    'action.refresh': 'Refresh',
+    'action.retry': 'Retry',
+    'action.complete': 'Complete job',
+    'action.addContact': 'Add contact',
+    'action.bookVisit': 'Book visit',
+    'action.archiveAll': 'Archive all',
+    'action.site': 'Site',
+    'action.star': 'Star job',
+    'field.email': 'Email',
+    'field.password': 'Password',
+    'field.search': 'Search',
+    'field.searchHint': 'Filter open jobs',
+    'field.note': 'Note',
+    'field.site': 'Site',
+    'field.contactName': 'Contact name',
+    'field.visitDate': 'Visit date',
+    'field.slot': 'Slot',
+    'field.reference': 'Reference',
+    'dashboard.today': 'Today',
+    'dashboard.open': 'Open',
+    'dashboard.done': 'Done',
+    'dashboard.overdue': 'Overdue',
+    'dashboard.recent': 'Recent jobs',
+    'dashboard.sync': 'Sync',
+    'dashboard.synced': 'All changes synced',
+    'dashboard.syncing': 'Syncing…',
+    'dashboard.syncFailed': 'Sync failed',
+    'dashboard.week': 'This week',
+    'board.open': 'Open',
+    'board.done': 'Done',
+    'board.empty': 'No open jobs',
+    'board.doneEmpty': 'Empty',
+    'board.nothingDone': 'Nothing marked done yet',
+    'board.confirmTitle': 'Mark done?',
+    'job.overview': 'Overview',
+    'job.parts': 'Parts',
+    'job.history': 'History',
+    'job.checklist': 'Checklist',
+    'job.photos': 'Photos',
+    'job.loading': 'Loading job…',
+    'job.completed': 'Job completed',
+    'job.offline': 'No connection',
+    'schedule.title': 'Schedule a visit',
+    'schedule.days': 'Next days',
+    'schedule.booked': 'Visit booked',
+    'schedule.none': 'No visit booked yet',
+    'inbox.title': 'Inbox',
+    'inbox.empty': 'Inbox zero',
+    'inbox.emptyHint': 'Swipe a message away or archive them all.',
+    'inbox.pending': 'pending',
+    'site.title': 'Site',
+    'site.noContacts': 'No contacts',
+    'site.lead': 'Lead',
+    'settings.title': 'Settings',
+    'settings.language': 'Language',
+    'settings.appearance': 'Appearance',
+    'settings.darkMode': 'Dark mode',
+    'settings.fannyPreset': 'Fanny HUD preset',
+    'settings.pace': 'Flow pace',
+    'settings.lab': 'Automation lab',
+    'settings.labHint': 'Switches the example flows toggle on purpose.',
+    'settings.brokenLayout': 'Broken layout',
+    'settings.brokenLayoutHint': 'Overflows this screen for ui.auditScreen.',
+    'settings.flakySync': 'Flaky sync',
+    'settings.flakySyncHint': 'app.flakySync fails twice, then succeeds.',
+    'settings.offline': 'Simulate offline',
+    'settings.offlineHint': 'Job detail and sync fail until you turn it off.',
+    'settings.hostCatalog': 'Host catalog',
+    'settings.hostCatalogHint': 'Adds host flows with a Host badge.',
+    'common.loading': 'Loading…',
+    'common.signedInAs': 'Signed in as',
+  };
+
+  static const _es = <String, String>{
+    'app.title': 'Mesa de campo',
+    'app.subtitle': 'Operaciones de servicio en campo',
+    'nav.dashboard': 'Panel',
+    'nav.board': 'Tablero',
+    'nav.schedule': 'Agenda',
+    'nav.inbox': 'Bandeja',
+    'nav.settings': 'Ajustes',
+    'action.flows': 'Flujos',
+    'action.signIn': 'Entrar',
+    'action.signOut': 'Salir',
+    'action.markDone': 'Marcar hecho',
+    'action.confirm': 'Confirmar',
+    'action.cancel': 'Cancelar',
+    'action.refresh': 'Actualizar',
+    'action.retry': 'Reintentar',
+    'action.complete': 'Completar trabajo',
+    'action.addContact': 'Añadir contacto',
+    'action.bookVisit': 'Reservar visita',
+    'action.archiveAll': 'Archivar todo',
+    'action.site': 'Sitio',
+    'action.star': 'Destacar trabajo',
+    'field.email': 'Correo',
+    'field.password': 'Contraseña',
+    'field.search': 'Buscar',
+    'field.searchHint': 'Filtrar trabajos abiertos',
+    'field.note': 'Nota',
+    'field.site': 'Sitio',
+    'field.contactName': 'Nombre del contacto',
+    'field.visitDate': 'Fecha de visita',
+    'field.slot': 'Franja',
+    'field.reference': 'Referencia',
+    'dashboard.today': 'Hoy',
+    'dashboard.open': 'Abiertos',
+    'dashboard.done': 'Hechos',
+    'dashboard.overdue': 'Vencidos',
+    'dashboard.recent': 'Trabajos recientes',
+    'dashboard.sync': 'Sincronizar',
+    'dashboard.synced': 'Todo sincronizado',
+    'dashboard.syncing': 'Sincronizando…',
+    'dashboard.syncFailed': 'Fallo al sincronizar',
+    'dashboard.week': 'Esta semana',
+    'board.open': 'Abiertos',
+    'board.done': 'Hechos',
+    'board.empty': 'Sin trabajos abiertos',
+    'board.doneEmpty': 'Vacío',
+    'board.nothingDone': 'Nada marcado como hecho',
+    'board.confirmTitle': '¿Marcar como hecho?',
+    'job.overview': 'Resumen',
+    'job.parts': 'Piezas',
+    'job.history': 'Historial',
+    'job.checklist': 'Lista de control',
+    'job.photos': 'Fotos',
+    'job.loading': 'Cargando trabajo…',
+    'job.completed': 'Trabajo completado',
+    'job.offline': 'Sin conexión',
+    'schedule.title': 'Programar una visita',
+    'schedule.days': 'Próximos días',
+    'schedule.booked': 'Visita reservada',
+    'schedule.none': 'Aún no hay visita reservada',
+    'inbox.title': 'Bandeja',
+    'inbox.empty': 'Bandeja a cero',
+    'inbox.emptyHint': 'Desliza un mensaje o archívalos todos.',
+    'inbox.pending': 'pendientes',
+    'site.title': 'Sitio',
+    'site.noContacts': 'Sin contactos',
+    'site.lead': 'Responsable',
+    'settings.title': 'Ajustes',
+    'settings.language': 'Idioma',
+    'settings.appearance': 'Apariencia',
+    'settings.darkMode': 'Modo oscuro',
+    'settings.fannyPreset': 'Preset del HUD',
+    'settings.pace': 'Ritmo de los flujos',
+    'settings.lab': 'Laboratorio',
+    'settings.labHint': 'Interruptores que los flujos del ejemplo usan a propósito.',
+    'settings.brokenLayout': 'Layout roto',
+    'settings.brokenLayoutHint': 'Provoca overflow para ui.auditScreen.',
+    'settings.flakySync': 'Sync inestable',
+    'settings.flakySyncHint': 'app.flakySync falla dos veces y luego funciona.',
+    'settings.offline': 'Simular sin conexión',
+    'settings.offlineHint': 'El detalle y el sync fallan hasta desactivarlo.',
+    'settings.hostCatalog': 'Catálogo del host',
+    'settings.hostCatalogHint': 'Añade flujos del host con el badge Host.',
+    'common.loading': 'Cargando…',
+    'common.signedInAs': 'Sesión de',
+  };
+
+  static const _tables = <String, Map<String, String>>{'en': _en, 'es': _es};
+
+  /// Translation for [key] in the active locale.
+  static String t(String key) => lookup(key);
+
+  /// Host lookup for `UiTextResolver.lookup`. Unknown keys throw so a flow
+  /// that mistypes a key fails with a clear message instead of a silent miss.
+  static String lookup(String key) {
+    final table = _tables[locale.value] ?? _en;
+    final value = table[key] ?? _en[key];
+    if (value == null) {
+      throw ArgumentError('Unknown l10n key "$key"');
+    }
+    return value;
+  }
+
+  static String labelFor(String code) => switch (code) {
+    'es' => 'Español',
+    _ => 'English',
+  };
+}
+
+/// Shorthand used across the example widgets.
+String t(String key) => AppStrings.t(key);

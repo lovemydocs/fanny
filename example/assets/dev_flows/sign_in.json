@@ -1,4 +1,5 @@
 {
+  "$schema": "https://raw.githubusercontent.com/lovemydocs/fanny/main/schema/fanny-flow.schema.json",
   "flows": [
     {
       "id": "sign_in",
@@ -6,7 +7,7 @@
       "layer": "ui",
       "domain": "auth",
       "hidden": true,
-      "description": "Enter demo credentials and wait for the Open lane.",
+      "description": "Enter demo credentials, open the Board tab and wait for the Open lane.",
       "steps": [
         {
           "id": "enter_email",
@@ -32,6 +33,24 @@
           "action": "ui.tap",
           "params": {
             "key": "signInButton"
+          }
+        },
+        {
+          "id": "wait_shell",
+          "name": "Wait for the shell",
+          "action": "ui.waitFor",
+          "params": {
+            "key": "navBoard",
+            "visible": true,
+            "timeoutSeconds": 15
+          }
+        },
+        {
+          "id": "open_board",
+          "name": "Open the Board tab",
+          "action": "ui.tap",
+          "params": {
+            "key": "navBoard"
           }
         },
         {

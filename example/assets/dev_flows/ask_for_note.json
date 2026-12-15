@@ -7,8 +7,22 @@
       "layer": "ui",
       "domain": "board",
       "excludeFromRunAll": true,
-      "description": "Ask the person for a note, type it into the field, then confirm.",
+      "description": "Reset, sign in, ask the person for a note, type it into the field, then confirm.",
       "steps": [
+        {
+          "id": "reset",
+          "name": "Reset board",
+          "action": "app.resetBoard",
+          "params": {}
+        },
+        {
+          "id": "sign_in",
+          "name": "Sign in",
+          "action": "ui.runFlow",
+          "params": {
+            "flowId": "sign_in"
+          }
+        },
         {
           "id": "ask_note",
           "name": "Ask for the note",

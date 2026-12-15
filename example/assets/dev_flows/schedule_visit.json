@@ -1,0 +1,145 @@
+{
+  "$schema": "https://raw.githubusercontent.com/lovemydocs/fanny/main/schema/fanny-flow.schema.json",
+  "flows": [
+    {
+      "id": "schedule_visit",
+      "name": "Schedule a visit",
+      "layer": "ui",
+      "domain": "schedule",
+      "mutates": true,
+      "description": "Books a visit two days out. Shows $today arithmetic in a finder and in typed text, $timestamp inside a string, and selectOption on a dropdown.",
+      "steps": [
+        {
+          "id": "reset",
+          "name": "Reset board",
+          "action": "app.resetBoard",
+          "params": {}
+        },
+        {
+          "id": "sign_in",
+          "name": "Sign in",
+          "action": "ui.runFlow",
+          "params": {
+            "flowId": "sign_in"
+          }
+        },
+        {
+          "id": "open_schedule",
+          "name": "Open Schedule",
+          "action": "ui.tap",
+          "params": {
+            "key": "navSchedule"
+          }
+        },
+        {
+          "id": "wait_strip",
+          "name": "Wait for the day strip",
+          "action": "ui.waitFor",
+          "params": {
+            "key": "dayStrip",
+            "visible": true,
+            "timeoutSeconds": 15
+          }
+        },
+        {
+          "id": "pick_day",
+          "name": "Tap the day two days out",
+          "action": "ui.tap",
+          "params": {
+            "text": "$today+2d",
+            "timeoutSeconds": 10
+          }
+        },
+        {
+          "id": "type_date",
+          "name": "Type the visit date",
+          "action": "ui.enterText",
+          "params": {
+            "key": "visitDateField",
+            "text": "$today+2d"
+          }
+        },
+        {
+          "id": "pick_slot",
+          "name": "Pick the afternoon slot",
+          "action": "ui.selectOption",
+          "params": {
+            "key": "visitSlotField",
+            "text": "Afternoon",
+            "timeoutSeconds": 15
+          }
+        },
+        {
+          "id": "type_reference",
+          "name": "Type a run reference",
+          "action": "ui.enterText",
+          "params": {
+            "key": "visitRefField",
+            "text": "FD-$timestamp"
+          }
+        },
+        {
+          "id": "hide_keyboard",
+          "name": "Hide keyboard",
+          "action": "ui.hideKeyboard",
+          "params": {},
+          "when": {
+            "platform": [
+              "ios",
+              "android"
+            ]
+          }
+        },
+        {
+          "id": "book",
+          "name": "Book the visit",
+          "action": "ui.tap",
+          "params": {
+            "key": "bookVisitButton"
+          }
+        },
+        {
+          "id": "wait_label",
+          "name": "Wait for the confirmation",
+          "action": "ui.waitFor",
+          "params": {
+            "key": "visitLabel",
+            "visible": true,
+            "timeoutSeconds": 15
+          }
+        },
+        {
+          "id": "read_label",
+          "name": "Read the confirmation",
+          "action": "ui.readText",
+          "params": {
+            "key": "visitLabel"
+          },
+          "extract": {
+            "visit": "text"
+          },
+          "expect": [
+            {
+              "path": "text",
+              "contains": "FD-"
+            }
+          ]
+        },
+        {
+          "id": "yesterday",
+          "name": "Stamp yesterday's day number",
+          "action": "app.stamp",
+          "params": {
+            "label": "$today-1d.day"
+          },
+          "expect": [
+            {
+              "path": "label",
+              "notEmpty": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

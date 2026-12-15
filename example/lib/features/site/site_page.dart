@@ -1,14 +1,21 @@
 import 'package:flutter/material.dart';
 
+import '../../design/design.dart';
+import '../../l10n/app_strings.dart';
+
 /// Site contacts. Add a contact; long-press a row to mark the site lead.
-class DoorPage extends StatefulWidget {
-  const DoorPage({super.key});
+///
+/// Keys here (`siteTitle`, `contactNameField`, `addContactButton`,
+/// `contactRow_*`, `leadBadge_*`) are what `check_in_guest` drives, including
+/// `ui.longPress`, `ui.back` and `ui.waitUntilGone`.
+class SitePage extends StatefulWidget {
+  const SitePage({super.key});
 
   @override
-  State<DoorPage> createState() => _DoorPageState();
+  State<SitePage> createState() => _SitePageState();
 }
 
-class _DoorPageState extends State<DoorPage> {
+class _SitePageState extends State<SitePage> {
   final _nameController = TextEditingController();
   final _contacts = <_Contact>[];
 
@@ -36,51 +43,60 @@ class _DoorPageState extends State<DoorPage> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final muted = theme.colorScheme.onSurfaceVariant;
     return Scaffold(
-      appBar: AppBar(title: const Text('Site', key: ValueKey('siteTitle'))),
+      appBar: AppBar(
+        title: Text(t('site.title'), key: const ValueKey('siteTitle')),
+      ),
       body: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        padding: AppTokens.pagePadding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TextField(
-              key: const ValueKey('contactNameField'),
-              controller: _nameController,
-              decoration: const InputDecoration(labelText: 'Contact name'),
-              textCapitalization: TextCapitalization.words,
-              textInputAction: TextInputAction.done,
-              onSubmitted: (_) => _addContact(),
+            AppCard(
+              title: t('action.addContact'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppField(
+                    fieldKey: 'contactNameField',
+                    label: t('field.contactName'),
+                    controller: _nameController,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => _addContact(),
+                  ),
+                  const SizedBox(height: AppTokens.gapSmall),
+                  AppButton(
+                    key: const ValueKey('addContactButton'),
+                    label: t('action.addContact'),
+                    iconName: 'add',
+                    expand: true,
+                    onPressed: _addContact,
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 10),
-            FilledButton(
-              key: const ValueKey('addContactButton'),
-              onPressed: _addContact,
-              child: const Text('Add contact'),
-            ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppTokens.gap),
             Expanded(
-              child: _contacts.isEmpty
-                  ? Center(
-                      child: Text(
-                        'No contacts',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: muted,
-                        ),
+              child: AppCard(
+                padding: EdgeInsets.zero,
+                child: _contacts.isEmpty
+                    ? AppEmptyState(
+                        title: t('site.noContacts'),
+                        iconName: 'site',
+                      )
+                    : ListView.separated(
+                        itemCount: _contacts.length,
+                        separatorBuilder: (_, __) => const Divider(height: 1),
+                        itemBuilder: (context, index) {
+                          final contact = _contacts[index];
+                          return _ContactRow(
+                            contact: contact,
+                            onLongPress: () => _toggleLead(index),
+                          );
+                        },
                       ),
-                    )
-                  : ListView.separated(
-                      itemCount: _contacts.length,
-                      separatorBuilder: (_, __) => const Divider(height: 1),
-                      itemBuilder: (context, index) {
-                        final contact = _contacts[index];
-                        return _ContactRow(
-                          contact: contact,
-                          onLongPress: () => _toggleLead(index),
-                        );
-                      },
-                    ),
+              ),
             ),
           ],
         ),
@@ -114,9 +130,24 @@ class _ContactRow extends StatelessWidget {
       key: ValueKey('contactRow_$slug'),
       onLongPress: onLongPress,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         child: Row(
           children: [
+            CircleAvatar(
+              radius: 14,
+              backgroundColor: theme.colorScheme.primary.withValues(
+                alpha: 0.12,
+              ),
+              child: Text(
+                contact.name.isEmpty ? '?' : contact.name[0].toUpperCase(),
+                style: TextStyle(
+                  color: theme.colorScheme.primary,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
             Expanded(
               child: Text(
                 contact.name,
@@ -127,12 +158,15 @@ class _ContactRow extends StatelessWidget {
               ),
             ),
             if (contact.isLead)
-              Text(
-                'Lead',
-                key: ValueKey('leadBadge_$slug'),
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: theme.colorScheme.onSurface,
-                  fontWeight: FontWeight.w600,
+              Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: Text(
+                  t('site.lead'),
+                  key: ValueKey('leadBadge_$slug'),
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: theme.colorScheme.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
           ],

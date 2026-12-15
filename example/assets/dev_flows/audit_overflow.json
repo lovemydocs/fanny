@@ -1,0 +1,121 @@
+{
+  "$schema": "https://raw.githubusercontent.com/lovemydocs/fanny/main/schema/fanny-flow.schema.json",
+  "flows": [
+    {
+      "id": "audit_overflow",
+      "name": "Audit overflow (fails on purpose)",
+      "layer": "ui",
+      "domain": "quality",
+      "excludeFromRunAll": true,
+      "description": "Breaks the Settings layout from the UI, then audits it. The failing audit step keeps going with continueOnFail so the run report shows the overflow, the screen outline and the frame. Excluded from Run All.",
+      "steps": [
+        {
+          "id": "reset",
+          "name": "Reset board",
+          "action": "app.resetBoard",
+          "params": {}
+        },
+        {
+          "id": "sign_in",
+          "name": "Sign in",
+          "action": "ui.runFlow",
+          "params": {
+            "flowId": "sign_in"
+          }
+        },
+        {
+          "id": "open_settings",
+          "name": "Open Settings",
+          "action": "ui.tap",
+          "params": {
+            "key": "navSettings"
+          }
+        },
+        {
+          "id": "break_layout",
+          "name": "Turn the broken layout on",
+          "action": "ui.tap",
+          "params": {
+            "key": "brokenLayoutSwitch"
+          }
+        },
+        {
+          "id": "wait_broken",
+          "name": "Wait for the overflowing row",
+          "action": "ui.waitFor",
+          "params": {
+            "text": "Overflowing card 1",
+            "timeoutSeconds": 10
+          }
+        },
+        {
+          "id": "audit_fail",
+          "name": "Audit (fails on purpose)",
+          "action": "ui.auditScreen",
+          "params": {
+            "failOnError": true
+          },
+          "continueOnFail": true
+        },
+        {
+          "id": "audit_report",
+          "name": "Audit again and count overflows",
+          "action": "ui.auditScreen",
+          "params": {
+            "failOnError": false
+          },
+          "extract": {
+            "overflows": "overflowCount"
+          },
+          "expect": [
+            {
+              "path": "overflowCount",
+              "min": 1
+            }
+          ]
+        },
+        {
+          "id": "fix_layout",
+          "name": "Turn the broken layout off",
+          "action": "ui.tap",
+          "params": {
+            "key": "brokenLayoutSwitch"
+          }
+        },
+        {
+          "id": "row_gone",
+          "name": "Wait until the row is gone",
+          "action": "ui.waitUntilGone",
+          "params": {
+            "text": "Overflowing card 1",
+            "timeoutSeconds": 10
+          }
+        },
+        {
+          "id": "audit_clean",
+          "name": "Audit the fixed screen",
+          "action": "ui.auditScreen",
+          "params": {
+            "failOnError": true
+          },
+          "expect": [
+            {
+              "path": "overflowCount",
+              "equals": 0
+            }
+          ]
+        },
+        {
+          "id": "cleanup",
+          "name": "Make sure the switch is off",
+          "action": "app.setLab",
+          "params": {
+            "flag": "brokenLayout",
+            "value": false
+          },
+          "alwaysRun": true
+        }
+      ]
+    }
+  ]
+}

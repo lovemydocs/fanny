@@ -1,0 +1,98 @@
+{
+  "$schema": "https://raw.githubusercontent.com/lovemydocs/fanny/main/schema/fanny-flow.schema.json",
+  "flows": [
+    {
+      "id": "i18n_switch",
+      "name": "Switch language",
+      "layer": "ui",
+      "domain": "i18n",
+      "description": "Switches the app to Spanish and keeps finding the same controls by their translation key (l10n), not by the visible string. The cleanup step restores English even if the run is stopped.",
+      "steps": [
+        {
+          "id": "reset",
+          "name": "Reset board",
+          "action": "app.resetBoard",
+          "params": {}
+        },
+        {
+          "id": "sign_in",
+          "name": "Sign in",
+          "action": "ui.runFlow",
+          "params": {
+            "flowId": "sign_in"
+          }
+        },
+        {
+          "id": "open_settings",
+          "name": "Open Settings",
+          "action": "ui.tap",
+          "params": {
+            "key": "navSettings"
+          }
+        },
+        {
+          "id": "to_spanish",
+          "name": "Switch to Spanish",
+          "action": "ui.tap",
+          "params": {
+            "key": "localeSpanish"
+          }
+        },
+        {
+          "id": "wait_spanish",
+          "name": "Wait for the translated tab",
+          "action": "ui.waitFor",
+          "params": {
+            "l10n": "nav.settings",
+            "visible": true,
+            "timeoutSeconds": 10
+          }
+        },
+        {
+          "id": "open_board",
+          "name": "Open the board by its label",
+          "action": "ui.tap",
+          "params": {
+            "l10n": "nav.board"
+          }
+        },
+        {
+          "id": "wait_mark_done",
+          "name": "Wait for the translated action",
+          "action": "ui.waitFor",
+          "params": {
+            "l10n": "action.markDone",
+            "visible": true,
+            "timeoutSeconds": 10
+          }
+        },
+        {
+          "id": "read_action",
+          "name": "Read the translated action",
+          "action": "ui.readText",
+          "params": {
+            "l10n": "action.markDone"
+          },
+          "extract": {
+            "label": "text"
+          },
+          "expect": [
+            {
+              "path": "text",
+              "notEmpty": true
+            }
+          ]
+        },
+        {
+          "id": "cleanup",
+          "name": "Restore English",
+          "action": "app.setLocale",
+          "params": {
+            "code": "en"
+          },
+          "alwaysRun": true
+        }
+      ]
+    }
+  ]
+}

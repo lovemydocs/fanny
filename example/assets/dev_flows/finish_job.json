@@ -1,4 +1,5 @@
 {
+  "$schema": "https://raw.githubusercontent.com/lovemydocs/fanny/main/schema/fanny-flow.schema.json",
   "flows": [
     {
       "id": "finish_job",
@@ -92,9 +93,9 @@
           "name": "Confirm mark done",
           "action": "ui.confirmDialog",
           "params": {
-            "dialogType": "AlertDialog",
-            "primaryType": "FilledButton",
-            "secondaryType": "TextButton",
+            "dialogType": "AppDialog",
+            "primaryType": "AppPrimaryButton",
+            "secondaryType": "AppSecondaryButton",
             "button": "primary",
             "timeoutSeconds": 15
           }
