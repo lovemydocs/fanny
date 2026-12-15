@@ -128,6 +128,18 @@ class InboxPage extends StatelessWidget {
                                             ],
                                           ),
                                         ),
+                                        AppIconButton(
+                                          key: ValueKey(
+                                            'archiveRow_${message.id}',
+                                          ),
+                                          iconName: 'archive',
+                                          tooltip: 'Archive',
+                                          semanticsLabel: 'archiveMessage',
+                                          onPressed: () =>
+                                              AppState.archiveMessage(
+                                                message.id,
+                                              ),
+                                        ),
                                       ],
                                     ),
                                   ),

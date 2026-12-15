@@ -56,6 +56,9 @@ class AppNavButton extends StatelessWidget {
   final bool compact;
   final String? badge;
 
+  /// Read by `UiDriver.buttonTapResolver`, like [AppButton.tapAction].
+  VoidCallback? get tapAction => onTap;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;

@@ -857,8 +857,9 @@ class UiDriver {
   }
 
   static Future<Map<String, dynamic>> readText(
-    Map<String, dynamic> params,
+    Map<String, dynamic> rawParams,
   ) async {
+    final params = UiTextResolver.resolveParams(rawParams);
     final wait = await _waitForElement(params);
     final element = wait.element;
     await _highlight(element, params: params);
@@ -899,8 +900,11 @@ class UiDriver {
         throw ArgumentError('text is required for ui.enterText');
       }
       // `text` is the value to type, not a finder. Matching it would wait until
-      // the field already shows that string.
-      final finderParams = Map<String, dynamic>.from(params)..remove('text');
+      // the field already shows that string. `l10n` is resolved after that
+      // removal, so it can still name the field by translation key.
+      final finderParams = UiTextResolver.resolveParams(
+        Map<String, dynamic>.from(params)..remove('text'),
+      );
       final wait = await _waitForElement(finderParams, requireVisible: true);
       var element = wait.element;
       await _ensureVisible(element);
@@ -2659,6 +2663,12 @@ class UiDriver {
   /// an inset top-left) must land on this render object or a descendant.
   /// Fanny HUD is test chrome. If its leaf absorbs the hit, the target is
   /// still treated as self: the rest of that path is overlay chrome.
+  ///
+  /// A hit that lands on an *ancestor* is not a cover: the target simply does
+  /// not absorb pointers at that point (a large box whose content is centered,
+  /// a tappable card around it). Only a front-most hit outside the target's
+  /// own subtree means something is drawn on top. Without this a HUD over one
+  /// probe point plus whitespace under the other reads as `covered`.
   static _HitOutcome _hitTestOutcome(Element element) {
     final box = element.renderObject;
     if (box is! RenderBox || !box.hasSize || box.size.isEmpty) {
@@ -2673,29 +2683,41 @@ class UiDriver {
       ),
     ];
     var sawOtherHit = false;
-    var sawHudOnly = false;
+    var sawUnobstructed = false;
     for (final local in points) {
       final global = box.localToGlobal(local);
       final hitResult = HitTestResult();
       WidgetsBinding.instance.hitTestInView(hitResult, global, viewId);
       if (_frontMostIsFannyHud(hitResult)) {
-        sawHudOnly = true;
+        sawUnobstructed = true;
         continue;
       }
-      var pointHasNonHud = false;
-      for (final entry in hitResult.path) {
-        final target = entry.target;
-        if (target is! RenderObject) continue;
-        if (_renderIsUnderFannyHud(target)) continue;
-        pointHasNonHud = true;
-        if (target == box) return _HitOutcome.self;
-        if (_isRenderDescendantOf(target, box)) return _HitOutcome.self;
+      final front = _frontMostNonHud(hitResult);
+      if (front == null) continue;
+      if (front == box || _isRenderDescendantOf(front, box)) {
+        return _HitOutcome.self;
       }
-      if (pointHasNonHud) sawOtherHit = true;
+      // Ancestor of the target: nothing is painted on top of it here.
+      if (_isRenderDescendantOf(box, front)) {
+        sawUnobstructed = true;
+        continue;
+      }
+      sawOtherHit = true;
     }
     if (sawOtherHit) return _HitOutcome.other;
-    if (sawHudOnly) return _HitOutcome.self;
+    if (sawUnobstructed) return _HitOutcome.self;
     return _HitOutcome.none;
+  }
+
+  /// Front-most render object in [hitResult] that is not Fanny HUD chrome.
+  static RenderObject? _frontMostNonHud(HitTestResult hitResult) {
+    for (final entry in hitResult.path) {
+      final target = entry.target;
+      if (target is! RenderObject) continue;
+      if (_renderIsUnderFannyHud(target)) continue;
+      return target;
+    }
+    return null;
   }
 
   static bool _isRenderDescendantOf(RenderObject node, RenderObject ancestor) {

@@ -40,10 +40,11 @@
         },
         {
           "id": "wait_spanish",
-          "name": "Wait for the translated tab",
+          "name": "Wait for the translated heading",
           "action": "ui.waitFor",
           "params": {
-            "l10n": "nav.settings",
+            "l10n": "settings.language",
+            "ignoreCase": true,
             "visible": true,
             "timeoutSeconds": 10
           }

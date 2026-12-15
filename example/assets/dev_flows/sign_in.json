@@ -40,7 +40,7 @@
           "name": "Wait for the shell",
           "action": "ui.waitFor",
           "params": {
-            "key": "navBoard",
+            "key": "flowsButton",
             "visible": true,
             "timeoutSeconds": 15
           }

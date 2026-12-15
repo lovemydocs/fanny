@@ -98,6 +98,16 @@
           ]
         },
         {
+          "id": "scroll_complete",
+          "name": "Scroll to the Complete button",
+          "action": "ui.scrollUntilVisible",
+          "params": {
+            "key": "completeButton",
+            "direction": "down",
+            "timeoutSeconds": 20
+          }
+        },
+        {
           "id": "wait_enabled",
           "name": "Wait until Complete is enabled",
           "action": "ui.waitFor",

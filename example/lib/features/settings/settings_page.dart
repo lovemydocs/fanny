@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:fanny/fanny.dart';
 import 'package:flutter/material.dart';
 
@@ -220,12 +218,12 @@ class _LabSwitch extends StatelessWidget {
   }
 }
 
-/// Deliberately overflowing row for `ui.auditScreen`.
+/// Deliberately overflowing row.
 ///
 /// Flutter reports "A RenderFlex overflowed…" once per render object, so the
-/// row is rebuilt under a fresh key every 700 ms while the lab switch is on.
-/// That way the audit step always lands inside a reporting window instead of
-/// depending on which frame first laid the row out.
+/// step that switches this on is the step Fanny fails with the framework
+/// error. Toggling the switch off and on again builds a new row and reports
+/// again, which is what `audit_overflow` relies on.
 class _BrokenLayoutBlock extends StatefulWidget {
   const _BrokenLayoutBlock();
 
@@ -234,31 +232,25 @@ class _BrokenLayoutBlock extends StatefulWidget {
 }
 
 class _BrokenLayoutBlockState extends State<_BrokenLayoutBlock> {
-  Timer? _timer;
-  int _tick = 0;
+  int _generation = 0;
 
   @override
   void initState() {
     super.initState();
     AppState.labBrokenLayout.addListener(_onToggle);
-    _onToggle();
   }
 
   @override
   void dispose() {
     AppState.labBrokenLayout.removeListener(_onToggle);
-    _timer?.cancel();
     super.dispose();
   }
 
   void _onToggle() {
-    _timer?.cancel();
-    if (AppState.labBrokenLayout.value) {
-      _timer = Timer.periodic(const Duration(milliseconds: 700), (_) {
-        if (mounted) setState(() => _tick++);
-      });
-    }
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    // A fresh key on every switch-on gives Flutter a new RenderFlex, so the
+    // overflow is reported again instead of only the very first time.
+    setState(() => _generation++);
   }
 
   @override
@@ -268,7 +260,7 @@ class _BrokenLayoutBlockState extends State<_BrokenLayoutBlock> {
     return Padding(
       padding: const EdgeInsets.only(top: AppTokens.gap),
       child: Row(
-        key: ValueKey('brokenRow_$_tick'),
+        key: ValueKey('brokenRow_$_generation'),
         children: [
           for (var i = 0; i < 5; i++)
             Container(

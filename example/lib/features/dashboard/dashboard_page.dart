@@ -142,15 +142,20 @@ class _DashboardPageState extends State<DashboardPage> {
                           ],
                         );
                       }
-                      return Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (var i = 0; i < tiles.length; i++) ...[
-                            Expanded(child: tiles[i]),
-                            if (i != tiles.length - 1)
-                              const SizedBox(width: AppTokens.gapSmall),
+                      // IntrinsicHeight: the page scrolls, so the Row has no
+                      // bounded height and `stretch` alone would force an
+                      // infinite height on the tiles.
+                      return IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (var i = 0; i < tiles.length; i++) ...[
+                              Expanded(child: tiles[i]),
+                              if (i != tiles.length - 1)
+                                const SizedBox(width: AppTokens.gapSmall),
+                            ],
                           ],
-                        ],
+                        ),
                       );
                     },
                   ),

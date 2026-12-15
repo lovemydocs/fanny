@@ -4,6 +4,7 @@ import 'package:fanny/fanny.dart';
 import 'package:flutter/material.dart';
 
 import 'app/app.dart';
+import 'app/app_nav.dart';
 import 'app/app_navigator.dart';
 import 'app/app_state.dart';
 import 'app/app_theme.dart';
@@ -123,7 +124,7 @@ void _registerAppHandlers() {
   registry.register('app.setLocale', (params) async {
     final code = params['code']?.toString() ?? 'en';
     if (!AppStrings.supported.contains(code)) {
-      throw ArgumentError('Unsupported locale "\$code"');
+      throw ArgumentError('Unsupported locale "$code"');
     }
     AppStrings.locale.value = code;
     await WidgetsBinding.instance.endOfFrame;
@@ -182,6 +183,10 @@ void _registerHostHooks() {
   UiDriver.registerWidgetType('AppCard', (widget) => widget is AppCard);
   UiDriver.registerWidgetType('AppChip', (widget) => widget is AppChip);
   UiDriver.registerWidgetType('AppField', (widget) => widget is AppField);
+  UiDriver.registerWidgetType(
+    'AppNavButton',
+    (widget) => widget is AppNavButton,
+  );
   UiDriver.dialogTypeNames.add('AppDialog');
 
   // Tap the component's own callback instead of a synthetic pointer.
@@ -227,6 +232,7 @@ VoidCallback? _appButtonTap(Element element) {
     final widget = current.widget;
     if (widget is AppButton) return widget.tapAction;
     if (widget is AppIconButton) return widget.tapAction;
+    if (widget is AppNavButton) return widget.tapAction;
     Element? parent;
     current.visitAncestorElements((ancestor) {
       parent = ancestor;
@@ -243,6 +249,7 @@ bool _appButtonEnabled(Element element) {
   final widget = element.widget;
   if (widget is AppButton) return widget.isEnabled;
   if (widget is AppIconButton) return widget.isEnabled;
+  if (widget is AppNavButton) return true;
   // Anything the design system does not own counts as actionable.
   return true;
 }

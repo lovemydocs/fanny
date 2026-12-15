@@ -6,7 +6,7 @@
       "name": "Dark mode and HUD preset",
       "layer": "ui",
       "domain": "theme",
-      "description": "Turns on dark mode, switches the Fanny HUD to its terminal preset, audits the dark layout, and restores both in one cleanup step.",
+      "description": "Starts from light mode on purpose, taps the real switch to go dark, switches the Fanny HUD to its terminal preset, audits both dark screens, and restores the app default in one cleanup step.",
       "steps": [
         {
           "id": "reset",
@@ -28,6 +28,15 @@
           "action": "ui.tap",
           "params": {
             "key": "navSettings"
+          }
+        },
+        {
+          "id": "start_light",
+          "name": "Start from light mode",
+          "action": "app.setTheme",
+          "params": {
+            "dark": false,
+            "preset": "paper"
           }
         },
         {
@@ -94,10 +103,10 @@
         },
         {
           "id": "cleanup",
-          "name": "Restore light mode and the paper preset",
+          "name": "Restore dark mode and the paper preset",
           "action": "app.setTheme",
           "params": {
-            "dark": false,
+            "dark": true,
             "preset": "paper"
           },
           "alwaysRun": true

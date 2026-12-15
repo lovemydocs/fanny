@@ -7,7 +7,7 @@
       "layer": "ui",
       "domain": "board",
       "hidden": true,
-      "description": "Scroll Open to a job and drag it into Done.",
+      "description": "Scroll Open to a job and drag it into Done. The drag repeats while the row is still in the Open lane, so a gesture the browser swallows is retried instead of failing the next step.",
       "steps": [
         {
           "id": "scroll",
@@ -22,7 +22,7 @@
         },
         {
           "id": "drag",
-          "name": "Drag job into Done",
+          "name": "Drag job into Done (while it stays in Open)",
           "action": "ui.drag",
           "params": {
             "fromKey": "$params.fromKey",
@@ -30,6 +30,13 @@
             "holdMs": 700,
             "placement": "center",
             "timeoutSeconds": 15
+          },
+          "repeat": {
+            "whileVisible": {
+              "key": "$params.fromKey",
+              "withinKey": "laneOpen"
+            },
+            "max": 3
           }
         },
         {

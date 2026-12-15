@@ -8,7 +8,8 @@ abstract final class AppState {
   /// When false, the root shows the login screen.
   static final signedIn = ValueNotifier<bool>(false);
 
-  static final darkMode = ValueNotifier<bool>(false);
+  /// The demo opens in dark mode; `darkModeSwitch` and `app.setTheme` flip it.
+  static final darkMode = ValueNotifier<bool>(true);
 
   /// Shell tab index. `app.goTo` and the nav destinations both write it.
   static final tab = ValueNotifier<int>(0);

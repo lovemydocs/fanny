@@ -66,12 +66,13 @@ class _LoginPageState extends State<LoginPage> {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final wide = constraints.maxWidth >= 880;
-            final form = Center(
+            final form = Align(
+              alignment: Alignment.topCenter,
               child: SingleChildScrollView(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 380),
                   child: Padding(
-                    padding: const EdgeInsets.all(24),
+                    padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
                     child: _form(context),
                   ),
                 ),
@@ -142,7 +143,7 @@ class _LoginPageState extends State<LoginPage> {
               ),
             ),
             AppButton(
-              label: t('action.flows'),
+              label: t('action.runAutomationsShort'),
               iconName: 'flows',
               variant: AppButtonVariant.ghost,
               compact: true,

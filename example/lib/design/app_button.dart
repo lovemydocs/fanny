@@ -121,10 +121,14 @@ class AppIconButton extends StatelessWidget {
     required this.tooltip,
     this.onPressed,
     this.selected = false,
+    this.semanticsLabel,
   });
 
   final String iconName;
   final String tooltip;
+
+  /// Stable label for `{"label": ...}` finders when [tooltip] is translated.
+  final String? semanticsLabel;
   final VoidCallback? onPressed;
   final bool selected;
 
@@ -139,7 +143,7 @@ class AppIconButton extends StatelessWidget {
     return Semantics(
       button: true,
       enabled: isEnabled,
-      label: tooltip,
+      label: semanticsLabel ?? tooltip,
       child: Tooltip(
         message: tooltip,
         child: Material(
