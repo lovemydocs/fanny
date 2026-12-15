@@ -50,6 +50,32 @@ automations** → **Run All**) and check the flows still pass.
 Pull requests should include a `CHANGELOG.md` entry under the unreleased
 heading, in the same voice as the existing lines.
 
+## Branches and releases
+
+We use a light Git Flow. The default branch is `develop`.
+
+- **`develop`** — integration for the next minor. Open feature branches
+  from here and send pull requests back to `develop`.
+- **`main`** — what is published. It only moves when a release or a
+  patch lands. Annotated tags `vX.Y.Z` on `main` trigger the pub.dev
+  publish workflow. Do not rewrite or move `v1.0.0`.
+- **`release/1.0`** — the 1.0 line, at the same commit as `v1.0.0`.
+  Patch releases (`1.0.x`) start here.
+- **`hotfix/**`** — urgent fixes against a published line when needed.
+
+Cutting the next minor (for example 1.1):
+
+1. Branch `release/1.1` from `develop`.
+2. Move `## Unreleased` into `## 1.1.0` in `CHANGELOG.md`, bump
+   `pubspec.yaml`, and refresh README cache-bust query params.
+3. Merge into `main`, tag `v1.1.0`, then merge `main` back into
+   `develop`.
+
+Patching 1.0.x:
+
+1. Commit on `release/1.0`.
+2. Merge into `main`, tag `v1.0.x`, then merge into `develop`.
+
 ## Code of conduct
 
 Be decent to each other. We moderate issues and pull requests on that

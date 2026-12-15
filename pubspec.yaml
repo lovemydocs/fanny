@@ -7,10 +7,10 @@ repository: https://github.com/lovemydocs/fanny
 issue_tracker: https://github.com/lovemydocs/fanny/issues
 homepage: https://github.com/lovemydocs/fanny
 topics:
+  - flutter
+  - dart
   - testing
-  - ui-test
-  - e2e
-  - integration-test
+  - ui-testing
   - automation
 screenshots:
   - description: HUD running Finish job on Field desk
