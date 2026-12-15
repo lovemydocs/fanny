@@ -1,5 +1,9 @@
 ## Unreleased
 
+## 1.0.1
+
+- README / pub.dev banner refreshed (phone HUD, flow JSON, cURL).
+
 ## 1.0.0
 
 First stable release. The public API (`FlowRunnerPage`, `UiDriver` host
