@@ -14,6 +14,9 @@
   <a href="https://pub.dev/packages/fanny">
     <img src="https://img.shields.io/pub/v/fanny.svg" alt="pub package" />
   </a>
+  <a href="https://github.com/lovemydocs/fanny/actions/workflows/ci.yml">
+    <img src="https://github.com/lovemydocs/fanny/actions/workflows/ci.yml/badge.svg" alt="CI" />
+  </a>
   <a href="https://pub.dev/packages/fanny/score">
     <img src="https://img.shields.io/pub/points/fanny" alt="pub points" />
   </a>
