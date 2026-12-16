@@ -1,4 +1,4 @@
-## Unreleased
+## 1.2.0
 
 - **`dart run fanny:fanny_lint` checks a catalog without starting the
   app.** Until now a bad flow only told you so at run time, and each
