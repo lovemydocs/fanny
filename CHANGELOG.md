@@ -24,6 +24,8 @@
   filtered list. The **Run All** summary exports just that batch.
 - Fixed a Flutter Web report crash caused by unstable flow hashes when
   steps contained map values.
+- Flow selection keeps its tap feedback, and runner actions and result
+  counts wrap instead of overflowing in narrow panes.
 - The example registers `exportRunFile` (`example/lib/export/`): a browser
   download on web, a temp file elsewhere, behind a conditional import so
   the web demo still builds.

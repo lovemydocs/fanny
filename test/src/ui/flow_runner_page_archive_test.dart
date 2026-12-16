@@ -181,8 +181,10 @@ void main() {
     );
     await tester.tap(find.text('Open Fanny'));
     final back = find.text('Back to app');
-    await _pumpUntilFound(tester, back);
-    _expectNoTypeError(tester);
+    final checkout = find.widgetWithText(ListTile, _flow.name);
+    await _pumpUntilFound(tester, checkout);
+    expect(checkout, findsOneWidget);
+    expect(tester.takeException(), isNull);
     expect(find.text('Fanny'), findsNothing);
     expect(tester.widget<IconButton>(_copyScreenButton).onPressed, isNotNull);
     expect(

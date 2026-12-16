@@ -474,7 +474,7 @@ class _FlowListPanelState extends State<FlowListPanel> {
                     final flow = entry.flow!;
                     final isSelected = flow.id == widget.selectedFlow?.id;
                     final included = _isIncluded(flow);
-                    return DecoratedBox(
+                    return Ink(
                       decoration: BoxDecoration(
                         color: isSelected
                             ? FannyPalette.blue.withValues(alpha: 0.06)
@@ -780,14 +780,16 @@ class _ResultSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
-      child: Row(
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           _ResultStat(
             count: passed,
             label: 'passed',
             color: FannyPalette.green,
           ),
-          const SizedBox(width: 12),
           _ResultStat(
             count: failed,
             label: 'failed',
@@ -795,7 +797,6 @@ class _ResultSummary extends StatelessWidget {
             selected: failedSelected,
             onTap: onFailedTap,
           ),
-          const SizedBox(width: 12),
           _ResultStat(
             count: blocked,
             label: 'blocked',

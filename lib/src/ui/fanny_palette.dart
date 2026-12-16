@@ -491,7 +491,7 @@ class FannyAction extends StatelessWidget {
                 Icon(icon, size: 16),
                 const SizedBox(width: 6),
               ],
-              label,
+              Flexible(child: label),
               if (showKeycap) ...[
                 const SizedBox(width: 8),
                 _Keycap(label: keycap!),
