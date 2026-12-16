@@ -1,0 +1,44 @@
+{
+  "$schema": "https://raw.githubusercontent.com/lovemydocs/fanny/main/schema/fanny-flow.schema.json",
+  "flows": [
+    {
+      "id": "cucumber_failure_demo",
+      "name": "Cucumber screenshots (fails on purpose)",
+      "layer": "ui",
+      "domain": "quality",
+      "excludeFromRunAll": true,
+      "description": "Tap Sign in with an empty email, then fail an assertion on purpose. Open the failed step to compare the login screen before and after validation, or export it with Cucumber.",
+      "steps": [
+        {
+          "id": "reset",
+          "name": "Reset to the login screen",
+          "action": "app.resetBoard",
+          "params": {}
+        },
+        {
+          "id": "clear_email",
+          "name": "Clear the email field",
+          "action": "ui.enterText",
+          "params": {
+            "key": "emailField",
+            "text": ""
+          }
+        },
+        {
+          "id": "tap_sign_in",
+          "name": "Tap Sign in and deliberately fail the assertion",
+          "action": "ui.tap",
+          "params": {
+            "key": "signInButton"
+          },
+          "expect": [
+            {
+              "path": "status",
+              "equals": "intentional-demo-failure"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

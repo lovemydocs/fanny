@@ -261,8 +261,8 @@ final class FlowStepWhen {
   @override
   int get hashCode => Object.hash(
     platforms == null ? null : Object.hashAll(platforms!),
-    visible == null ? null : Object.hashAll(visible!.entries),
-    notVisible == null ? null : Object.hashAll(notVisible!.entries),
+    visible == null ? null : _mapHash(visible!),
+    notVisible == null ? null : _mapHash(notVisible!),
     skipGroup,
     timeoutSeconds,
   );
@@ -347,7 +347,7 @@ final class FlowStepRepeat {
   @override
   int get hashCode => Object.hash(
     times,
-    whileVisible == null ? null : Object.hashAll(whileVisible!.entries),
+    whileVisible == null ? null : _mapHash(whileVisible!),
     max,
   );
 }
@@ -471,8 +471,8 @@ final class FlowStep {
     id,
     name,
     action,
-    Object.hashAll(params.entries),
-    Object.hashAll(extract.entries),
+    _mapHash(params),
+    _mapHash(extract),
     Object.hashAll(require),
     Object.hashAll(expect),
     continueOnFail,
@@ -523,3 +523,9 @@ extension FlowStepJson on FlowStep {
 }
 
 const Object _unset = Object();
+
+/// Order-independent like [mapEquals]. Hashing `map.entries` directly is
+/// unstable: [MapEntry] has identity hashCode and each walk makes new ones.
+int _mapHash(Map<String, Object?> map) => Object.hashAllUnordered(
+  map.entries.map((e) => Object.hash(e.key, e.value)),
+);

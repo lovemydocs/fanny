@@ -1,4 +1,40 @@
-## Unreleased
+## 1.1.0
+
+- **Back to app** leaves Fanny without copying anything. **Copy screen
+  outline** still copies the host screen's keys, text, and labels. Neither
+  action requires resetting a finished run.
+- **Cucumber Messages export.** `FlowCucumberReport.forRun` / `.forBatch`
+  render a run as Cucumber Messages NDJSON, with the `before` and `after`
+  PNGs of failed and blocked steps attached. Feed the file to the Cucumber
+  HTML Formatter to see the screen that actually appeared, without the
+  device. The clipboard reports are unchanged and still carry no payloads.
+- The example includes a manual flow that fails on purpose to demonstrate
+  before/after screenshots and Cucumber export.
+- **The run outlives the HUD.** `FlowRunArchive` keeps the last run (or
+  Run All batch) whichever way the HUD was dismissed. **Close** used to
+  tear down the overlay and take the run with it, which put the reports
+  out of reach exactly when someone wanted them; Fanny flow now re-opens
+  the archived run instead. Only the latest run is kept, screenshots
+  included — call `FlowRunArchive.clear()` to drop it.
+- The Fanny flow execution header gained **JUnit** and **Cucumber** links
+  beside the existing Copy and cURL ones, so the exports live on a surface
+  that persists rather than only on the HUD. It also exposes the JSON run
+  report.
+- **Export Cucumber (N)** exports flows with results in the current
+  filtered list. The **Run All** summary exports just that batch.
+- Fixed a Flutter Web report crash caused by unstable flow hashes when
+  steps contained map values.
+- The example registers `exportRunFile` (`example/lib/export/`): a browser
+  download on web, a temp file elsewhere, behind a conditional import so
+  the web demo still builds.
+- New optional host hook `UiFlowConfig.exportRunFile(fileName, bytes)`.
+  Fanny builds the bytes and never touches the file system, so the package
+  stays dependency-free; the host writes, shares or uploads. Cucumber
+  export in Fanny flow and the Run All summary appears only when the hook
+  is registered.
+- The HUD is focused on execution controls and **View results**; report
+  copying and Cucumber export are available from the persistent Fanny flow
+  results panel instead.
 
 ## 1.0.1
 
