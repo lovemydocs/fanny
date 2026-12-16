@@ -29,3 +29,10 @@ jobs:
         run: flutter analyze --no-fatal-infos
       - name: Run tests
         run: flutter test
+      - name: Check the prompt mirror is in sync
+        run: dart run tool/sync_flow_prompt.dart --check
+      - name: Lint the example catalogs through the CLI
+        working-directory: example
+        run: |
+          flutter pub get
+          dart run fanny:fanny_lint assets/dev_flows
