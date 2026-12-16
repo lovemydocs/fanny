@@ -22,6 +22,9 @@ class FlowHandlerRegistry {
 
   bool isRegistered(String action) => _handlers.containsKey(action);
 
+  /// Every registered action name, for `FlowCatalogLint.hostActions`.
+  Set<String> get registeredActions => _handlers.keys.toSet();
+
   AsyncHandler get(String action) {
     final handler = _handlers[action];
     if (handler == null) throw UnregisteredActionException(action);

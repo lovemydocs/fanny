@@ -7,9 +7,11 @@ library fanny;
 
 export 'src/cubit/flow_runner_cubit.dart';
 export 'src/cubit/flow_runner_state.dart';
+export 'src/engine/fanny_actions.dart';
 export 'src/engine/fanny_assets.dart';
 export 'src/engine/fanny_ui_handlers.dart';
 export 'src/engine/flow_catalog.dart';
+export 'src/engine/flow_catalog_lint.dart';
 export 'src/engine/flow_catalog_paste.dart';
 export 'src/engine/flow_recorder.dart';
 export 'src/engine/flow_execution_context.dart';
