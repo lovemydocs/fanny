@@ -1,3 +1,55 @@
+## Unreleased
+
+- **`dart run fanny:fanny_lint` checks a catalog without starting the
+  app.** Until now a bad flow only told you so at run time, and each
+  attempt cost a restart: an unregistered action surfaced when the catalog
+  loaded, an unknown `flowId` and a missing param only when the step ran,
+  and a finder that named nothing only in the HUD. The linter reports all
+  of those up front, plus the ones nothing used to report at all — a
+  `$vars` no step extracts, a `$params` the caller never passes, a
+  `ui.runFlow` cycle, a duplicate id, and a `direction` or `button` typo
+  that silently falls back to `down` or to the primary button. It exits
+  non-zero, so it drops into CI next to `flutter test`. The same checks
+  now run behind the HUD's **Paste**, which reports what it found instead
+  of accepting the catalog quietly.
+- **`skills/fanny-flow` writes a flow from the project.** A Claude Code
+  skill that fills in the blanks the README prompt asks a person to paste
+  by hand: it reads the app's `ValueKey`s (including the ones built from a
+  variable, which a quote-anchored grep misses), `registerWidgetType`
+  names, `app.*` handlers and hidden fragments out of the source, writes
+  the catalog and runs the linter before handing it back. It also pushes
+  the two things a recorded flow never has — an `expect` that asserts the
+  result, and `mutates` / `excludeFromRunAll` so the flow is safe in
+  **Run All** — and, after saying what it is about to change, offers to
+  add a `ValueKey` a control is missing or the `app.*` setup handler the
+  journey needs, rather than working around either in JSON.
+- **`dart run fanny:fanny_skill --install`** installs that skill into
+  `.claude/skills/`. It locates its own copy in the pub cache, so there is
+  no path to look up; run it without `--install` to see what the skill
+  does first.
+- **[`doc/ai-flow-examples.md`](doc/ai-flow-examples.md)** walks four
+  journeys against the example app end to end: the ask in plain words, the
+  harvest commands with their real output, the catalog that comes back,
+  and the linter's verdict — including a step that misses, the HUD report
+  that explains it, and the one param that fixes it. A test lints every
+  catalog the doc shows, so the examples cannot rot.
+- The README leads the AI section with the two routes side by side —
+  Claude Code in one command, or the prompt in any chat — instead of
+  mentioning the skill in a footnote after the prompt. The prompt itself
+  is unchanged and still works with any model.
+- `doc/ai-flow-prompt.md` is now the authoritative copy of that prompt.
+  The README embedded it twice; a test keeps the README block, the skill's
+  copy and the action list in step with `registerFannyUiHandlers`, so the
+  prompt can no longer tell a model about actions Fanny does not have.
+- The schema documents 15 params the runner already honoured —
+  `fromKey`, `toKey`, `placement`, `direction`, `dialogType`,
+  `primaryType`, `secondaryType`, `button`, `thanKey`, `flowId`,
+  `holdMs`, `settleMs`, `textIndex`, `scopeType` and
+  `ignoreWhileLoading` — so editors autocomplete the params that are
+  easiest to get wrong.
+- `FlowHandlerRegistry.registeredActions` exposes the registered action
+  names, and `fannyUiActions` names them as data for tooling.
+
 ## 1.1.0
 
 - **Back to app** leaves Fanny without copying anything. **Copy screen
