@@ -13,9 +13,18 @@ import 'data/job.dart';
 import 'data/jobs_repository.dart';
 import 'data/recording_client.dart';
 import 'design/design.dart';
+import 'export/run_export.dart';
 import 'l10n/app_strings.dart';
 
 void main() {
+  FlutterError.onError = (details) {
+    debugPrint('=== FANNY ERROR =======================================');
+    debugPrint('${details.exception}');
+    debugPrint('${details.stack}');
+    debugPrint('=== END FANNY ERROR ===================================');
+    FlutterError.presentError(details);
+  };
+
   registerFannyUiHandlers(FlowHandlerRegistry.instance);
   FlowTraffic.capture = exampleCurlCapture;
   _registerAppHandlers();
@@ -37,6 +46,13 @@ void main() {
       popToRoot();
       AppState.tab.value = 0;
       await WidgetsBinding.instance.endOfFrame;
+    },
+    // Fanny builds the Cucumber Messages bytes and hands them over; where
+    // the file goes is the host's call. Without this hook the HUD's
+    // Export Cucumber button and the Fanny flow link stay hidden.
+    exportRunFile: (fileName, bytes) async {
+      final destination = await saveRunFile(fileName, bytes);
+      debugPrint('Fanny run exported to $destination');
     },
   );
 
