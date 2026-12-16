@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/widgets.dart';
 import 'package:fanny/src/models/flow_definition.dart';
 
@@ -76,6 +78,13 @@ class UiFlowConfig {
   /// Opens Fanny flow again after the HUD is dismissed.
   static void Function(BuildContext context)? reopenFannyFlow;
 
+  /// Hands a finished run to the host as a file (Cucumber Messages NDJSON).
+  ///
+  /// Fanny builds the bytes and never touches the filesystem: the host
+  /// writes, shares or uploads them. When null, the HUD's export button
+  /// and the Run All export are hidden.
+  static Future<void> Function(String fileName, Uint8List bytes)? exportRunFile;
+
   static void configure({
     UiFlowPace? pace,
     Duration? waitTimeout,
@@ -84,6 +93,7 @@ class UiFlowConfig {
     Future<void> Function(BuildContext context)? leaveRunnerShell,
     Future<void> Function()? resetToHome,
     void Function(BuildContext context)? reopenFannyFlow,
+    Future<void> Function(String fileName, Uint8List bytes)? exportRunFile,
   }) {
     if (pace != null) {
       _defaultPace = pace;
@@ -106,6 +116,9 @@ class UiFlowConfig {
     }
     if (reopenFannyFlow != null) {
       UiFlowConfig.reopenFannyFlow = reopenFannyFlow;
+    }
+    if (exportRunFile != null) {
+      UiFlowConfig.exportRunFile = exportRunFile;
     }
   }
 

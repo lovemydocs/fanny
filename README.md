@@ -1,13 +1,14 @@
 <p align="center">
   <a href="https://github.com/lovemydocs/fanny">
-    <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny-banner.png?v=1.0.1" alt="Fanny" />
+    <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny-banner.png?v=1.1.0" alt="Fanny" />
   </a>
 </p>
 
 <p align="center">
   In-app JSON flow runner for Flutter. A small HUD drives the
   <strong>live</strong> widget tree — taps, text, dialogs, waits —
-  without a separate driver process.
+  without a separate driver process. Share what happened with
+  <a href="#cucumber-messages"><strong>Cucumber reports with screenshots</strong></a>.
 </p>
 
 <p align="center">
@@ -38,7 +39,7 @@
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny_demo.gif?v=1.0.1" alt="Fanny demo" />
+  <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny_demo.gif?v=1.1.0" alt="Fanny demo" />
 </p>
 
 ## At a glance
@@ -55,13 +56,19 @@
   dialogs and loaders, not just Material ones.
 - **UI and app/API steps in one flow**: `ui.tap` next to your own
   `app.seedInbox`, sharing extracted values.
+- **Cucumber reports for QA and bug triage**: export one flow or a batch
+  with step results and screenshots of failures. Review it as HTML without
+  the original device or another run.
+  [Export a report](#export-one-flow-or-a-batch) ·
+  [Try the failure demo](#try-an-intentional-failure).
 - **One dependency: the Flutter SDK.** No code generation, no test target.
 
 **Contents** — [Why Fanny](#why-fanny) · [Install](#install) ·
 [Quick start](#quick-start) · [Write a flow with an AI model](#write-a-flow-with-an-ai-model) ·
 [Record a flow](#record-a-flow) · [UI actions](#ui-actions) ·
 [Find widgets](#find-widgets) · [Assertions](#assertions) ·
-[Evidence](#evidence) · [Interpolation](#parameter-interpolation) ·
+[Evidence](#evidence) · [Cucumber reports](#cucumber-messages) ·
+[Interpolation](#parameter-interpolation) ·
 [Host hooks](#host-hooks) · [What it does not do](#what-it-does-not-do) ·
 [Example](#example) · [Versioning and support](#versioning-and-support)
 
@@ -89,6 +96,12 @@ developers and QA as they work, and a release manager or a product owner
 who just wants to open a build and watch the flow go through, which is
 often all the checking a release needs.
 
+The results should be just as easy to share as the flow is to run. If QA
+sees a checkout failure on a device a developer doesn't have, a
+[Cucumber report](#cucumber-messages) can show which step failed, what came
+before it, and what was actually on screen. The developer can open the
+HTML report from the bug ticket without reproducing the failure first.
+
 None of this replaces a gated CI pipeline, and it is not meant to. Those
 tools are good at what they do, and they stay in our pipelines.
 Fanny covers the other half of the job — the part where you need a flow
@@ -113,7 +126,7 @@ Fanny, our team's QA engineer.
 
 ```yaml
 dependencies:
-  fanny: ^1.0.1
+  fanny: ^1.1.0
 ```
 
 It belongs in `dependencies`, not `dev_dependencies`: the runner is a page
@@ -192,8 +205,10 @@ FilledButton(key: const ValueKey('signInButton'), …)
 
 You do not have to key everything up front — key the screen you are
 automating now. With that screen in front of you, open Fanny and tap
-**Screen**: it copies every key, text, and label currently on it, ready to
-paste into a flow or into the model prompt below.
+**Copy screen outline**: it copies every key, text, and label currently on
+it, ready to paste into a flow or into the model prompt below. To leave
+Fanny without copying, choose **Back to app**. Both
+actions remain available after a flow finishes.
 
 ### 5. Write the first flow
 
@@ -362,7 +377,7 @@ reply.
 The loop takes about two minutes:
 
 1. With the app on the screen you care about, open Fanny and tap
-   **Screen**. It copies every key, text and label on that screen.
+   **Copy screen outline**. It copies every key, text and label on that screen.
 2. Paste the prompt below into the chat, fill the blanks with what you
    just copied, and say what the flow should do.
 3. Save the JSON under `assets/dev_flows/` and run it — or skip the file
@@ -670,8 +685,101 @@ Both use the same rule shape (`path`, `equals`, `notEmpty`, `min`,
 Each UI step stores a small PNG of the live frame. Open a finished step
 (or a failure) to see those frames; failures also include a **Screen**
 outline (keys, texts, labels). The live HUD does not show a filmstrip.
-**Copy run report** pastes a JSON summary of the run (no PNG payloads).
-**Copy JUnit** pastes the same run as JUnit XML for a QA archive.
+In Fanny flow, the execution header provides **JSON** (run summary, no
+screenshots), **JUnit**, and—when a host export hook is registered—
+**Cucumber**.
+
+## Cucumber Messages
+
+**Use Cucumber when a pass/fail result isn't enough.** For example, "the
+payment screen never appeared" tells the developer what was missing. A
+screenshot showing a sign-in prompt instead tells them what to investigate.
+Use JSON for a quick text summary or JUnit for tools that consume XML test
+results. Use Cucumber to share step results, failure messages, and
+screenshots in one report.
+
+Fanny exports [Cucumber Messages](https://github.com/cucumber/messages) as
+`.ndjson`. It generates one feature and scenario per flow and includes
+the available before/after PNGs for **failed or blocked** steps. Passing
+steps' screenshots stay out of the export. The report describes the
+original Fanny run; you do not need to write Gherkin or rerun anything in
+Cucumber.
+
+### Export one flow or a batch
+
+| What to export | Where to find it |
+| --- | --- |
+| One flow | In the finished HUD, open **View results**, then choose **Cucumber** in the flow's execution header. |
+| Flows with results in the current list | Use **Export Cucumber (N)** below the flow list. It respects the active filters, not the **Run All** checkboxes. |
+| The batch you just ran | Choose **Export Cucumber** in the **Run All** summary. |
+
+Closing the HUD does not discard the result. `FlowRunArchive` keeps the
+latest run or UI batch in memory, screenshots included, so you can reopen
+Fanny flow and export it. Save the report before another run replaces it;
+`FlowRunArchive.clear()` also drops it.
+
+### Enable export in your app
+
+Register `UiFlowConfig.exportRunFile` to show the Cucumber actions. The
+host decides where the file goes: disk, share sheet, or an upload. Without
+the hook, **JSON**, **JUnit**, and the other clipboard reports still work.
+
+```dart
+UiFlowConfig.configure(
+  exportRunFile: (fileName, bytes) async {
+    final file = File('${Directory.systemTemp.path}/$fileName');
+    await file.writeAsBytes(bytes);
+    await Share.shareXFiles([XFile(file.path)]);
+  },
+);
+```
+
+`FlowCucumberReport.forRun` and `.forBatch` are also public for hosts
+that want to generate the NDJSON programmatically.
+
+### Read the report in a browser
+
+With Node.js 22 or later, run this once in a scratch directory to install
+the [Cucumber HTML Formatter](https://github.com/cucumber/html-formatter)
+and its NDJSON reader:
+
+```sh
+npm install @cucumber/html-formatter@25.0.1 @cucumber/message-streams@5.0.1
+```
+
+From the same directory, replace `your-run.ndjson` with the exported file
+path, then open `report.html` in a browser:
+
+```sh
+node --input-type=module -e '
+import { pipeline } from "node:stream/promises";
+import { NdjsonToMessageStream } from "@cucumber/message-streams";
+import { CucumberHtmlStream } from "@cucumber/html-formatter";
+
+await pipeline(process.stdin, new NdjsonToMessageStream(),
+  new CucumberHtmlStream(), process.stdout);
+' < "your-run.ndjson" > report.html
+```
+
+Conversion is local. Both files can contain screenshots with app data,
+so review them before attaching either file to a public issue.
+
+### Try an intentional failure
+
+The example wires this hook in
+[`example/lib/export/`](example/lib/export/): web downloads the file in
+the browser; device builds write it to a temp file.
+
+1. Open **Run automations** in the example and select
+   [**Cucumber screenshots (fails on purpose)**](example/assets/dev_flows/cucumber_failure_demo.json)
+   in the **Quality** domain. Run it in **Follow** pace.
+2. The flow taps **Sign in** with an empty email and deliberately fails an
+   assertion. Choose **View results** and open the failed step to compare
+   the login screen before and after the validation message.
+3. Choose **Cucumber** to export the NDJSON, then convert it to HTML to
+   see the screenshots attached to the failed step.
+
+The flow is marked **Manual** so the default, unfiltered **Run All** skips it.
 
 ## Parameter interpolation
 
@@ -758,9 +866,9 @@ are on a roadmap to change:
 - **More than one app.** No app switching, no deep-link journeys that leave
   the build and come back.
 - **Gated CI.** A flow starts from the HUD in a running build, so it is not
-  a pipeline gate. You can archive a run (**Copy JUnit**, **Copy run
-  report**), but keep `integration_test`, Patrol or Maestro for the gate
-  itself.
+  a pipeline gate. You can archive a run (**JSON** report, **JUnit**, or
+  a Cucumber Messages export), but keep `integration_test`,
+  Patrol or Maestro for the gate itself.
 - **Layout audits in release builds.** `ui.auditScreen` listens for the
   framework's overflow errors, and Flutter only reports those in debug.
 - **Video.** Evidence is a small PNG per step plus the screen outline, not
@@ -788,10 +896,10 @@ cleanup, `when.platform` / `when.visible` / `skipGroup`,
 `{"enabled": true}`, and `$today+2d` / `$timestamp` / `$steps[n]`.
 
 Settings has an **automation lab** (broken layout, flaky sync, offline,
-host catalog) so the failure paths are reproducible on demand. **Run
-All** skips the two flows that need a person or fail on purpose. The app
-opens in dark mode and in Follow pace, so the HUD is watchable from the
-first step.
+host catalog) so the failure paths are reproducible on demand. The
+default, unfiltered **Run All** skips flows marked **Manual**, including
+the [Cucumber screenshots demo](#try-an-intentional-failure). The app opens
+in dark mode and in Follow pace, so the HUD is watchable from the first step.
 
 Live: [lovemydocs.github.io/fanny](https://lovemydocs.github.io/fanny/)
 

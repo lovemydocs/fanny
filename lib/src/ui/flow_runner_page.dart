@@ -9,15 +9,19 @@ import 'package:fanny/src/cubit/flow_runner_state.dart';
 import 'package:fanny/src/engine/fanny_assets.dart';
 import 'package:fanny/src/engine/flow_catalog.dart';
 import 'package:fanny/src/engine/flow_catalog_paste.dart';
+import 'package:fanny/src/engine/flow_recorder.dart';
 import 'package:fanny/src/engine/flow_step_expander.dart';
 import 'package:fanny/src/engine/ui_flow_config.dart';
 import 'package:fanny/src/models/flow_definition.dart';
 import 'package:fanny/src/models/step_outcome.dart';
 import 'package:fanny/src/models/step_result.dart';
+import 'package:fanny/src/ui/flow_cucumber_report.dart';
+import 'package:fanny/src/ui/flow_run_archive.dart';
 import 'package:fanny/src/ui/flow_execution_panel.dart';
 import 'package:fanny/src/ui/flow_failure_report.dart';
 import 'package:fanny/src/ui/flow_list_panel.dart';
 import 'package:fanny/src/ui/human_prompt.dart';
+import 'package:fanny/src/ui/step_presentation.dart';
 import 'package:fanny/src/ui/ui_flow_handoff.dart';
 import 'package:fanny/src/ui/ui_flow_launcher.dart';
 
@@ -48,10 +52,13 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
   int? _runAllCurrentIndex;
   int? _runAllTotal;
   final Map<String, FlowRunnerState> _flowStateById = {};
+  bool _exportingCucumber = false;
+  bool _hostActionInProgress = false;
 
   FlowRunnerState? _adoptOnCreate;
   FlowRunnerCubit? _cubit;
   int _appliedGeneration = -1;
+  int _appliedArchive = -1;
 
   @override
   void initState() {
@@ -59,6 +66,7 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
     _loadFlows = _loadAllFlows();
     _applyHandoff();
     UiFlowHandoff.generation.addListener(_onHandoff);
+    FlowRunArchive.generation.addListener(_onHandoff);
     final screenNotice = UiFlowLauncher.pendingScreenNotice;
     if (screenNotice != null) {
       UiFlowLauncher.pendingScreenNotice = null;
@@ -72,6 +80,7 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
   @override
   void dispose() {
     UiFlowHandoff.generation.removeListener(_onHandoff);
+    FlowRunArchive.generation.removeListener(_onHandoff);
     final cubit = _cubit;
     if (cubit != null) {
       cubit.removeListener(_onCubitState);
@@ -129,8 +138,12 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
 
   void _applyHandoff() {
     final generation = UiFlowHandoff.generation.value;
-    if (_appliedGeneration == generation) return;
+    final archived = FlowRunArchive.generation.value;
+    if (_appliedGeneration == generation && _appliedArchive == archived) {
+      return;
+    }
     _appliedGeneration = generation;
+    _appliedArchive = archived;
 
     final batch = UiFlowHandoff.pendingBatch;
     final showSummary = UiFlowHandoff.showBatchSummary;
@@ -155,10 +168,24 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
       _selectedFlow = flow;
       _flowStateById[flow.id] = pending;
       _adoptOnCreate = pending;
-    } else {
-      _selectedFlow = null;
-      _adoptOnCreate = null;
+      return;
     }
+
+    // Dismissed with Close, so nothing was handed off, but the archive kept
+    // the run: re-open it here so its reports stay reachable.
+    if (!FlowRunArchive.isEmpty) {
+      _flowStateById.addAll(FlowRunArchive.runs);
+      final archived = FlowRunArchive.single;
+      final archivedFlow = archived == null
+          ? null
+          : flowFromRunnerState(archived);
+      _selectedFlow = archivedFlow;
+      _adoptOnCreate = archivedFlow == null ? null : archived;
+      return;
+    }
+
+    _selectedFlow = null;
+    _adoptOnCreate = null;
   }
 
   void _scheduleBatchSummary(
@@ -570,7 +597,16 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
 
   bool _canPaste(FlowRunnerCubit cubit) => _canRecord(cubit);
 
-  bool _canCopyScreen(FlowRunnerCubit cubit) => _canRecord(cubit);
+  bool _canUseHostScreen(FlowRunnerCubit cubit) {
+    final state = cubit.state;
+    return !_hostActionInProgress &&
+        !_isRunningAllFlows &&
+        !UiFlowLauncher.isActive &&
+        !UiFlowLauncher.isRecording &&
+        !FlowRecorder.isActive &&
+        state is! FlowRunnerStateRunning &&
+        state is! FlowRunnerStateStepCompleted;
+  }
 
   Future<void> _startRecording() async {
     if (!_canRecord(_ensureCubit())) return;
@@ -579,12 +615,24 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
     await UiFlowLauncher.startRecording(context: context);
   }
 
-  Future<void> _copyScreenOutline() async {
-    if (!_canCopyScreen(_ensureCubit())) return;
-    if (!mounted) return;
-    final notice = await UiFlowLauncher.copyScreenOutline(context: context);
-    if (!mounted) return;
-    showFannyNotice(context, title: notice);
+  Future<void> _useHostScreen({required bool copyOutline}) async {
+    if (!mounted || !_canUseHostScreen(_ensureCubit())) return;
+    setState(() => _hostActionInProgress = true);
+    try {
+      if (copyOutline) {
+        final notice = await UiFlowLauncher.copyScreenOutline(context: context);
+        if (mounted) showFannyNotice(context, title: notice);
+      } else {
+        final leave = UiFlowConfig.leaveRunnerShell;
+        if (leave != null) {
+          await leave(context);
+        } else {
+          await Navigator.of(context).maybePop();
+        }
+      }
+    } finally {
+      if (mounted) setState(() => _hostActionInProgress = false);
+    }
   }
 
   Future<void> _pasteCatalog() async {
@@ -763,47 +811,67 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
     );
   }
 
-  Widget _buildListHeader({required bool showBack}) {
+  Widget _buildListHeader() {
     final cubit = _ensureCubit();
     return Material(
       color: FannyPalette.paper,
       child: SafeArea(
         bottom: false,
         child: Padding(
-          padding: EdgeInsets.fromLTRB(showBack ? 4 : 12, 4, 8, 4),
+          padding: const EdgeInsets.fromLTRB(12, 4, 8, 4),
           child: ListenableBuilder(
             listenable: cubit,
             builder: (context, _) {
-              final canRecord = _canRecord(cubit);
-              final canPaste = _canPaste(cubit);
-              final canScreen = _canCopyScreen(cubit);
+              final canRecord = !_hostActionInProgress && _canRecord(cubit);
+              final canPaste = !_hostActionInProgress && _canPaste(cubit);
+              final hasHost =
+                  UiFlowConfig.leaveRunnerShell != null ||
+                  Navigator.canPop(context);
+              final canUseHost = hasHost && _canUseHostScreen(cubit);
               return Row(
                 children: [
-                  if (showBack)
-                    IconButton(
-                      tooltip: 'Back',
-                      onPressed: () => Navigator.of(context).maybePop(),
-                      icon: Icon(
-                        Icons.arrow_back,
-                        size: 18,
-                        color: FannyPalette.ink,
-                      ),
-                    ),
                   Expanded(
-                    child: Text(
-                      'Fanny',
-                      style: FannyStyles.title.copyWith(
-                        color: FannyPalette.ink,
-                      ),
+                    child: Row(
+                      children: [
+                        if (hasHost) ...[
+                          Flexible(
+                            child: Tooltip(
+                              message: 'Back to app',
+                              excludeFromSemantics: true,
+                              child: TextButton.icon(
+                                onPressed: canUseHost
+                                    ? () => _useHostScreen(copyOutline: false)
+                                    : null,
+                                style: TextButton.styleFrom(
+                                  foregroundColor: FannyPalette.blue,
+                                  disabledForegroundColor: FannyPalette.muted,
+                                  textStyle: FannyStyles.captionStrong,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                  ),
+                                ),
+                                icon: const Icon(Icons.chevron_left, size: 16),
+                                label: const Text(
+                                  'Back to app',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Screen',
-                    onPressed: canScreen ? _copyScreenOutline : null,
+                    tooltip: 'Copy screen outline',
+                    onPressed: canUseHost
+                        ? () => _useHostScreen(copyOutline: true)
+                        : null,
                     icon: Icon(
                       Icons.screenshot_monitor_outlined,
                       size: 18,
-                      color: canScreen ? FannyPalette.ink : FannyPalette.muted,
+                      color: canUseHost ? FannyPalette.ink : FannyPalette.muted,
                     ),
                   ),
                   IconButton(
@@ -833,6 +901,30 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
     );
   }
 
+  Future<void> _exportCucumber(List<FlowDefinition> flows) async {
+    if (UiFlowConfig.exportRunFile == null || _exportingCucumber) return;
+    final runs = <FlowDefinition, FlowRunnerState>{};
+    for (final flow in flows) {
+      final state = _flowStateById[flow.id];
+      if (state != null && state is! FlowRunnerStateIdle) {
+        runs[flow] = state;
+      }
+    }
+    final report = FlowCucumberReport.forBatch(runs);
+    if (report == null) return;
+
+    setState(() => _exportingCucumber = true);
+    try {
+      await exportRunFileToHost(
+        context,
+        fileName: FlowCucumberReport.batchFileName(),
+        contents: report,
+      );
+    } finally {
+      if (mounted) setState(() => _exportingCucumber = false);
+    }
+  }
+
   Widget _buildWideBody(BuildContext context, List<FlowDefinition> flows) {
     return Row(
       children: [
@@ -840,7 +932,7 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
           width: 360,
           child: Column(
             children: [
-              _buildListHeader(showBack: false),
+              _buildListHeader(),
               Divider(height: 1, color: FannyPalette.line),
               Expanded(child: _buildFlowList(context, flows)),
             ],
@@ -878,7 +970,7 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
 
     return Column(
       children: [
-        _buildListHeader(showBack: true),
+        _buildListHeader(),
         Divider(height: 1, color: FannyPalette.line),
         Expanded(child: _buildFlowList(context, flows)),
       ],
@@ -906,9 +998,13 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
         failed,
         FlowRunnerScope.read(context),
       ),
+      onExportCucumber: UiFlowConfig.exportRunFile == null
+          ? null
+          : _exportCucumber,
       onResetAllData: () => _confirmAndResetAll(FlowRunnerScope.read(context)),
       isRunningAllFlows: _isRunningAllFlows,
       hasAnyFlowData: _flowStateById.isNotEmpty,
+      isExportingCucumber: _exportingCucumber,
     );
   }
 
@@ -1273,7 +1369,69 @@ class _RunAllSummaryBody extends StatelessWidget {
             ),
           ),
         ],
+        _CucumberExportAction(results: results),
       ],
+    );
+  }
+}
+
+/// Writes the whole Run All batch as one Cucumber Messages file.
+///
+/// Lives in the dialog body rather than as a dialog button: [FannyDialog]
+/// offers only primary and secondary slots, and hosts can replace the whole
+/// dialog via [FannyTheme.dialogBuilder], so a new button field would be
+/// dropped by every host builder already out there.
+class _CucumberExportAction extends StatefulWidget {
+  const _CucumberExportAction({required this.results});
+
+  final List<_FlowRunSummary> results;
+
+  @override
+  State<_CucumberExportAction> createState() => _CucumberExportActionState();
+}
+
+class _CucumberExportActionState extends State<_CucumberExportAction> {
+  bool _exporting = false;
+
+  Map<FlowDefinition, FlowRunnerState> get _runs => {
+    for (final result in widget.results)
+      if (result.state != null) result.flow: result.state!,
+  };
+
+  Future<void> _export() async {
+    if (UiFlowConfig.exportRunFile == null || _exporting) return;
+    final report = FlowCucumberReport.forBatch(
+      _runs,
+      elapsed: UiFlowHandoff.batchElapsed ?? FlowRunArchive.batchElapsed,
+    );
+    if (report == null) return;
+    setState(() => _exporting = true);
+    try {
+      await exportRunFileToHost(
+        context,
+        fileName: FlowCucumberReport.batchFileName(),
+        contents: report,
+      );
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (UiFlowConfig.exportRunFile == null || _runs.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: TextButton.icon(
+        onPressed: _exporting ? null : _export,
+        icon: Icon(Icons.science, size: 16, color: FannyPalette.blue),
+        label: Text(
+          _exporting ? 'Exporting…' : 'Export Cucumber',
+          style: FannyStyles.bodySmall.copyWith(color: FannyPalette.blue),
+        ),
+      ),
     );
   }
 }
