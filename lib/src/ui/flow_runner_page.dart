@@ -8,7 +8,9 @@ import 'package:fanny/src/cubit/flow_runner_cubit.dart';
 import 'package:fanny/src/cubit/flow_runner_state.dart';
 import 'package:fanny/src/engine/fanny_assets.dart';
 import 'package:fanny/src/engine/flow_catalog.dart';
+import 'package:fanny/src/engine/flow_catalog_lint.dart';
 import 'package:fanny/src/engine/flow_catalog_paste.dart';
+import 'package:fanny/src/engine/flow_handler_registry.dart';
 import 'package:fanny/src/engine/flow_recorder.dart';
 import 'package:fanny/src/engine/flow_step_expander.dart';
 import 'package:fanny/src/engine/ui_flow_config.dart';
@@ -275,7 +277,12 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
     }
     if (text == null || text.trim().isEmpty) return fromAssets;
 
-    final parsed = FlowCatalogPaste.parse(text, allowEmpty: true);
+    final parsed = FlowCatalogPaste.parse(
+      text,
+      allowEmpty: true,
+      knownFlowIds: {for (final flow in fromAssets) flow.id},
+      hostActions: FlowHandlerRegistry.instance.registeredActions,
+    );
     switch (parsed) {
       case FlowCatalogPasteError(:final message):
         _extraCatalogNotice = message;
@@ -645,17 +652,26 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
       return;
     }
 
-    final result = FlowCatalogPaste.parse(text);
+    final result = FlowCatalogPaste.parse(
+      text,
+      knownFlowIds: {
+        for (final flow in _flows ?? const <FlowDefinition>[]) flow.id,
+      },
+      hostActions: FlowHandlerRegistry.instance.registeredActions,
+    );
     if (!mounted) return;
     switch (result) {
       case FlowCatalogPasteError(:final message):
         showFannyNotice(context, title: message);
-      case FlowCatalogPasteOk(:final flows):
-        _mergePastedFlows(flows);
+      case FlowCatalogPasteOk(:final flows, :final errors):
+        _mergePastedFlows(flows, errors: errors);
     }
   }
 
-  void _mergePastedFlows(List<FlowDefinition> pasted) {
+  void _mergePastedFlows(
+    List<FlowDefinition> pasted, {
+    List<FlowLintIssue> errors = const [],
+  }) {
     final current = _flows;
     if (current == null) return;
 
@@ -676,9 +692,18 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
       }
     });
     final n = pasted.length;
+    final pastedLabel = n == 1 ? '1 flow pasted' : '$n flows pasted';
+    if (errors.isEmpty) {
+      showFannyNotice(context, title: pastedLabel);
+      return;
+    }
+    // Merged anyway: the flows parsed, and running one gives a HUD report.
+    final first = errors.first;
+    final more = errors.length == 1 ? '' : ' (+${errors.length - 1} more)';
     showFannyNotice(
       context,
-      title: n == 1 ? '1 flow pasted' : '$n flows pasted',
+      title: '$pastedLabel · ${first.format()}$more',
+      duration: const Duration(seconds: 6),
     );
   }
 

@@ -110,6 +110,70 @@
               "type": "string",
               "description": "Translation key resolved through UiTextResolver.lookup, used instead of text."
             },
+            "flowId": {
+              "type": "string",
+              "description": "ui.runFlow: id of the flow to inline. Extra params are passed to it as $params.name."
+            },
+            "fromKey": {
+              "type": "string",
+              "description": "ui.drag: ValueKey of the widget to drag. Must differ from toKey."
+            },
+            "toKey": {
+              "type": "string",
+              "description": "ui.drag: ValueKey of the drop target."
+            },
+            "placement": {
+              "type": "string",
+              "enum": ["before", "center", "after"],
+              "description": "ui.drag: where to drop relative to toKey. Omitted, the drop lands at the reorder threshold."
+            },
+            "holdMs": {
+              "type": "number",
+              "description": "Press-and-hold before moving (ui.drag default 400, ui.longPress default 500)."
+            },
+            "settleMs": {
+              "type": "number",
+              "description": "ui.drag: pause after the drop so the list can settle (default 200)."
+            },
+            "direction": {
+              "type": "string",
+              "enum": ["up", "down", "left", "right"],
+              "description": "ui.swipe / ui.scrollUntilVisible direction. Any other value silently becomes down."
+            },
+            "dialogType": {
+              "type": "string",
+              "description": "ui.confirmDialog: registered type of the dialog to wait for, e.g. AlertDialog."
+            },
+            "primaryType": {
+              "type": "string",
+              "description": "ui.confirmDialog: registered type of the confirming button."
+            },
+            "secondaryType": {
+              "type": "string",
+              "description": "ui.confirmDialog: registered type of the dismissing button, needed when button is secondary."
+            },
+            "button": {
+              "type": "string",
+              "enum": ["primary", "secondary"],
+              "description": "ui.confirmDialog: which button to tap (default primary)."
+            },
+            "thanKey": {
+              "type": "string",
+              "description": "ui.assertAbove: ValueKey that must sit below key. Must differ from key."
+            },
+            "textIndex": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "ui.readText: which text under the match to read when it holds several (default 0)."
+            },
+            "scopeType": {
+              "type": "string",
+              "description": "Registered type whose subtree bounds the search, reported as scope= in a failure."
+            },
+            "ignoreWhileLoading": {
+              "type": "boolean",
+              "description": "ui.waitUntilGone: with scopeType, keep waiting while that scope still shows a loader, instead of accepting leftover matches."
+            },
             "failOnError": {
               "type": "boolean",
               "description": "ui.auditScreen: throw when an overflow is found (default true)."
