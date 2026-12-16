@@ -1,9 +1,10 @@
+import 'package:fanny/src/engine/fanny_actions.dart';
 import 'package:fanny/src/engine/flow_catalog.dart';
 import 'package:fanny/src/models/flow_definition.dart';
 
 /// Replaces `ui.runFlow` steps with the child flow's steps.
 abstract final class FlowStepExpander {
-  static const maxDepth = 5;
+  static const maxDepth = fannyMaxRunFlowDepth;
   static const runFlowAction = 'ui.runFlow';
   static final _paramsPattern = RegExp(r'^\$params\.(.+)$');
 

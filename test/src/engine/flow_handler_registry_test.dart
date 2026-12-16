@@ -60,18 +60,8 @@ void main() {
           id: 'book',
           name: 'Book',
           steps: [
-            FlowStep(
-              id: '1',
-              name: 'Tap',
-              action: 'ui.tap',
-              params: {},
-            ),
-            FlowStep(
-              id: '2',
-              name: 'Typo',
-              action: 'ui.tpa',
-              params: {},
-            ),
+            FlowStep(id: '1', name: 'Tap', action: 'ui.tap', params: {}),
+            FlowStep(id: '2', name: 'Typo', action: 'ui.tpa', params: {}),
           ],
         ),
       ];
@@ -102,18 +92,30 @@ void main() {
           name: 'Child',
           hidden: true,
           steps: [
-            FlowStep(
-              id: 'bad',
-              name: 'Bad',
-              action: 'ui.tpa',
-              params: {},
-            ),
+            FlowStep(id: 'bad', name: 'Bad', action: 'ui.tpa', params: {}),
           ],
         ),
       ];
       FlowCatalog.replace(flows);
       expect(FlowCatalog.unknownActions, ['ui.tpa']);
       expect(FlowCatalog.unknownActions, isNot(contains('ui.runFlow')));
+    });
+  });
+
+  group('registerFannyUiHandlers', () {
+    test('registers exactly fannyUiActions', () {
+      final registry = FlowHandlerRegistry.instance;
+      registry.clear();
+      addTearDown(registry.clear);
+
+      registerFannyUiHandlers(registry);
+
+      expect(registry.registeredActions, fannyUiActions);
+      expect(
+        registry.isRegistered(fannyRunFlowAction),
+        isFalse,
+        reason: 'ui.runFlow is inlined by the expander, not dispatched',
+      );
     });
   });
 }

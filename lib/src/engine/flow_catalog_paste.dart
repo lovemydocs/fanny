@@ -1,14 +1,23 @@
 import 'dart:convert';
 
+import 'package:fanny/src/engine/flow_catalog_lint.dart';
 import 'package:fanny/src/models/flow_definition.dart';
 
 /// Result of parsing clipboard text as a Fanny flow catalog.
 sealed class FlowCatalogPasteResult {}
 
 final class FlowCatalogPasteOk extends FlowCatalogPasteResult {
-  FlowCatalogPasteOk(this.flows);
+  FlowCatalogPasteOk(this.flows, {this.issues = const []});
 
   final List<FlowDefinition> flows;
+
+  /// Static problems found by [FlowCatalogLint]. The flows still parsed, so
+  /// the caller decides whether to merge them anyway.
+  final List<FlowLintIssue> issues;
+
+  /// Issues the runtime will reject or silently get wrong.
+  List<FlowLintIssue> get errors =>
+      issues.where((issue) => issue.isError).toList();
 }
 
 final class FlowCatalogPasteError extends FlowCatalogPasteResult {
@@ -32,7 +41,18 @@ abstract final class FlowCatalogPaste {
   ///
   /// [allowEmpty] accepts `{"flows":[]}` as an empty success. Paste keeps
   /// the default so an empty clipboard still reports an error.
-  static FlowCatalogPasteResult parse(String raw, {bool allowEmpty = false}) {
+  ///
+  /// [knownFlowIds] and [hostActions] describe what the app has already
+  /// loaded, so a pasted flow that calls an existing fragment or an
+  /// existing `app.*` is not reported as unknown. `unused-fragment` is
+  /// always dropped: a pasted catalog is partial by nature, so a caller
+  /// outside it is expected.
+  static FlowCatalogPasteResult parse(
+    String raw, {
+    bool allowEmpty = false,
+    Set<String> knownFlowIds = const {},
+    Set<String> hostActions = const {},
+  }) {
     final trimmed = raw.trim();
     if (trimmed.isEmpty) {
       return FlowCatalogPasteError(
@@ -74,7 +94,14 @@ abstract final class FlowCatalogPaste {
         return FlowCatalogPasteError('Could not parse flow at index $i: $e');
       }
     }
-    return FlowCatalogPasteOk(flows);
+
+    final issues = FlowCatalogLint.run(
+      {'pasted catalog': decoded},
+      hostActions: hostActions,
+      knownFlowIds: knownFlowIds,
+    ).where((issue) => issue.rule != 'unused-fragment').toList();
+
+    return FlowCatalogPasteOk(flows, issues: issues);
   }
 
   static String _extractJsonText(String text) {

@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://github.com/lovemydocs/fanny">
-    <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny-banner.png?v=1.1.0" alt="Fanny" />
+    <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny-banner.png?v=1.2.0" alt="Fanny" />
   </a>
 </p>
 
@@ -39,17 +39,20 @@
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny_demo.gif?v=1.1.0" alt="Fanny demo" />
+  <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny_demo.gif?v=1.2.0" alt="Fanny demo" />
 </p>
 
 ## At a glance
 
 - **Fanny is the framework; the flows are yours.** The package brings the
   runner, the HUD and the `ui.*` steps. A flow is just JSON under
-  `assets/dev_flows/`, so you can write one by hand, record it in the app,
-  or **ask an AI model to write it for you** — Claude, ChatGPT, Gemini,
-  Grok, Copilot, whichever you already use.
-  [See how](#write-a-flow-with-an-ai-model).
+  `assets/dev_flows/`, so you can write one by hand or record it in the app.
+- **Or let AI write it.** Describe the journey in plain words. On Claude
+  Code, `dart run fanny:fanny_skill --install` adds a skill that reads your
+  keys and handlers out of the source, writes the catalog and checks it
+  before you restart. With any other model — ChatGPT, Gemini, Grok,
+  Copilot, a local one — paste one prompt into the chat you already have
+  open. [Both routes](#write-a-flow-with-ai).
 - **A HUD drives the live widget tree** in the same isolate: taps, text,
   gestures, waits, dialogs. No driver process.
 - **Host hooks teach it your design system**, so steps find *your* buttons,
@@ -64,7 +67,7 @@
 - **One dependency: the Flutter SDK.** No code generation, no test target.
 
 **Contents** — [Why Fanny](#why-fanny) · [Install](#install) ·
-[Quick start](#quick-start) · [Write a flow with an AI model](#write-a-flow-with-an-ai-model) ·
+[Quick start](#quick-start) · [**Write a flow with AI**](#write-a-flow-with-ai) ·
 [Record a flow](#record-a-flow) · [UI actions](#ui-actions) ·
 [Find widgets](#find-widgets) · [Assertions](#assertions) ·
 [Evidence](#evidence) · [Cucumber reports](#cucumber-messages) ·
@@ -126,7 +129,7 @@ Fanny, our team's QA engineer.
 
 ```yaml
 dependencies:
-  fanny: ^1.1.0
+  fanny: ^1.2.0
 ```
 
 It belongs in `dependencies`, not `dev_dependencies`: the runner is a page
@@ -253,6 +256,9 @@ Restart the app — a new asset file is picked up by a build, not by hot
 reload — then open the runner, pick the flow and press **Run**. Switch the
 pace to **Follow** to watch each step highlight before it fires.
 
+That is the last flow you need to type by hand:
+[write the next one with AI](#write-a-flow-with-ai).
+
 `layer: "ui"` marks a flow as one that drives the live tree, which is how
 the list shows the **UI** badge and filter (Fanny also infers it from any
 `ui.*` step, but say it explicitly). The `$schema` line is optional and
@@ -355,24 +361,63 @@ two jobs with the hidden `add_job` fragment (each one a drag into the Done
 lane), picks a site, types `$vars.title`, confirms an `AppDialog` and reads
 back **Done: …** — in Follow pace, so you can watch every step land.
 
-## Write a flow with an AI model
+## Write a flow with AI
 
 This is the part people tend to like most, so it is worth being concrete:
 **you do not have to write the JSON yourself.** Describe the journey in
 plain words and let a model turn it into a flow Fanny can run.
 
-It works with whatever you already pay for — Claude, ChatGPT, Gemini,
-Grok, Copilot, a local model — because there is nothing to integrate. No
-plugin, no CLI, no API key, no MCP server, no "AI mode" inside the
-package. Fanny runs JSON, and writing JSON from a description is exactly
-what these models are good at. You paste one prompt (below) into the chat
-you already have open.
+There are two routes, and neither one asks you to integrate anything:
 
-Why this beats recording a session: a recording only knows what your
+|  | [Claude Code](#route-1-claude-code-one-command) | [Any chat model](#route-2-any-chat-model) |
+| --- | --- | --- |
+| Setup | one command, once | none |
+| Who fills the blanks | the skill, from your code | you, by hand |
+| Missing `ValueKey` | offers to add it | you add it |
+| Checked before you restart | yes, by the linter | you check it |
+| Works with | Claude Code | Claude, ChatGPT, Gemini, Grok, Copilot, local |
+
+Why either beats recording a session: a recording only knows what your
 finger touched. A model can use a `ValueKey` straight from your code, call
 your own `app.*` handler for setup, reuse a fragment with `ui.runFlow`, and
-add an `expect` so the step actually asserts something — in the same
-reply.
+add an `expect` so the step actually asserts something.
+
+### Route 1: Claude Code, one command
+
+Fanny ships a Claude Code skill. Install it into your app once:
+
+```sh
+dart run fanny:fanny_skill --install
+```
+
+That copies [`skills/fanny-flow`](skills/fanny-flow) into
+`.claude/skills/` — it finds itself in the pub cache, so there are no
+paths for you to look up. Run it without `--install` to see what it does
+first.
+
+Then ask for a flow the way you would ask a colleague:
+
+> add a Fanny flow that signs in and archives the inbox
+
+The skill reads your `ValueKey`s, your `registerWidgetType` names, your
+`app.*` handlers and your existing fragments out of the source, writes the
+catalog, and runs the linter before handing it back. If a control has no
+stable key, or the journey needs a setup handler you do not have, it
+offers to add it — after telling you what it is about to change.
+
+Worked examples, including a step that fails and gets fixed, are in
+[`doc/ai-flow-examples.md`](doc/ai-flow-examples.md).
+
+It still cannot see a running app, so **Copy screen outline** and the HUD
+failure report remain the fastest way to tell it what a screen really
+contains.
+
+### Route 2: any chat model
+
+Nothing to integrate: no plugin, no CLI, no API key, no MCP server, no
+"AI mode" inside the package. Fanny runs JSON, and writing JSON from a
+description is exactly what these models are good at. You paste one prompt
+into the chat you already have open.
 
 The loop takes about two minutes:
 
@@ -389,7 +434,6 @@ The loop takes about two minutes:
 Models get finders wrong sometimes, which is fine: the failure report is
 specific enough that the second attempt almost always lands, and you never
 leave the app to find out.
-
 ### Prompt
 
 Copy the whole block into any chat. The model does not need the README
@@ -479,105 +523,10 @@ If the model explains instead of answering, send only: `JSON only.`
 
 ### Filled example (the Fanny demo)
 
-Same prompt with the blanks filled for the example app. The expected
-catalog is `example/assets/dev_flows/finish_job.json` plus the hidden
-`sign_in` and `add_job` fragments.
-
-````text
-Write one Fanny flow catalog as JSON. A fenced json code block is fine.
-No Dart, no tests, no other text.
-
-Schema:
-https://raw.githubusercontent.com/lovemydocs/fanny/main/schema/fanny-flow.schema.json
-
-Shape to copy:
-
-{
-  "$schema": "https://raw.githubusercontent.com/lovemydocs/fanny/main/schema/fanny-flow.schema.json",
-  "flows": [
-    {
-      "id": "example",
-      "name": "Example",
-      "layer": "ui",
-      "steps": [
-        {
-          "id": "open",
-          "name": "Open",
-          "action": "ui.tap",
-          "params": { "text": "Sign in" }
-        }
-      ]
-    }
-  ]
-}
-
-Rules:
-1. Every flow has id, name, layer "ui", and steps. Every step has id,
-   name, and action.
-2. One finder per control: key (ValueKey) if given, else text (visible
-   label), else label (semantics or tooltip). Add index only when that
-   name matches more than once. No coordinates. No runtimeType. type
-   only if it is listed under Registered types.
-3. Allowed actions only: ui.tap, ui.doubleTap, ui.longPress,
-   ui.enterText, ui.waitFor, ui.waitUntilGone, ui.readText,
-   ui.selectOption, ui.confirmDialog, ui.confirm, ui.ask,
-   ui.scrollUntilVisible, ui.drag, ui.swipe, ui.auditScreen,
-   ui.assertAbove, ui.hideKeyboard, ui.back, ui.runFlow, plus any
-   app.* listed below. Nothing else.
-4. After ui.enterText, do not ui.tap the same text: that tap skips the
-   field.
-5. ui.drag needs fromKey and toKey. ui.swipe needs direction (up, down,
-   left, right). ui.confirmDialog needs dialogType and primaryType.
-   ui.confirm / ui.ask need message; store ui.ask with extract on value.
-   ui.assertAbove needs key and thanKey.
-6. Dates: $today, $today+2d, $today-1d.day. A value from an earlier
-   step: extract then $vars.name.
-7. require runs before the action. expect checks the result (including
-   curl / curlCommands from FlowTraffic). Fields: path, equals,
-   notEmpty, min, contains, message. when may use platform (ios,
-   android, web, …) and/or visible / notVisible.
-8. Do not add a step you cannot name with key, text, or label. Do not
-   invent waits: the finder already waits.
-9. If a blank says none, do not invent that kind of step.
-10. If you can read the project, take keys and labels from the file. If
-    you cannot, use only what is pasted below.
-11. A reusable fragment is another flow with hidden true. The parent
-    calls it with ui.runFlow and flowId. Inside the fragment,
-    $params.name is the value the parent passed.
-
-Fill these blanks (use none when empty):
-
-Journey:
-Reset the board (signs out). Sign in with the hidden sign_in fragment.
-Ask the app for a job note and keep it. Add Boiler by running the
-hidden add_job fragment. If Gutters is visible, add it the same way.
-Pick Oak St in the site dropdown. Type the suggested title into the
-note field. Hide the keyboard. Tap Mark done. Confirm the dialog. Wait
-until the Done label is visible and read its text.
-
-Labels and ValueKeys:
-emailField, passwordField, signInButton, flowsButton, navDashboard,
-navBoard, navSchedule, navInbox, navSettings, searchField, laneOpen,
-laneDone, jobBoiler, jobGutters, siteField, noteField, doneButton,
-doneLabel. Site option text: Oak St. Dialog: AppDialog, primary
-AppPrimaryButton, secondary AppSecondaryButton.
-
-Registered types:
-AppButton, AppPrimaryButton, AppSecondaryButton, AppDialog, AppCard,
-AppChip, AppField, AppNavButton.
-
-App handlers (id and what they return):
-app.resetBoard signs out and clears Done. app.suggest returns
-{ "title": "Boiler follow-up" }. Use that title as $vars.title.
-
-Fragments to call with ui.runFlow:
-sign_in, hidden. Enters ada@field.test / field-note, waits for
-flowsButton, taps navBoard and waits for laneOpen. add_job, hidden. The
-parent passes fromKey. The fragment scrolls that key inside laneOpen
-(ui.scrollUntilVisible), then ui.drag from that key to laneDone. The
-parent calls it twice, with fromKey jobBoiler and jobGutters. The
-Gutters call has when.visible on jobGutters.
-````
+The same prompt with every blank filled for the example app, next to the
+catalog it should produce, is in
+[`doc/ai-flow-prompt.md`](doc/ai-flow-prompt.md#filled-example-the-fanny-demo).
+That file is the authoritative copy of the prompt above.
 
 ### Before you save
 
@@ -588,6 +537,19 @@ Check the reply yourself. Do not trust the model:
    registered.
 3. Every UI step has `key`, `text`, or `label`.
 4. The flow `id` is renamed if it will sit next to other catalogs.
+
+Or let the linter do 2 and 3 for you, plus the mistakes that only surface
+at run time:
+
+```sh
+dart run fanny:fanny_lint assets/dev_flows
+```
+
+It reads the catalogs without starting the app and reports an action that
+is not registered, a step that names no widget, a `flowId` nothing
+defines, a `$vars` nothing extracted, a required param left out, and a
+`direction` typo that silently becomes `down`. It exits non-zero on an
+error, so it drops into CI next to `flutter test`.
 
 ## Record a flow
 
