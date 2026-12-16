@@ -5,7 +5,11 @@ import 'package:fanny/src/cubit/flow_runner_state.dart';
 import 'package:fanny/src/models/flow_definition.dart';
 import 'package:fanny/src/models/step_outcome.dart';
 import 'package:fanny/src/models/step_result.dart';
+import 'package:fanny/src/engine/ui_flow_config.dart';
+import 'package:fanny/src/ui/flow_cucumber_report.dart';
 import 'package:fanny/src/ui/flow_failure_report.dart';
+import 'package:fanny/src/ui/flow_junit_report.dart';
+import 'package:fanny/src/ui/flow_run_report.dart';
 import 'package:fanny/src/ui/flow_step_detail_panel.dart';
 import 'package:fanny/src/ui/flow_step_list.dart';
 import 'package:fanny/src/ui/step_presentation.dart';
@@ -263,6 +267,47 @@ class _FlowExecutionPanelState extends State<FlowExecutionPanel> {
   }
 }
 
+/// Export link for the panel header. Stateful only to block a second tap
+/// while the host hook is still working.
+class _CucumberHeaderLink extends StatefulWidget {
+  const _CucumberHeaderLink({required this.flow, required this.state});
+
+  final FlowDefinition flow;
+  final FlowRunnerState state;
+
+  @override
+  State<_CucumberHeaderLink> createState() => _CucumberHeaderLinkState();
+}
+
+class _CucumberHeaderLinkState extends State<_CucumberHeaderLink> {
+  bool _exporting = false;
+
+  Future<void> _export() async {
+    if (_exporting) return;
+    final report = FlowCucumberReport.forRun(widget.flow, widget.state);
+    if (report == null) return;
+    setState(() => _exporting = true);
+    try {
+      await exportRunFileToHost(
+        context,
+        fileName: FlowCucumberReport.fileNameFor(widget.flow),
+        contents: report,
+      );
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FlowCopyLink(
+      text: _exporting ? 'Exporting…' : 'Cucumber',
+      iconData: Icons.science_outlined,
+      onTap: _export,
+    );
+  }
+}
+
 class _Header extends StatelessWidget {
   final FlowDefinition flow;
   final FlowRunnerState state;
@@ -356,6 +401,35 @@ class _Header extends StatelessWidget {
                 copyStepClipboard(context, report, 'Failure report copied');
               },
             ),
+            const SizedBox(width: 8),
+          ],
+          if (FlowRunReport.forRun(flow, state) != null) ...[
+            FlowCopyLink(
+              text: 'JSON',
+              iconData: Icons.data_object_outlined,
+              onTap: () {
+                final report = FlowRunReport.forRun(flow, state);
+                if (report == null) return;
+                copyStepClipboard(context, report, 'Run report copied');
+              },
+            ),
+            const SizedBox(width: 8),
+          ],
+          if (FlowJunitReport.forRun(flow, state) != null) ...[
+            FlowCopyLink(
+              text: 'JUnit',
+              iconData: Icons.assignment_outlined,
+              onTap: () {
+                final report = FlowJunitReport.forRun(flow, state);
+                if (report == null) return;
+                copyStepClipboard(context, report, 'JUnit report copied');
+              },
+            ),
+            const SizedBox(width: 8),
+          ],
+          if (UiFlowConfig.exportRunFile != null &&
+              FlowCucumberReport.forRun(flow, state) != null) ...[
+            _CucumberHeaderLink(flow: flow, state: state),
             const SizedBox(width: 8),
           ],
           if (curlCommands.isNotEmpty) ...[

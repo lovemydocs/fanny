@@ -20,9 +20,11 @@ class FlowListPanel extends StatefulWidget {
   final ValueChanged<FlowDefinition?> onFlowSelected;
   final ValueChanged<List<FlowDefinition>> onRunAllFlows;
   final ValueChanged<List<FlowDefinition>>? onRunFailedFlows;
+  final ValueChanged<List<FlowDefinition>>? onExportCucumber;
   final VoidCallback onResetAllData;
   final bool isRunningAllFlows;
   final bool hasAnyFlowData;
+  final bool isExportingCucumber;
 
   const FlowListPanel({
     super.key,
@@ -34,9 +36,11 @@ class FlowListPanel extends StatefulWidget {
     required this.onFlowSelected,
     required this.onRunAllFlows,
     this.onRunFailedFlows,
+    this.onExportCucumber,
     required this.onResetAllData,
     required this.isRunningAllFlows,
     required this.hasAnyFlowData,
+    this.isExportingCucumber = false,
   });
 
   @override
@@ -340,6 +344,10 @@ class _FlowListPanelState extends State<FlowListPanel> {
     final (passed, failed, blocked) = _counts(domainFlows);
     final runnable = _runAllFlows;
     final failedFlows = _failedFlows;
+    final exportable = filtered.where((flow) {
+      final state = widget.flowStatesById[flow.id];
+      return state != null && state is! FlowRunnerStateIdle;
+    }).toList(growable: false);
     final domains = _availableDomains;
     final entries = _listEntries;
     final hasRunResults = passed > 0 || failed > 0 || blocked > 0;
@@ -587,6 +595,25 @@ class _FlowListPanelState extends State<FlowListPanel> {
                     ),
                   ],
                 ),
+                if (widget.onExportCucumber != null &&
+                    exportable.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Tooltip(
+                    message:
+                        'Exports results for visible flows with the current '
+                        'filters, regardless of Run All checkboxes.',
+                    child: FannyAction(
+                      text: widget.isExportingCucumber
+                          ? 'Exporting…'
+                          : 'Export Cucumber (${exportable.length})',
+                      icon: Icons.file_download_outlined,
+                      filled: false,
+                      onPressed: isRunning || widget.isExportingCucumber
+                          ? null
+                          : () => widget.onExportCucumber!(exportable),
+                    ),
+                  ),
+                ],
                 if (widget.onRunFailedFlows != null &&
                     failedFlows.isNotEmpty) ...[
                   const SizedBox(height: 8),

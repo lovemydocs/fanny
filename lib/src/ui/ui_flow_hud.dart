@@ -9,8 +9,6 @@ import 'package:fanny/src/models/flow_definition.dart';
 import 'package:fanny/src/models/step_outcome.dart';
 import 'package:fanny/src/models/step_result.dart';
 import 'package:fanny/src/ui/flow_failure_report.dart';
-import 'package:fanny/src/ui/flow_junit_report.dart';
-import 'package:fanny/src/ui/flow_run_report.dart';
 import 'package:fanny/src/ui/flow_step_list.dart';
 import 'package:fanny/src/ui/step_presentation.dart';
 import 'package:fanny/src/ui/ui_batch_issue.dart';
@@ -364,6 +362,7 @@ class _HudChipState extends State<_HudChip> {
   bool _collapsedByPause = false;
   bool _rerunning = false;
 
+
   void _onPauseChanged() {
     if (!mounted) return;
     final paused = UiDriver.isPaused.value;
@@ -519,16 +518,6 @@ class _HudChipState extends State<_HudChip> {
                         report,
                         'Failure report copied',
                       );
-                    },
-                    onCopyRunReport: () {
-                      final report = FlowRunReport.forRun(displayFlow, state);
-                      if (report == null) return;
-                      copyStepClipboard(context, report, 'Run report copied');
-                    },
-                    onCopyJunit: () {
-                      final report = FlowJunitReport.forRun(displayFlow, state);
-                      if (report == null) return;
-                      copyStepClipboard(context, report, 'JUnit report copied');
                     },
                   ),
                 ),
@@ -690,8 +679,6 @@ class _HudBar extends StatelessWidget {
     required this.onContinue,
     required this.canCopyFailure,
     required this.onCopyFailure,
-    required this.onCopyRunReport,
-    required this.onCopyJunit,
   });
 
   static const _railWidth = 28.0;
@@ -723,8 +710,6 @@ class _HudBar extends StatelessWidget {
   final VoidCallback onContinue;
   final bool canCopyFailure;
   final VoidCallback onCopyFailure;
-  final VoidCallback onCopyRunReport;
-  final VoidCallback onCopyJunit;
 
   String get _progressText {
     if (stepProgress == null) return '';
@@ -793,8 +778,6 @@ class _HudBar extends StatelessWidget {
             onContinue: onContinue,
             canCopyFailure: canCopyFailure,
             onCopyFailure: onCopyFailure,
-            onCopyRunReport: onCopyRunReport,
-            onCopyJunit: onCopyJunit,
           ),
           const SizedBox(width: 4),
         ],
@@ -1195,8 +1178,6 @@ class _HudActions extends StatelessWidget {
     required this.onContinue,
     required this.canCopyFailure,
     required this.onCopyFailure,
-    required this.onCopyRunReport,
-    required this.onCopyJunit,
     this.onRerun,
   });
 
@@ -1215,8 +1196,6 @@ class _HudActions extends StatelessWidget {
   final VoidCallback onContinue;
   final bool canCopyFailure;
   final VoidCallback onCopyFailure;
-  final VoidCallback onCopyRunReport;
-  final VoidCallback onCopyJunit;
 
   Widget _wrap(List<Widget> buttons) {
     if (buttons.isEmpty) return const SizedBox.shrink();
@@ -1316,21 +1295,9 @@ class _HudActions extends StatelessWidget {
           ),
         _HudIconButton(
           size: hitSize,
-          tooltip: 'Copy run report',
-          onPressed: onCopyRunReport,
-          icon: Icons.data_object,
-        ),
-        _HudIconButton(
-          size: hitSize,
-          tooltip: 'Copy JUnit',
-          onPressed: onCopyJunit,
-          icon: Icons.assignment,
-        ),
-        _HudIconButton(
-          size: hitSize,
-          tooltip: 'Open Fanny Flow',
+          tooltip: 'View results',
           onPressed: onOpenFannyFlow,
-          icon: Icons.open_in_new,
+          icon: Icons.assessment_outlined,
         ),
         _HudIconButton(
           size: hitSize,
@@ -1349,18 +1316,6 @@ class _HudActions extends StatelessWidget {
             onPressed: onRerun,
             icon: Icons.replay,
           ),
-        _HudIconButton(
-          size: hitSize,
-          tooltip: 'Copy run report',
-          onPressed: onCopyRunReport,
-          icon: Icons.data_object,
-        ),
-        _HudIconButton(
-          size: hitSize,
-          tooltip: 'Copy JUnit',
-          onPressed: onCopyJunit,
-          icon: Icons.assignment,
-        ),
         if (canCopyFailure)
           _HudIconButton(
             size: hitSize,
@@ -1370,9 +1325,9 @@ class _HudActions extends StatelessWidget {
           ),
         _HudIconButton(
           size: hitSize,
-          tooltip: 'Open Fanny Flow',
+          tooltip: 'View results',
           onPressed: onOpenFannyFlow,
-          icon: Icons.open_in_new,
+          icon: Icons.assessment_outlined,
         ),
         _HudIconButton(
           size: hitSize,

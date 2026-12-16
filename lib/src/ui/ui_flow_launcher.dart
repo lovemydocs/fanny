@@ -15,6 +15,7 @@ import 'package:fanny/src/ui/fanny_palette.dart';
 import 'package:fanny/src/ui/flow_runner_page.dart';
 import 'package:fanny/src/ui/human_prompt.dart';
 import 'package:fanny/src/ui/ui_batch_issue.dart';
+import 'package:fanny/src/ui/flow_run_archive.dart';
 import 'package:fanny/src/ui/ui_flow_handoff.dart';
 import 'package:fanny/src/ui/ui_flow_hud.dart';
 
@@ -122,6 +123,7 @@ class UiFlowLauncher {
 
     _isActive = true;
     _returnedToFanny = false;
+    FlowRunArchive.clear();
     final cubit = FlowRunnerCubit();
     _cubit = cubit;
     final watch = Stopwatch();
@@ -208,6 +210,7 @@ class UiFlowLauncher {
     _isActive = true;
     _returnedToFanny = false;
     _batchStopRequested = false;
+    FlowRunArchive.clear();
     final cubit = FlowRunnerCubit();
     _cubit = cubit;
 
@@ -585,6 +588,7 @@ class UiFlowLauncher {
     if (states.isEmpty) {
       UiFlowHandoff.openFresh();
     } else {
+      FlowRunArchive.recordBatch(states, elapsed: elapsed);
       UiFlowHandoff.openWithBatch(states, elapsed: elapsed);
     }
 
@@ -749,6 +753,13 @@ class UiFlowLauncher {
   }
 
   static void dispose() {
+    // Close tears the HUD down without a handoff, so archive here: it is the
+    // one path every dismissal goes through. A batch archived on the way
+    // back must not be clobbered by its last flow.
+    final finished = _cubit?.state;
+    if (finished != null && !FlowRunArchive.isBatch) {
+      FlowRunArchive.record(finished);
+    }
     UiDriver.onHighlight = null;
     UiDriver.onHighlightDone = null;
     UiDriver.isStopRequested = null;

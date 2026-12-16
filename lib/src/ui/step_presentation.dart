@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:fanny/src/engine/ui_flow_config.dart';
 import 'package:fanny/src/ui/fanny_palette.dart';
 import 'package:fanny/src/cubit/flow_runner_state.dart';
 import 'package:fanny/src/models/flow_definition.dart';
@@ -725,6 +726,33 @@ class FlowCopyLink extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Hands a built report to [UiFlowConfig.exportRunFile] and reports back.
+///
+/// The hook owns where the file goes, so a throw from it is the host's
+/// problem to see, not something to swallow.
+Future<void> exportRunFileToHost(
+  BuildContext context, {
+  required String fileName,
+  required String contents,
+  String successMessage = 'Cucumber report exported',
+  String failureMessage = 'Cucumber export failed',
+}) async {
+  final export = UiFlowConfig.exportRunFile;
+  if (export == null) return;
+  var failed = false;
+  try {
+    await export(fileName, Uint8List.fromList(utf8.encode(contents)));
+  } catch (_) {
+    failed = true;
+  }
+  if (!context.mounted) return;
+  showFannyNotice(
+    context,
+    title: failed ? failureMessage : successMessage,
+    duration: Duration(seconds: failed ? 3 : 2),
+  );
 }
 
 Future<void> copyStepClipboard(

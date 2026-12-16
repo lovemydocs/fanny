@@ -12,6 +12,8 @@ dependencies:
   fanny:
     path: ../
   http: ^1.6.0
+  # Browser download for the Cucumber run export (web build only).
+  web: ^1.1.0
 
 dev_dependencies:
   flutter_lints: ^2.0.1
