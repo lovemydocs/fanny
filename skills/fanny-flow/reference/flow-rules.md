@@ -2,9 +2,9 @@
 
 # Fanny flow rules
 
-The prompt the Fanny README gives people to paste into a chat. The skill
-follows the same rules, with the blanks filled from the project instead of
-by hand.
+The prompt `doc/ai-flow-prompt.md` gives people to paste into a chat. The
+skill follows the same rules, with the blanks filled from the project
+instead of by hand.
 
 ## Template
 

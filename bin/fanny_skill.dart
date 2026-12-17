@@ -1,14 +1,37 @@
-// Installs the bundled Claude Code skill into a project.
+// Installs the bundled Claude Code skills into a project.
 //
-//   dart run fanny:fanny_skill --install [--dir .claude/skills] [--force]
+//   dart run fanny:fanny_skill --install [--skill fanny-flow]
+//                              [--dir .claude/skills] [--force]
 //
 // Finds its own package in the pub cache rather than asking the person to
 // guess where that is, so the install is one command with no paths in it.
 import 'dart:io';
 import 'dart:isolate';
 
-const _skill = 'fanny-flow';
 const _defaultDir = '.claude/skills';
+
+/// The skill folders this package ships, each holding a `SKILL.md`.
+///
+/// Read off disk rather than listed here, so a skill added to `skills/` is
+/// installable without touching this file.
+List<Directory> _bundled(Directory skillsRoot) {
+  if (!skillsRoot.existsSync()) return const [];
+  final found = <Directory>[
+    for (final entity in skillsRoot.listSync())
+      if (entity is Directory && File('${entity.path}/SKILL.md').existsSync())
+        entity,
+  ];
+  found.sort((a, b) => a.path.compareTo(b.path));
+  return found;
+}
+
+/// The `# Heading` of a SKILL.md, which says what it is in a few words.
+String _title(Directory skill) {
+  for (final line in File('${skill.path}/SKILL.md').readAsLinesSync()) {
+    if (line.startsWith('# ')) return line.substring(2).trim();
+  }
+  return '';
+}
 
 /// Directory of the installed `fanny` package.
 Future<Directory?> _packageRoot() async {
@@ -44,10 +67,15 @@ int _copyInto(Directory from, Directory to, {required bool force}) {
 Future<int> _run(List<String> args) async {
   final force = args.contains('--force');
   var dirPath = _defaultDir;
+  String? only;
   for (var i = 0; i < args.length; i++) {
     if (args[i] == '--dir' && i + 1 < args.length) dirPath = args[i + 1];
     if (args[i].startsWith('--dir=')) {
       dirPath = args[i].substring('--dir='.length);
+    }
+    if (args[i] == '--skill' && i + 1 < args.length) only = args[i + 1];
+    if (args[i].startsWith('--skill=')) {
+      only = args[i].substring('--skill='.length);
     }
   }
 
@@ -56,40 +84,60 @@ Future<int> _run(List<String> args) async {
     stderr.writeln('Could not locate the fanny package. Run flutter pub get.');
     return 2;
   }
-  final source = Directory('${root.path}/skills/$_skill');
-  if (!source.existsSync()) {
-    stderr.writeln('This fanny install has no skills/$_skill directory.');
+  final skillsRoot = Directory('${root.path}/skills');
+  var skills = _bundled(skillsRoot);
+  if (skills.isEmpty) {
+    stderr.writeln('This fanny install has no skills/ directory.');
     return 2;
+  }
+  if (only != null) {
+    skills = skills
+        .where((s) => s.path.split(Platform.pathSeparator).last == only)
+        .toList();
+    if (skills.isEmpty) {
+      stderr.writeln(
+        'No skill named "$only". This package ships: '
+        '${_bundled(skillsRoot).map(_name).join(', ')}.',
+      );
+      return 2;
+    }
   }
 
   if (!args.contains('--install')) {
+    stdout.writeln('Fanny ships ${skills.length} Claude Code skill(s):\n');
+    for (final skill in skills) {
+      stdout.writeln('  ${_name(skill)}   — ${_title(skill)}');
+    }
     stdout.writeln(
-      'Fanny ships a Claude Code skill that writes flows for this app:\n'
-      '  ${source.path}\n\n'
-      'It reads your ValueKeys, registered widget types and app.* handlers\n'
-      'out of the source, writes the catalog, and checks it with\n'
-      'dart run fanny:fanny_lint before handing it back.\n\n'
-      'Install it:\n'
+      '\nInstall them:\n'
       '  dart run fanny:fanny_skill --install\n\n'
-      'Then ask Claude Code for a flow in plain words, for example:\n'
+      'One of them:\n'
+      '  dart run fanny:fanny_skill --install --skill ${_name(skills.first)}\n\n'
+      'Then ask Claude Code in plain words, for example:\n'
       '  "add a Fanny flow that signs in and archives the inbox"',
     );
     return 0;
   }
 
-  final target = Directory('$dirPath/$_skill');
-  stdout.writeln('Installing $_skill into ${target.path}');
-  target.createSync(recursive: true);
-  final written = _copyInto(source, target, force: force);
+  var written = 0;
+  for (final skill in skills) {
+    final target = Directory('$dirPath/${_name(skill)}');
+    stdout.writeln('Installing ${_name(skill)} into ${target.path}');
+    target.createSync(recursive: true);
+    written += _copyInto(skill, target, force: force);
+  }
 
   stdout.writeln(
     written == 0
         ? '\nNothing to do. Pass --force to replace what is there.'
-        : '\n$written file(s) installed. Claude Code picks the skill up in '
+        : '\n$written file(s) installed. Claude Code picks them up in '
               'this project on its next start.',
   );
   return 0;
 }
+
+/// The folder name, which is the skill's name.
+String _name(Directory skill) => skill.path.split(Platform.pathSeparator).last;
 
 Future<void> main(List<String> args) async {
   exitCode = await _run(args);

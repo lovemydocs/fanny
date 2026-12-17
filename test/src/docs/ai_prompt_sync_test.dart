@@ -8,17 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../tool/sync_flow_prompt.dart';
 
-/// The fenced block under a `### <heading>` section of a markdown file.
-String _fencedBlockUnder(String markdown, String heading) {
-  final start = markdown.indexOf('### $heading');
-  expect(start, greaterThan(-1), reason: 'no "### $heading" section');
-  final fenceOpen = markdown.indexOf('````text', start);
-  expect(fenceOpen, greaterThan(-1), reason: 'no fenced block under $heading');
-  final fenceClose = markdown.indexOf('\n````', fenceOpen + 8);
-  expect(fenceClose, greaterThan(-1), reason: 'unclosed block under $heading');
-  return markdown.substring(fenceOpen, fenceClose + '\n````'.length).trim();
-}
-
 void main() {
   final source = File('doc/ai-flow-prompt.md');
   final readme = File('README.md');
@@ -44,16 +33,13 @@ void main() {
       );
     });
 
-    test('is embedded in the README unchanged', () {
-      final template = blockFrom(source.readAsStringSync(), 'template');
-      final inReadme = _fencedBlockUnder(readme.readAsStringSync(), 'Prompt');
+    test('is the page the README sends people to', () {
       expect(
-        inReadme,
-        template,
+        readme.readAsStringSync(),
+        contains('doc/ai-flow-prompt.md'),
         reason:
-            'The README copy is what people paste from pub.dev. Edit '
-            'doc/ai-flow-prompt.md and copy it across, so the two cannot '
-            'drift.',
+            'The README no longer embeds the prompt, so the link to this '
+            'file is the only way anybody reaches it from pub.dev.',
       );
     });
 

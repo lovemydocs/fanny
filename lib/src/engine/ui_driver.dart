@@ -153,10 +153,36 @@ class UiDriver {
   /// still detected via [PopupRoute].
   static bool Function(Widget widget)? dropdownButtonTest;
 
+  /// Widgets counted as interactive controls, on top of the built-in ones.
+  ///
+  /// Fanny knows the SDK's own controls by type: `InkWell`,
+  /// `ButtonStyleButton`, `ListTile`, `Checkbox`, and the rest. A design
+  /// system built on other classes is not one of those types — and neither is
+  /// the same class from another package, which is how
+  /// `package:material_ui` and `package:cupertino_ui` ship Material and
+  /// Cupertino from Flutter 3.47 on. Name those widgets here.
+  ///
+  /// Affects the screen outline and what **Record** treats as tappable.
+  /// Finders are unaffected: a step still matches by `key`, `text`, `label`
+  /// or a [registerWidgetType] name.
+  static bool Function(Widget widget)? controlTest;
+
+  /// Routes counted as dialogs rather than as an open dropdown menu.
+  ///
+  /// `RawDialogRoute` — which `DialogRoute` extends in both the framework and
+  /// `package:material_ui` — and `ModalBottomSheetRoute` are already
+  /// excluded. Name a host route that is modal but is not a menu.
+  static bool Function(Route<dynamic> route)? dialogRouteTest;
+
   static bool _isPin(Widget widget) => pinTest?.call(widget) ?? false;
 
   static bool _isDropdownButton(Widget widget) =>
       dropdownButtonTest?.call(widget) ?? false;
+
+  static bool _isControl(Widget widget) => controlTest?.call(widget) ?? false;
+
+  static bool _isDialogRoute(Route<dynamic> route) =>
+      dialogRouteTest?.call(route) ?? false;
 
   /// Registered `type` finder names. Empty until the host calls
   /// [registerWidgetType].
@@ -389,7 +415,8 @@ class UiDriver {
         widget is RadioListTile ||
         widget is DropdownButton ||
         widget is TextField ||
-        widget is EditableText;
+        widget is EditableText ||
+        _isControl(widget);
   }
 
   /// First visible text under [root], skipping children that have a ValueKey.
@@ -2439,11 +2466,16 @@ class UiDriver {
 
   /// Dropdown menu routes are often private types. Treat non-dialog
   /// [PopupRoute]s as the open menu (release-safe; no runtimeType strings).
+  ///
+  /// `RawDialogRoute` covers `DialogRoute` from the framework and from
+  /// `package:material_ui` alike: both extend it, and it lives in
+  /// `package:flutter/widgets.dart`, which neither package replaces.
   static bool _isDropdownPopupRoute(Route<dynamic>? route) {
     if (route is! PopupRoute) return false;
     if (route is DialogRoute) return false;
     if (route is RawDialogRoute) return false;
     if (route is ModalBottomSheetRoute) return false;
+    if (_isDialogRoute(route)) return false;
     return true;
   }
 
@@ -3486,7 +3518,26 @@ class UiDriver {
     }
   }
 
+  /// Test seam for [_notifyTextChanged]: the full `enterText` path waits on
+  /// frames, which the automated test binding does not produce.
+  @visibleForTesting
+  static void debugNotifyTextChanged(EditableTextState state, String text) {
+    _notifyTextChanged(state, text);
+  }
+
+  /// Runs the field's `onChanged` after a programmatic value.
+  ///
+  /// [EditableText.onChanged] is the app's own callback in every dialect:
+  /// `TextField`, `CupertinoTextField` and the `package:material_ui` fields
+  /// each pass their `onChanged` straight to it, and so does any custom field
+  /// built on `EditableText`. Preferring it over a walk for a `TextField`
+  /// keeps typing working when the field is not the framework's own class.
   static void _notifyTextChanged(EditableTextState state, String text) {
+    final onChanged = state.widget.onChanged;
+    if (onChanged != null) {
+      onChanged(text);
+      return;
+    }
     state.context.visitAncestorElements((ancestor) {
       final widget = ancestor.widget;
       if (widget is TextField) {
