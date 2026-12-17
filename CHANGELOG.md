@@ -1,3 +1,22 @@
+## 1.3.0
+
+- `registerFannyServiceExtensions()` exposes `ext.fanny.*`, so a tool can read
+  the screen, run one step or a whole flow, and collect the report over the
+  Dart VM Service. It registers in every build mode; the host decides by
+  calling it.
+- `dart run fanny:fanny_context` harvests the finders, widget types, `app.*`
+  handlers and fragments out of the source — including a key the app passes
+  through a wrapper's own parameter, which no grep finds.
+- `dart run fanny:fanny_lint --json`, for a tool rather than a person.
+- `FlowRecordArchive` keeps the last recording, and `ext.fanny.recording`
+  drives **Record**.
+- Two host hooks: `UiDriver.controlTest` and `UiDriver.dialogRouteTest`, for a
+  design system or for the standalone `material_ui` / `cupertino_ui`.
+- Three more skills — `fanny-setup`, `fanny-host-hooks`, `fanny-migrate` —
+  which `dart run fanny:fanny_skill --install` now installs together.
+- Fixed: a clipboard copy that threw used to lose the recorded catalog.
+- The README is an overview; the detail moved into [`doc/`](doc).
+
 ## 1.2.0
 
 - **`dart run fanny:fanny_lint` checks a catalog without starting the
