@@ -1,16 +1,15 @@
 # Write a Fanny flow with an AI model
 
-This file is the authoritative copy of the Fanny flow prompt. Three places
-use it and a test keeps them identical, so edit this one and run
+This file is the authoritative copy of the Fanny flow prompt, and the page
+[`README.md`](../README.md#write-a-flow-with-ai) sends people to for route 2.
+One other place carries a copy, so edit this one and run
 `dart run tool/sync_flow_prompt.dart`:
 
-- [`README.md`](../README.md#write-a-flow-with-ai) embeds the
-  template below, so it can be copied straight from pub.dev.
 - [`skills/fanny-flow/reference/flow-rules.md`](../skills/fanny-flow/reference/flow-rules.md)
   is a generated mirror, because the skill travels on its own into another
   repository where this file does not exist.
 - `test/src/docs/ai_prompt_sync_test.dart` asserts that the action list
-  here matches `fannyUiActions`, and that both copies match this file.
+  here matches `fannyUiActions`, and that the mirror matches this file.
 
 Describe the journey in plain words and let a model turn it into a flow
 Fanny can run. It works with whatever you already pay for — Claude,
@@ -31,13 +30,13 @@ The loop takes about two minutes:
 4. If a step misses, the HUD names the finder and lists the candidates it
    saw. Paste that back into the chat and the model fixes the step.
 
-If you use Claude Code, [`skills/fanny-flow`](../skills/fanny-flow) does
-steps 2 and 3 for you: it reads your keys, your registered types and your
-`app.*` handlers out of the project, writes the catalog, and checks it
-with `dart run fanny:fanny_lint` before you restart. Install it with
-`dart run fanny:fanny_skill --install`, and see
-[`ai-flow-examples.md`](ai-flow-examples.md) for four journeys end to
-end.
+If you have an agent in your editor, [`skills/fanny-flow`](../skills/fanny-flow)
+does steps 2 and 3 for you: it reads your keys, your registered types and your
+`app.*` handlers out of the project, writes the catalog, and checks it with
+`dart run fanny:fanny_lint` before you restart. Install it and the three other
+bundled skills with `dart run fanny:fanny_skill --install` — see
+[`skills.md`](skills.md) — and [`ai-flow-examples.md`](ai-flow-examples.md) for
+four journeys end to end.
 
 ## The prompt
 
@@ -127,6 +126,48 @@ none
 <!-- end:template -->
 
 If the model explains instead of answering, send only: `JSON only.`
+## Fill the blanks from the project
+
+The blanks above are four greps and a judgement call. One command does both:
+
+```sh
+dart run fanny:fanny_context                       # whole app
+dart run fanny:fanny_context --feature lib/features/inbox
+dart run fanny:fanny_context --json                # for a tool, not a chat
+```
+
+It prints the prompt's own section names — **Labels and ValueKeys**,
+**Registered types**, **App handlers**, **Fragments** — filled from the
+source, so the output pastes straight under your **Journey**. It also reports
+what a grep cannot: which keys are actually finders.
+
+```text
+  archiveAllButton   (lib/features/inbox/inbox_page.dart:48)
+  navInbox   (lib/app/app_nav.dart:34, via navKey:)
+  # Built from a variable: a real finder, but trace it to its literal first.
+  #   item.navKey   (lib/app/app_nav.dart:87) — literals resolved above
+  # Built from run-time data: NOT usable as a finder. Name the container or a stable sibling.
+  #   inboxRow_${message.id}   (lib/features/inbox/inbox_page.dart:77)
+
+App handlers (id and what they return):
+  app.resetBoard -> {status, count}
+  app.suggest -> {title}
+```
+
+`navInbox` is the case a grep misses entirely: the app writes
+`ValueKey(item.navKey)` in one file and `navKey: 'navInbox'` in another, so
+the literal never appears inside a `ValueKey(` call. The same goes for a
+design system that keys its fields from its own parameter —
+`AppField(fieldKey: 'emailField')`. A parameter is only read this way when
+the app itself builds a key from it somewhere, which is what keeps an
+`apiKey:` out of a block you are about to paste into a chat.
+
+A handler whose map is built elsewhere says so instead of guessing, and one
+that spreads another map says there are more keys than the source shows. What
+it cannot know is what is on screen right now — a label loaded from the
+network, a date, a name. That is still **Copy screen outline**, or
+[`ext.fanny.outline`](service-extensions.md).
+
 
 ## Filled example (the Fanny demo)
 
@@ -242,10 +283,20 @@ Check the reply yourself. Do not trust the model:
 3. Every UI step has `key`, `text`, or `label`.
 4. The flow `id` is renamed if it will sit next to other catalogs.
 
-Or let the linter check 2 and 3, plus the things that only surface at run
-time — an unknown `flowId`, a `$vars` nothing extracted, a `direction`
-typo that silently becomes `down`:
+Or let the linter do 2 and 3 for you, plus the mistakes that only surface at
+run time:
 
 ```sh
 dart run fanny:fanny_lint assets/dev_flows
 ```
+
+It reads the catalogs without starting the app and reports an action that is
+not registered, a step that names no widget, a required param left out, an
+unknown param, a `flowId` nothing defines, a `$vars` or `$params` nothing
+provides, a duplicate id, a `ui.runFlow` cycle, and a `direction` or `button`
+typo that would silently fall back to `down` or to the primary button. It
+exits non-zero on an error, so it drops into CI next to `flutter test` — and
+it is the one part of Fanny that belongs in a pipeline, since a run itself
+needs the app on a screen. Every rule it can report, with the severity that
+decides the exit code, is in
+[`reference.md`](reference.md#lint-rules).

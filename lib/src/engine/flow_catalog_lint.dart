@@ -40,6 +40,20 @@ final class FlowLintIssue {
 
   bool get isError => severity == FlowLintSeverity.error;
 
+  /// The same fields, for a caller that parses rather than reads: the CLI's
+  /// `--json`, and the `lint` a service response carries.
+  ///
+  /// `flowId` and `stepId` are omitted when null rather than sent as null, so
+  /// a consumer can test for the key.
+  Map<String, Object?> toJson() => {
+    'rule': rule,
+    'severity': severity.name,
+    'message': message,
+    'path': path,
+    if (flowId != null) 'flowId': flowId,
+    if (stepId != null) 'stepId': stepId,
+  };
+
   /// `path › flow.step: message [rule]`, one line, for a CLI or the HUD.
   String format() {
     final where = StringBuffer(path);
@@ -56,6 +70,38 @@ final class FlowLintIssue {
 
 /// Checks Fanny catalogs without running them.
 abstract final class FlowCatalogLint {
+  /// Every rule this linter can report, and the severity it reports it at.
+  ///
+  /// Published so a caller can filter a rule it disagrees with by id without
+  /// hard-coding the string, and so `doc/reference.md` can be checked against
+  /// it: a rule added here but left undocumented fails
+  /// `test/src/docs/lint_rules_sync_test.dart`.
+  static const Map<String, FlowLintSeverity> rules = {
+    // Shape: the JSON is not a catalog, a flow or a step.
+    'catalog-shape': FlowLintSeverity.error,
+    'flow-shape': FlowLintSeverity.error,
+    'step-shape': FlowLintSeverity.error,
+    // Identity.
+    'duplicate-flow-id': FlowLintSeverity.error,
+    'duplicate-step-id': FlowLintSeverity.error,
+    // What a step asks for.
+    'unknown-action': FlowLintSeverity.error,
+    'missing-param': FlowLintSeverity.error,
+    'same-param': FlowLintSeverity.error,
+    'missing-finder': FlowLintSeverity.error,
+    'bad-enum-param': FlowLintSeverity.error,
+    'repeat-on-runflow': FlowLintSeverity.error,
+    'missing-direction': FlowLintSeverity.warning,
+    'tap-after-enter-text': FlowLintSeverity.warning,
+    // What only the whole catalog can answer.
+    'unknown-param': FlowLintSeverity.error,
+    'unknown-var': FlowLintSeverity.error,
+    'unknown-flow-id': FlowLintSeverity.error,
+    'runflow-cycle': FlowLintSeverity.error,
+    'runflow-depth': FlowLintSeverity.error,
+    'unused-fragment': FlowLintSeverity.warning,
+  };
+
   /// Lints every catalog in [catalogsByPath] (path → decoded JSON).
   ///
   /// All catalogs are passed together so `ui.runFlow` can resolve a

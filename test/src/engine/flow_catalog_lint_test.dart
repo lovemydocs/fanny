@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:fanny/fanny.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -394,6 +396,71 @@ void main() {
         },
       });
       expect(_rules(issues), {'step-shape'});
+    });
+  });
+
+  group('an issue as JSON', () {
+    test('carries the fields a tool filters on', () {
+      const issue = FlowLintIssue(
+        rule: 'unknown-action',
+        severity: FlowLintSeverity.error,
+        message: 'Unknown action "ui.tpa".',
+        path: 'assets/dev_flows/a.json',
+        flowId: 'x',
+        stepId: 's',
+      );
+
+      expect(issue.toJson(), {
+        'rule': 'unknown-action',
+        'severity': 'error',
+        'message': 'Unknown action "ui.tpa".',
+        'path': 'assets/dev_flows/a.json',
+        'flowId': 'x',
+        'stepId': 's',
+      });
+    });
+
+    test('omits the location it does not have, rather than sending null', () {
+      const issue = FlowLintIssue(
+        rule: 'assets-not-declared',
+        severity: FlowLintSeverity.warning,
+        message: 'not declared',
+        path: 'pubspec.yaml',
+      );
+      final json = issue.toJson();
+
+      expect(json.containsKey('flowId'), isFalse);
+      expect(json.containsKey('stepId'), isFalse);
+      expect(json['severity'], 'warning');
+    });
+
+    test('every issue the linter produces survives jsonEncode', () {
+      // The CLI's --json and a service response both encode these. An issue
+      // that is not encodable fails at the point a caller needs it most.
+      final issues = FlowCatalogLint.run({
+        'catalog.json': {
+          'flows': [
+            {
+              'id': 'x',
+              'name': 'X',
+              'steps': [
+                {
+                  'id': 's',
+                  'name': 'S',
+                  'action': 'ui.tap',
+                  'params': <String, Object?>{},
+                },
+              ],
+            },
+          ],
+        },
+      });
+
+      expect(issues, isNotEmpty);
+      expect(
+        () => jsonEncode([for (final issue in issues) issue.toJson()]),
+        returnsNormally,
+      );
     });
   });
 

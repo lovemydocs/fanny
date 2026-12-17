@@ -31,8 +31,11 @@ Things that help a change land:
   the `UiDriver` hooks. Material-specific behaviour belongs behind a hook,
   not in the driver.
 - **Document the step.** A new action or parameter needs a line in the
-  README table and an entry in `schema/fanny-flow.schema.json`, so editors
-  keep autocompleting.
+  `doc/reference.md` table and an entry in `schema/fanny-flow.schema.json`,
+  so editors keep autocompleting. A new lint rule needs its id in
+  `FlowCatalogLint.rules` and a row in the *Lint rules* table of the same
+  page — `test/src/docs/lint_rules_sync_test.dart` fails until both are
+  there.
 
 ## Working on the code
 

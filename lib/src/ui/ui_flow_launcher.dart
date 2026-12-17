@@ -15,6 +15,7 @@ import 'package:fanny/src/ui/fanny_palette.dart';
 import 'package:fanny/src/ui/flow_runner_page.dart';
 import 'package:fanny/src/ui/human_prompt.dart';
 import 'package:fanny/src/ui/ui_batch_issue.dart';
+import 'package:fanny/src/ui/flow_record_archive.dart';
 import 'package:fanny/src/ui/flow_run_archive.dart';
 import 'package:fanny/src/ui/ui_flow_handoff.dart';
 import 'package:fanny/src/ui/ui_flow_hud.dart';
@@ -706,6 +707,12 @@ class UiFlowLauncher {
     overlay.insert(_recordEntry!);
   }
 
+  /// Stops the recording the way the chip's **Stop** does.
+  ///
+  /// Public so a caller that is not the chip — `ext.fanny.recording`, say —
+  /// ends a session through the same path, chip removal and handoff included.
+  static Future<void> stopRecording() => _stopRecording();
+
   static Future<void> _stopRecording() async {
     final recorder = _recorder;
     if (recorder == null) return;
@@ -713,6 +720,10 @@ class UiFlowLauncher {
 
     final json = recorder.encodeCatalog();
     if (json == null) return;
+
+    // Keep it before the clipboard, not after: a copy that throws used to
+    // leave the recording reachable only from the live chip.
+    FlowRecordArchive.record(json, steps: recorder.steps.length);
 
     try {
       await Clipboard.setData(ClipboardData(text: json));

@@ -1,6 +1,6 @@
 // Checks Fanny flow catalogs without running the app.
 //
-//   dart run fanny:fanny_lint [dir] [--app-actions app.a,app.b]
+//   dart run fanny:fanny_lint [dir] [--app-actions app.a,app.b] [--json]
 //
 // Imports only Flutter-free parts of the package, so this runs under the
 // plain Dart VM inside any Flutter app.
@@ -14,20 +14,26 @@ const _defaultDir = 'assets/dev_flows';
 Future<int> _run(List<String> args) async {
   if (args.contains('-h') || args.contains('--help')) {
     stdout.writeln(
-      'Usage: dart run fanny:fanny_lint [dir] [--app-actions a,b]\n\n'
+      'Usage: dart run fanny:fanny_lint [dir] [--app-actions a,b] [--json]'
+      '\n\n'
       '  dir           catalog directory (default: $_defaultDir)\n'
       '  --app-actions comma-separated app.* handlers the host registers.\n'
       '                Given, any other app.* is reported; omitted, every\n'
-      '                app.* is accepted.',
+      '                app.* is accepted.\n'
+      '  --json        one JSON object on stdout, for a tool rather than a\n'
+      '                person. Every outcome is JSON, failures included.',
     );
     return 0;
   }
 
   var dirPath = _defaultDir;
+  final asJson = args.contains('--json');
   final appActions = <String>{};
   for (var i = 0; i < args.length; i++) {
     final arg = args[i];
-    if (arg == '--app-actions') {
+    if (arg == '--json') {
+      continue;
+    } else if (arg == '--app-actions') {
       if (i + 1 >= args.length) {
         stderr.writeln('--app-actions needs a value.');
         return 2;
@@ -53,10 +59,10 @@ Future<int> _run(List<String> args) async {
 
   final dir = Directory(dirPath);
   if (!dir.existsSync()) {
-    stderr.writeln(
+    return _bail(
       'No catalog directory at "$dirPath". Pass one as the first argument.',
+      asJson: asJson,
     );
-    return 2;
   }
 
   final files =
@@ -68,40 +74,75 @@ Future<int> _run(List<String> args) async {
         ..sort((a, b) => a.path.compareTo(b.path));
 
   if (files.isEmpty) {
-    stderr.writeln('No .json catalog in "$dirPath".');
-    return 2;
+    return _bail('No .json catalog in "$dirPath".', asJson: asJson);
   }
 
+  // A file that will not decode is reported as an issue like any other, so
+  // --json hands back one list a caller can walk instead of two channels.
   final catalogs = <String, Object?>{};
-  var unreadable = 0;
+  final issues = <FlowLintIssue>[];
   for (final file in files) {
     try {
       catalogs[file.path] = jsonDecode(file.readAsStringSync());
     } on FormatException catch (e) {
-      unreadable++;
-      stdout.writeln('error  ${file.path}: invalid JSON: ${e.message}');
+      issues.add(
+        FlowLintIssue(
+          rule: 'invalid-json',
+          severity: FlowLintSeverity.error,
+          message: 'invalid JSON: ${e.message}',
+          path: file.path,
+        ),
+      );
     }
   }
 
-  final issues = FlowCatalogLint.run(catalogs, hostActions: appActions);
+  issues.addAll(FlowCatalogLint.run(catalogs, hostActions: appActions));
+  for (final warning in _pubspecAssetWarnings(dirPath)) {
+    issues.add(
+      FlowLintIssue(
+        rule: 'assets-not-declared',
+        severity: FlowLintSeverity.warning,
+        message: warning,
+        path: 'pubspec.yaml',
+      ),
+    );
+  }
+
+  final errors = issues.where((i) => i.isError).length;
+  final warnings = issues.length - errors;
+
+  if (asJson) {
+    stdout.writeln(
+      const JsonEncoder.withIndent('  ').convert({
+        'ok': errors == 0,
+        'checked': files.length,
+        'errors': errors,
+        'warnings': warnings,
+        'issues': [for (final issue in issues) issue.toJson()],
+      }),
+    );
+    return errors > 0 ? 1 : 0;
+  }
+
   for (final issue in issues) {
-    final tag = issue.isError ? 'error ' : 'warn  ';
-    stdout.writeln('$tag ${issue.format()}');
+    stdout.writeln('${issue.isError ? 'error ' : 'warn  '} ${issue.format()}');
   }
-
-  final pubspecWarnings = _pubspecAssetWarnings(dirPath);
-  for (final warning in pubspecWarnings) {
-    stdout.writeln('warn   $warning');
-  }
-
-  final errors = issues.where((i) => i.isError).length + unreadable;
-  final warnings =
-      issues.where((i) => !i.isError).length + pubspecWarnings.length;
   stdout.writeln(
     '\n${files.length} catalog(s) checked: $errors error(s), '
     '$warnings warning(s).',
   );
   return errors > 0 ? 1 : 0;
+}
+
+/// Reports a failure that stopped the lint before it ran, on the channel the
+/// caller asked for.
+int _bail(String message, {required bool asJson}) {
+  if (asJson) {
+    stdout.writeln(jsonEncode({'ok': false, 'error': message}));
+  } else {
+    stderr.writeln(message);
+  }
+  return 2;
 }
 
 /// Best-effort check that [dirPath] is declared under `flutter: assets:`.

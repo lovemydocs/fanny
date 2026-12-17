@@ -22,6 +22,10 @@ final class FlowRecorder {
   /// True while a recording session owns the global pointer route.
   static bool get isActive => _active != null;
 
+  /// Steps recorded so far by the active session, or 0 when none is running.
+  /// Read-only on purpose: the session itself belongs to the launcher.
+  static int get activeStepCount => _active?._steps.length ?? 0;
+
   final ValueNotifier<int> stepCount = ValueNotifier<int>(0);
   final ValueNotifier<String> chipLabel = ValueNotifier<String>(
     'Recording · 0',
@@ -552,6 +556,12 @@ final class FlowRecorder {
       }
       if (widget is ListTile && widget.onTap != null) {
         found = true;
+        return;
+      }
+      // Host design systems (and Material or Cupertino from their standalone
+      // packages) are none of the types above.
+      if (UiDriver.controlTest?.call(widget) ?? false) {
+        found = true;
       }
     }
 
@@ -708,7 +718,8 @@ final class FlowRecorder {
         widget is IconButton ||
         widget is FloatingActionButton ||
         widget is CupertinoButton ||
-        widget is ListTile;
+        widget is ListTile ||
+        (UiDriver.controlTest?.call(widget) ?? false);
   }
 
   static String? _widgetText(Widget widget) {
