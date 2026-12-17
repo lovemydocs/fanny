@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://github.com/lovemydocs/fanny">
-    <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny-banner.png?v=1.2.0" alt="Fanny" />
+    <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny-banner.png?v=1.3.0" alt="Fanny" />
   </a>
 </p>
 
@@ -39,7 +39,7 @@
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny_demo.gif?v=1.2.0" alt="Fanny demo" />
+  <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny_demo.gif?v=1.3.0" alt="Fanny demo" />
 </p>
 
 ## At a glance
@@ -104,7 +104,7 @@ Fanny, our team's QA engineer.
 
 ```yaml
 dependencies:
-  fanny: ^1.2.0
+  fanny: ^1.3.0
 ```
 
 It belongs in `dependencies`, not `dev_dependencies`: the runner is a page
