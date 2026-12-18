@@ -83,10 +83,15 @@ integration branch: CI runs the suite on every pull request, so what is on
 Cutting a release (for example 1.4.0):
 
 1. Branch from `main`.
-2. Bump `pubspec.yaml`, rename `## Unreleased` to `## 1.4.0` in
-   `CHANGELOG.md`, and refresh the README cache-bust query params.
-   `test/src/docs/version_sync_test.dart` fails until every place that
-   names a version agrees, so there is no fifth place to remember.
+2. `dart run tool/release.dart 1.4.0`. It writes the version everywhere it
+   is named — `pubspec.yaml`, the README install snippet and its image
+   cache-bust params, the setup skill, and the version an exported report is
+   signed with — renames `## Unreleased` to `## 1.4.0`, and then runs
+   `flutter analyze` and `flutter test`. It refuses before writing anything
+   if the changelog has no entries to release, and it never touches git.
+   `dart run tool/release.dart --check` verifies the same files without
+   changing them, and `test/src/docs/version_sync_test.dart` fails from CI
+   if one is left behind, so there is no place to remember by hand.
 3. Pull request, CI green, merge.
 4. Tag `v1.4.0` on `main` and push it. **The tag is the publish**: it starts
    the workflow, which refuses to run when the tag and `pubspec.yaml`

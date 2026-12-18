@@ -29,6 +29,8 @@ jobs:
         run: flutter test
       - name: Check the prompt mirror is in sync
         run: dart run tool/sync_flow_prompt.dart --check
+      - name: Check every file names the published version
+        run: dart run tool/release.dart --check
       - name: Lint the example catalogs through the CLI
         working-directory: example
         run: |
