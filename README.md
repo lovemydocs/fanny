@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://github.com/lovemydocs/fanny">
-    <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny-banner.png?v=1.3.0" alt="Fanny" />
+    <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny-banner.png?v=1.4.0" alt="Fanny" />
   </a>
 </p>
 
@@ -34,12 +34,13 @@
 
 <p align="center">
   <a href="https://lovemydocs.github.io/fanny/"><strong>Live demo</strong></a>
-  — Open <strong>Run automations</strong> → run <strong>Finish job</strong> (Follow pace):
-  sign-in, drag, scroll, <code>$vars</code>, dialog.
+  — Tap <strong>Automations</strong>, then <strong>Run All</strong> for the whole
+  catalog, or pick <strong>Finish job</strong> and tap <strong>Run</strong> for the
+  one below: sign-in, drag, scroll, <code>$vars</code>, dialog.
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny_demo.gif?v=1.3.0" alt="Fanny demo" />
+  <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny_demo.gif?v=1.4.0" alt="Fanny demo" />
 </p>
 
 ## At a glance
@@ -48,8 +49,8 @@
   runner, the HUD and the `ui.*` steps. A flow is just JSON under
   `assets/dev_flows/`, so you can write one by hand or record it in the app.
 - **Or let AI write it.** Describe the journey in plain words. The package
-  ships [four skills](doc/skills.md) for the agent in your editor, and a
-  [prompt](doc/ai-flow-prompt.md) for any chat model you already pay for.
+  ships [four skills](https://github.com/lovemydocs/fanny/blob/main/doc/skills.md) for the agent in your editor, and a
+  [prompt](https://github.com/lovemydocs/fanny/blob/main/doc/ai-flow-prompt.md) for any chat model you already pay for.
   [All three routes](#write-a-flow-with-ai).
 - **A HUD drives the live widget tree** in the same isolate: taps, text,
   gestures, waits, dialogs. No driver process.
@@ -59,7 +60,7 @@
   `app.seedInbox`, sharing extracted values.
 - **Cucumber reports for QA and bug triage**: export one flow or a batch
   with step results and screenshots of failures. Review it as HTML without
-  the original device or another run. [How](doc/reports.md).
+  the original device or another run. [How](https://github.com/lovemydocs/fanny/blob/main/doc/reports.md).
 - **One dependency: the Flutter SDK.** No code generation, no test target.
 
 **This page** — [Why Fanny](#why-fanny) · [Install](#install) ·
@@ -81,7 +82,7 @@ So we moved the flows inside the app. A flow is JSON in your assets; a HUD
 drives the live widget tree. No driver process, no second project, no code
 generation — when a widget changes you edit one step in one JSON file. Anyone
 with the build can run it, and when something fails on a device a developer
-doesn't have, a [Cucumber report](doc/reports.md) shows which step failed and
+doesn't have, a [Cucumber report](https://github.com/lovemydocs/fanny/blob/main/doc/reports.md) shows which step failed and
 what was on screen. None of this replaces a gated CI pipeline: Fanny covers
 the other half, the part where you need a flow today, from the screen in
 front of you, without starting a project to hold it.
@@ -104,7 +105,7 @@ Fanny, our team's QA engineer.
 
 ```yaml
 dependencies:
-  fanny: ^1.3.0
+  fanny: ^1.4.0
 ```
 
 It belongs in `dependencies`, not `dev_dependencies`: the runner is a page
@@ -119,7 +120,7 @@ no `flutter_bloc` and no code generation.
 
 Fanny is a dev tool you bolt onto an app you already have. Your widget tree
 does not change: two calls, an asset folder and one page push, about ten
-minutes. The [full quick start](doc/quickstart.md) has the same steps with
+minutes. The [full quick start](https://github.com/lovemydocs/fanny/blob/main/doc/quickstart.md) has the same steps with
 everything they imply.
 
 **1. Register the `ui.*` actions** once, at startup:
@@ -203,8 +204,8 @@ and shows the screen outline at that moment.
 
 That is the last flow you need to type by hand. Next: what to wire for
 `go_router`, a translated UI or your own design system
-([what to wire next](doc/quickstart.md#what-to-wire-next)), and the
-[shape real flows take](doc/quickstart.md#a-fuller-flow).
+([what to wire next](https://github.com/lovemydocs/fanny/blob/main/doc/quickstart.md#what-to-wire-next)), and the
+[shape real flows take](https://github.com/lovemydocs/fanny/blob/main/doc/quickstart.md#a-fuller-flow).
 
 ## Write a flow with AI
 
@@ -215,7 +216,7 @@ plain words and let a model turn it into a flow Fanny can run.
 There are three routes. None of them asks you to integrate anything into
 your app, and they differ only in how much the model can see:
 
-|  | [Agent in your editor](doc/skills.md) | [Any chat model](doc/ai-flow-prompt.md) | [Agent + running app](doc/service-extensions.md) |
+|  | [Agent in your editor](https://github.com/lovemydocs/fanny/blob/main/doc/skills.md) | [Any chat model](https://github.com/lovemydocs/fanny/blob/main/doc/ai-flow-prompt.md) | [Agent + running app](https://github.com/lovemydocs/fanny/blob/main/doc/service-extensions.md) |
 | --- | --- | --- | --- |
 | Setup | one command, once | none | the one command, plus one call in your app |
 | Who fills the blanks | the skill, from your code | you, by hand | the skill, from your code **and** the live screen |
@@ -239,45 +240,45 @@ dart run fanny:fanny_skill --install
 
 | Skill | Ask it for |
 | --- | --- |
-| [`fanny-flow`](skills/fanny-flow) | A flow: write one, extend one, or fix a step from a failure report |
-| [`fanny-setup`](skills/fanny-setup) | Wiring Fanny into an app, or repairing a wiring that is already there |
-| [`fanny-host-hooks`](skills/fanny-host-hooks) | Teaching Fanny your design system when a step cannot reach a widget |
-| [`fanny-migrate`](skills/fanny-migrate) | Porting an `integration_test`, Patrol or Maestro suite into flows |
+| [`fanny-flow`](https://github.com/lovemydocs/fanny/tree/main/skills/fanny-flow) | A flow: write one, extend one, or fix a step from a failure report |
+| [`fanny-setup`](https://github.com/lovemydocs/fanny/tree/main/skills/fanny-setup) | Wiring Fanny into an app, or repairing a wiring that is already there |
+| [`fanny-host-hooks`](https://github.com/lovemydocs/fanny/tree/main/skills/fanny-host-hooks) | Teaching Fanny your design system when a step cannot reach a widget |
+| [`fanny-migrate`](https://github.com/lovemydocs/fanny/tree/main/skills/fanny-migrate) | Porting an `integration_test`, Patrol or Maestro suite into flows |
 
 Then ask for a flow the way you would ask a colleague: *add a Fanny flow that
 signs in and archives the inbox*. The skill reads your `ValueKey`s, your
 registered types and your `app.*` handlers out of the source, writes the
 catalog, and runs the linter before handing it back — see
-[`doc/skills.md`](doc/skills.md) for the other agents it installs into, and
-[`doc/ai-flow-examples.md`](doc/ai-flow-examples.md) for four journeys end to
+[`doc/skills.md`](https://github.com/lovemydocs/fanny/blob/main/doc/skills.md) for the other agents it installs into, and
+[`doc/ai-flow-examples.md`](https://github.com/lovemydocs/fanny/blob/main/doc/ai-flow-examples.md) for four journeys end to
 end, including a step that misses and gets fixed.
 
-**With no agent at all**, paste [one prompt](doc/ai-flow-prompt.md) into the
+**With no agent at all**, paste [one prompt](https://github.com/lovemydocs/fanny/blob/main/doc/ai-flow-prompt.md) into the
 chat you already have open, with the screen outline under it. Nothing to
 integrate: no plugin, no API key, no MCP server, no "AI mode" in the package.
 `dart run fanny:fanny_context` fills the prompt's blanks from your source, and
 `dart run fanny:fanny_lint assets/dev_flows` checks the reply before you
 restart.
 
-**With the [service surface](doc/service-extensions.md) registered**, the loop
+**With the [service surface](https://github.com/lovemydocs/fanny/blob/main/doc/service-extensions.md) registered**, the loop
 closes: the agent reads the live screen, starts the flow, reads the failure
 and fixes it without a person in the middle.
 
 ## Documentation
 
-[`doc/`](doc/) has the long form of everything above.
+[`doc/`](https://github.com/lovemydocs/fanny/tree/main/doc) has the long form of everything above.
 
 | Page | What it covers |
 | --- | --- |
-| [Quick start](doc/quickstart.md) | The five steps in full, what to wire next, a fuller flow |
-| [Skills](doc/skills.md) | The four bundled skills and how to install them |
-| [Write a flow with an AI model](doc/ai-flow-prompt.md) | The prompt, filling its blanks, what to check before you save |
-| [Worked examples](doc/ai-flow-examples.md) | Four journeys end to end |
-| [Record a flow](doc/recording.md) | Tap through the app instead of describing it, then hand it to a model |
-| [Flow reference](doc/reference.md) | Every `ui.*` action, finders, `require` / `expect`, evidence, `$` interpolation, and the 21 lint rules |
-| [Host hooks](doc/host-hooks.md) | Your design system: widget types, dialogs, loaders, translations, a host catalog |
-| [Cucumber reports](doc/reports.md) | Export a run with failure screenshots and read it as HTML |
-| [Let a tool drive the build](doc/service-extensions.md) | The `ext.fanny.*` methods an agent drives |
+| [Quick start](https://github.com/lovemydocs/fanny/blob/main/doc/quickstart.md) | The five steps in full, what to wire next, a fuller flow |
+| [Skills](https://github.com/lovemydocs/fanny/blob/main/doc/skills.md) | The four bundled skills and how to install them |
+| [Write a flow with an AI model](https://github.com/lovemydocs/fanny/blob/main/doc/ai-flow-prompt.md) | The prompt, filling its blanks, what to check before you save |
+| [Worked examples](https://github.com/lovemydocs/fanny/blob/main/doc/ai-flow-examples.md) | Four journeys end to end |
+| [Record a flow](https://github.com/lovemydocs/fanny/blob/main/doc/recording.md) | Tap through the app instead of describing it, then hand it to a model |
+| [Flow reference](https://github.com/lovemydocs/fanny/blob/main/doc/reference.md) | Every `ui.*` action, finders, `require` / `expect`, evidence, `$` interpolation, and the 21 lint rules |
+| [Host hooks](https://github.com/lovemydocs/fanny/blob/main/doc/host-hooks.md) | Your design system: widget types, dialogs, loaders, translations, a host catalog |
+| [Cucumber reports](https://github.com/lovemydocs/fanny/blob/main/doc/reports.md) | Export a run with failure screenshots and read it as HTML |
+| [Let a tool drive the build](https://github.com/lovemydocs/fanny/blob/main/doc/service-extensions.md) | The `ext.fanny.*` methods an agent drives |
 
 ## What it does not do
 
@@ -294,7 +295,7 @@ count on them.
 - **More than one app.** No app switching, no deep-link journeys that leave
   the build and come back.
 - **A CI gate, as it stands.** With the
-  [service surface](doc/service-extensions.md) a script can start a flow and
+  [service surface](https://github.com/lovemydocs/fanny/blob/main/doc/service-extensions.md) a script can start a flow and
   pull a **JUnit** report over the VM Service, so this is closer than it was.
   What is missing is the harness around it: no `flutter test` entry point, no
   device orchestration, no process that exits non-zero when a step fails. For
@@ -311,7 +312,7 @@ count on them.
 
 ## Example
 
-The [`example/`](example/) app is **Field desk**, a small field-service app
+The [`example/`](https://github.com/lovemydocs/fanny/tree/main/example) app is **Field desk**, a small field-service app
 with a responsive shell, a dashboard, the Open/Done board, job detail,
 scheduling, an inbox and settings. It ships its own design system, so it
 wires every host hook a real app needs — `registerWidgetType` per button
@@ -339,7 +340,7 @@ Fanny follows [semver](https://semver.org). From **1.0.0** the public API —
 the `ui.*` action set and the flow JSON schema — is stable: new actions and
 parameters arrive in minor releases, and anything that would break an
 existing catalog waits for the next major. Every release is listed in the
-[changelog](CHANGELOG.md).
+[changelog](https://github.com/lovemydocs/fanny/blob/main/CHANGELOG.md).
 
 It is not a side project we might drop: Fanny is the automation tool for
 our own production Flutter apps on iOS, Android and Web, so it keeps
@@ -350,7 +351,7 @@ Found a bug, or a flow that cannot express what you need?
 [Open an issue](https://github.com/lovemydocs/fanny/issues) — a failing
 step's report (**Copy failure report** in the HUD) is usually all we need
 to reproduce it. Pull requests are welcome; see
-[CONTRIBUTING.md](CONTRIBUTING.md).
+[CONTRIBUTING.md](https://github.com/lovemydocs/fanny/blob/main/CONTRIBUTING.md).
 
 ## Try it, then read on
 
@@ -360,7 +361,7 @@ Follow pace. Then add the dependency, follow the [Quick start](#quick-start),
 and tell us how it went in an
 [issue](https://github.com/lovemydocs/fanny/issues) — we read them.
 
-- [Documentation](doc/) · [API reference](https://pub.dev/documentation/fanny/latest/)
-- [Flow JSON Schema](schema/fanny-flow.schema.json)
-- [Example app](example/) · [Changelog](CHANGELOG.md)
-- [Issues](https://github.com/lovemydocs/fanny/issues) · [Contributing](CONTRIBUTING.md)
+- [Documentation](https://github.com/lovemydocs/fanny/tree/main/doc) · [API reference](https://pub.dev/documentation/fanny/latest/)
+- [Flow JSON Schema](https://github.com/lovemydocs/fanny/blob/main/schema/fanny-flow.schema.json)
+- [Example app](https://github.com/lovemydocs/fanny/tree/main/example) · [Changelog](https://github.com/lovemydocs/fanny/blob/main/CHANGELOG.md)
+- [Issues](https://github.com/lovemydocs/fanny/issues) · [Contributing](https://github.com/lovemydocs/fanny/blob/main/CONTRIBUTING.md)

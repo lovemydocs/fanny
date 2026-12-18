@@ -11,16 +11,27 @@ registerFannyUiHandlers(FlowHandlerRegistry.instance);
 registerFannyServiceExtensions(); // ext.fanny.* on the Dart VM Service
 ```
 
-| Method | What it answers |
-| --- | --- |
-| `ext.fanny.ping` | Protocol, loaded flows, registered actions, whether a run is in progress |
-| `ext.fanny.outline` | The live screen as finder-ready rows — the same ones **Copy screen outline** copies |
-| `ext.fanny.catalog` | Every flow with `hidden`, `mutates` and `excludeFromRunAll` |
-| `ext.fanny.step` | One action against the live tree, no flow and no HUD. A miss answers with the outline |
-| `ext.fanny.run` | Starts a flow (`flowId`, or a `json` catalog it lints first) and returns; it does not block |
-| `ext.fanny.report` | The last run as `json`, `junit`, `failure` or `cucumber` |
-| `ext.fanny.shot` | A PNG of the live frame |
-| `ext.fanny.recording` | `status`, `start`, `stop` or `latest`: drive **Record** and collect the catalog it produced |
+| Method | Parameters | What it answers |
+| --- | --- | --- |
+| `ext.fanny.ping` | — | Protocol, loaded flows, registered actions, whether a run is in progress |
+| `ext.fanny.outline` | — | The live screen as finder-ready rows — the same ones **Copy screen outline** copies |
+| `ext.fanny.catalog` | — | Every flow with `hidden`, `mutates` and `excludeFromRunAll` |
+| `ext.fanny.step` | `action`, `params` | One action against the live tree, no flow and no HUD. A miss answers with the outline |
+| `ext.fanny.run` | `flowId` or `json`, `confirm` | Starts a flow (a `json` catalog is linted first) and returns; it does not block |
+| `ext.fanny.report` | `format`, `flowId` | The last run as `json`, `junit`, `failure` or `cucumber` |
+| `ext.fanny.shot` | — | A PNG of the live frame |
+| `ext.fanny.recording` | `action` | `status`, `start`, `stop` or `latest`: drive **Record** and collect the catalog it produced |
+
+Every value is a string, which is what a service extension hands the handler.
+The one that catches people out is `step`: the finder goes **inside**
+`params`, as a JSON string, not next to `action`.
+
+```
+ext.fanny.step  action=ui.tap  params={"key":"doneButton"}
+```
+
+A finder written flat is answered with that sentence rather than waited on, so
+a wrong shape costs one call instead of a fifteen-second timeout.
 
 An agent reaches these through the Dart MCP server (`dart mcp-server`) with
 its `vmService` tool: `connect`, then `callMethod` with the method name and
@@ -33,9 +44,33 @@ Two things worth knowing before you wire it:
 - **It is a separate call, not a flag.** Adding a remote-control surface to an
   app is a decision, so Fanny leaves it to you and puts no build-mode switch
   in the way: it registers in debug, profile and release alike. What differs
-  is whether anything is listening — a store release build and a web build
-  serve no VM Service, so the registration is inert there.
+  is whether anything is listening. A store release build serves no VM
+  Service, and neither does a compiled web build you serve as files, so the
+  registration is inert in both. **Web under `flutter run -d chrome` does
+  work**: the debug compiler keeps the handlers and the run's own debug
+  service dispatches to them, which is how `tool/service_smoke.dart` drives
+  the example.
+- **`run` and `recording start` answer for the launch, not for the whole
+  journey.** Neither blocks: a flow takes minutes and a recording waits for a
+  person. What they do wait for is the launch itself being under way, so
+  `started: true` is never an answer about a launch that failed. Poll
+  `ping` for `isRunning`, then collect with `report`.
 - **`run` protects the flows you marked.** A flow with `mutates` or
   `excludeFromRunAll` needs `confirm=true`, so a tool cannot wipe your data
   because a model guessed a flow id.
 
+
+## Checking it end to end
+
+`tool/service_smoke.dart` drives the whole surface against a running app:
+
+```sh
+cd example && flutter run -d chrome        # any device; note the VM Service URI
+dart run tool/service_smoke.dart http://127.0.0.1:PORT/TOKEN=
+```
+
+It is dependency-free — the VM Service protocol is JSON-RPC over a WebSocket
+and `dart:io` speaks that — so it copies into a host app unchanged. Two of
+these methods cannot be covered by the test suite alone: `run` and
+`recording start` both walk the live tree for an Overlay, and that walk only
+exists in a real app.

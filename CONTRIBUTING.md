@@ -50,6 +50,15 @@ The example app in [`example/`](example/) is the integration test we run by
 hand: if you change the driver, run the catalog from the HUD (**Run
 automations** → **Run All**) and check the flows still pass.
 
+If you change the service surface, drive it against that running app as well.
+`run` and `recording start` both walk the live widget tree, which no unit test
+has:
+
+```bash
+cd example && flutter run -d chrome   # any device; note the VM Service URI
+dart run tool/service_smoke.dart http://127.0.0.1:PORT/TOKEN=
+```
+
 Pull requests should include a `CHANGELOG.md` entry under `## Unreleased`,
 in the same voice as the existing lines. Start that heading if it is not
 there; the release renames it to the version.

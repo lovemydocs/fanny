@@ -106,6 +106,24 @@ class UiFlowLauncher {
     );
   }
 
+  /// The Overlay the HUD goes into.
+  ///
+  /// [Overlay.of] only looks at ancestors, so a caller holding an Overlay's
+  /// own context misses the very Overlay it is pointing at. That is exactly
+  /// what walking the live tree for a Navigator hands you, which is how
+  /// `ext.fanny.run` finds a context with no host in the loop, so accept that
+  /// case before falling back.
+  ///
+  /// Checked in this order on purpose: the nearest Overlay is wanted, not an
+  /// outer one a DevicePreview-style wrapper may have put above it.
+  @visibleForTesting
+  static OverlayState overlayFor(BuildContext context) {
+    if (context is StatefulElement && context.state is OverlayState) {
+      return context.state as OverlayState;
+    }
+    return Overlay.of(context);
+  }
+
   static Future<void> launch({
     required BuildContext context,
     required FlowDefinition flow,
@@ -119,7 +137,7 @@ class UiFlowLauncher {
     // Nearest app Overlay (not the DevicePreview / outer root): stays under
     // the same Localizations that change locale, so leftover lookups cannot
     // orphan the HUD as a non-descendant.
-    final overlay = Overlay.of(context);
+    final overlay = overlayFor(context);
     _overlay = overlay;
 
     _isActive = true;
@@ -204,7 +222,7 @@ class UiFlowLauncher {
     }
     if (flows.isEmpty) return;
 
-    final overlay = Overlay.of(context);
+    final overlay = overlayFor(context);
     _overlay = overlay;
     final hostContext = context;
 
@@ -622,7 +640,7 @@ class UiFlowLauncher {
       return 'A flow is already running';
     }
 
-    final overlay = Overlay.of(context);
+    final overlay = overlayFor(context);
     final hostContext = context;
 
     await _leaveShell(context);
@@ -655,7 +673,7 @@ class UiFlowLauncher {
   static Future<void> startRecording({required BuildContext context}) async {
     if (_isActive || _isRecording || FlowRecorder.isActive) return;
 
-    final overlay = Overlay.of(context);
+    final overlay = overlayFor(context);
     _overlay = overlay;
     _isRecording = true;
     _returnedToFanny = false;
@@ -711,9 +729,16 @@ class UiFlowLauncher {
   ///
   /// Public so a caller that is not the chip — `ext.fanny.recording`, say —
   /// ends a session through the same path, chip removal and handoff included.
-  static Future<void> stopRecording() => _stopRecording();
+  /// [copyToClipboard] false ends the session without touching the
+  /// clipboard. A caller that gets the catalog in its own answer —
+  /// `ext.fanny.recording` with `action=stop` — has no use for it there, and
+  /// a clipboard a browser refuses used to leave the recording running with
+  /// nothing able to end it: the chip keeps its retry, a tool gets a stop
+  /// that stops.
+  static Future<void> stopRecording({bool copyToClipboard = true}) =>
+      _stopRecording(copyToClipboard: copyToClipboard);
 
-  static Future<void> _stopRecording() async {
+  static Future<void> _stopRecording({bool copyToClipboard = true}) async {
     final recorder = _recorder;
     if (recorder == null) return;
     final overlay = _overlay;
@@ -725,11 +750,17 @@ class UiFlowLauncher {
     // leave the recording reachable only from the live chip.
     FlowRecordArchive.record(json, steps: recorder.steps.length);
 
-    try {
-      await Clipboard.setData(ClipboardData(text: json));
-    } catch (_) {
-      recorder.chipLabel.value = 'Copy failed';
-      return;
+    if (copyToClipboard) {
+      try {
+        await Clipboard.setData(ClipboardData(text: json));
+      } catch (_) {
+        // The chip stays up on purpose: pressing Stop again is the retry, and
+        // on the web that second press is itself the user gesture a clipboard
+        // write wanted. A caller that passed copyToClipboard: false never
+        // gets here, so no retry is ever the only way out.
+        recorder.chipLabel.value = 'Copy failed';
+        return;
+      }
     }
 
     recorder.end();

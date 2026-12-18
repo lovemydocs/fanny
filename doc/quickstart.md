@@ -215,8 +215,8 @@ and `ui.enterText` types it back two steps later.
 ## See a full catalog running
 
 Open the [live demo](https://lovemydocs.github.io/fanny/) (or run
-[`example/`](../example/) locally), tap **Run automations** and pick **Finish
-job**: it resets the board, signs in through the `sign_in` fragment, adds
+[`example/`](../example/) locally), tap **Automations**, pick **Finish job**
+and tap **Run**: it resets the board, signs in through the `sign_in` fragment, adds
 two jobs with the hidden `add_job` fragment (each one a drag into the Done
 lane), picks a site, types `$vars.title`, confirms an `AppDialog` and reads
 back **Done: …** — in Follow pace, so you can watch every step land.

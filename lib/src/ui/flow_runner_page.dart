@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -9,6 +8,7 @@ import 'package:fanny/src/cubit/flow_runner_state.dart';
 import 'package:fanny/src/engine/fanny_assets.dart';
 import 'package:fanny/src/engine/flow_catalog.dart';
 import 'package:fanny/src/engine/flow_catalog_lint.dart';
+import 'package:fanny/src/engine/flow_catalog_loader.dart';
 import 'package:fanny/src/engine/flow_catalog_paste.dart';
 import 'package:fanny/src/engine/flow_handler_registry.dart';
 import 'package:fanny/src/engine/flow_recorder.dart';
@@ -235,69 +235,10 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
   }
 
   Future<List<FlowDefinition>> _loadAllFlows() async {
-    final fromAssets = await _loadAssetFlows();
-    final merged = await _mergeExtraCatalog(fromAssets);
-    FlowCatalog.replace(merged);
-    return merged;
-  }
-
-  Future<List<FlowDefinition>> _loadAssetFlows() async {
-    final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
-    final keys = manifest
-        .listAssets()
-        .where(
-          (k) => k.endsWith('.json') && FannyAssets.prefixes.any(k.startsWith),
-        )
-        .toList();
-
-    final flows = <FlowDefinition>[];
-    for (final key in keys) {
-      final content = await rootBundle.loadString(key);
-      final decoded = jsonDecode(content) as Map<String, dynamic>;
-      for (final raw in decoded['flows'] as List<dynamic>) {
-        flows.add(FlowDefinitionJson.fromJson(raw as Map<String, dynamic>));
-      }
-    }
-    return flows;
-  }
-
-  /// Merges [FannyAssets.extraCatalog] over assets. Failures keep assets.
-  Future<List<FlowDefinition>> _mergeExtraCatalog(
-    List<FlowDefinition> fromAssets,
-  ) async {
-    final loader = FannyAssets.extraCatalog;
-    if (loader == null) return fromAssets;
-
-    String? text;
-    try {
-      text = await loader();
-    } catch (error) {
-      _extraCatalogNotice = 'Host catalog failed: $error';
-      return fromAssets;
-    }
-    if (text == null || text.trim().isEmpty) return fromAssets;
-
-    final parsed = FlowCatalogPaste.parse(
-      text,
-      allowEmpty: true,
-      knownFlowIds: {for (final flow in fromAssets) flow.id},
-      hostActions: FlowHandlerRegistry.instance.registeredActions,
-    );
-    switch (parsed) {
-      case FlowCatalogPasteError(:final message):
-        _extraCatalogNotice = message;
-        return fromAssets;
-      case FlowCatalogPasteOk(:final flows):
-        if (flows.isEmpty) return fromAssets;
-        final byId = <String, FlowDefinition>{
-          for (final flow in fromAssets) flow.id: flow,
-        };
-        for (final flow in flows) {
-          byId[flow.id] = flow;
-          _hostFlowIds.add(flow.id);
-        }
-        return byId.values.toList(growable: false);
-    }
+    final load = await FlowCatalogLoader.load();
+    _hostFlowIds.addAll(load.hostFlowIds);
+    _extraCatalogNotice = load.notice;
+    return load.flows;
   }
 
   FlowDefinition _displayFlow(

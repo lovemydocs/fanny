@@ -132,26 +132,32 @@ class _LoginPageState extends State<LoginPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                t('action.signIn'),
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            AppButton(
-              label: t('action.runAutomationsShort'),
-              iconName: 'flows',
-              variant: AppButtonVariant.ghost,
-              compact: true,
-              onPressed: widget.onOpenFlows,
-            ),
-          ],
+        // The whole point of the demo is behind this button, so it is not a
+        // ghost icon in a corner: first thing in the panel, full width, above
+        // the heading of a form nobody came here to fill in.
+        AppButton(
+          key: const ValueKey('openAutomationsButton'),
+          label: t('action.runAutomationsShort'),
+          iconName: 'flows',
+          expand: true,
+          onPressed: widget.onOpenFlows,
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 8),
+        Text(
+          t('hint.automations'),
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 24),
+        Text(
+          t('action.signIn'),
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 16),
         AppField(
           fieldKey: 'emailField',
           label: t('field.email'),

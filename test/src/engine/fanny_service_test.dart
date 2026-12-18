@@ -112,6 +112,28 @@ void main() {
       expect(body['error'], contains('ui.readText'));
     });
 
+    test('a finder next to "action" is named, not waited on', () async {
+      final body = await FannyService.handle('step', const {
+        'action': 'ui.tap',
+        'key': 'homeTitle',
+      });
+
+      expect(body['ok'], isFalse);
+      expect('${body['error']}', contains('inside "params"'));
+      expect('${body['error']}', contains('key'));
+    });
+
+    test('isolateId is not mistaken for a finder', () async {
+      // Every call carries it, and an action that needs no params must not be
+      // turned away because the transport added one key of its own.
+      final body = await FannyService.handle('step', const {
+        'action': 'ui.nope',
+        'isolateId': 'isolates/1',
+      });
+
+      expect('${body['error']}', contains('No handler'));
+    });
+
     test('params that are not a JSON object', () async {
       final body = await FannyService.handle('step', const {
         'action': 'ui.tap',

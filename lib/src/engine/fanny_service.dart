@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 
 import 'package:fanny/src/engine/flow_catalog.dart';
 import 'package:fanny/src/engine/flow_catalog_lint.dart';
+import 'package:fanny/src/engine/flow_catalog_loader.dart';
 import 'package:fanny/src/engine/flow_catalog_paste.dart';
 import 'package:fanny/src/engine/flow_handler_registry.dart';
 import 'package:fanny/src/engine/flow_recorder.dart';
@@ -37,10 +38,13 @@ import 'package:fanny/src/ui/ui_flow_launcher.dart';
 /// Be clear about what that does and does not buy. Registering works in every
 /// build mode, debug, profile and release alike. Being *reachable* is a
 /// different question, and it belongs to the build, not to this code: a build
-/// that serves no VM Service — a store release build, or a web build — has
-/// nothing listening however this was registered. Driving Fanny in such a
-/// build needs a second transport in front of [handle], which is the one
-/// thing this surface was shaped to allow.
+/// that serves no VM Service — a store release build, or a compiled web
+/// build served as files — has nothing listening however this was
+/// registered. Web under `flutter run` is the other way round: the debug
+/// compiler keeps the handlers and the run's debug service dispatches to
+/// them, so `ext.fanny.*` answers there like anywhere else. Driving Fanny in
+/// a build with nothing listening needs a second transport in front of
+/// [handle], which is the one thing this surface was shaped to allow.
 abstract final class FannyService {
   /// Every method name, without the [prefix].
   static const methods = <String>[
@@ -61,6 +65,7 @@ abstract final class FannyService {
   static const protocolVersion = 1;
 
   static bool _registered = false;
+  static bool _catalogLoaded = false;
 
   /// True once [registerFannyServiceExtensions] has run in this isolate.
   static bool get isRegistered => _registered;
@@ -79,9 +84,9 @@ abstract final class FannyService {
         : method;
     try {
       return switch (name) {
-        'ping' => _ping(),
+        'ping' => await _ping(),
         'outline' => _outline(),
-        'catalog' => _catalog(),
+        'catalog' => await _catalog(),
         'step' => await _step(params),
         'run' => await _run(params),
         'report' => _report(params),
@@ -99,20 +104,66 @@ abstract final class FannyService {
     'error': error,
   };
 
+  /// Loads the catalog if nobody has yet.
+  ///
+  /// The runner page loads it when it opens, and a caller out here opens
+  /// nothing — so without this, `run` answers "No flow" with the whole
+  /// catalog sitting unread in the asset bundle. Loading once is enough: the
+  /// page republishes its own, and `run` with a pasted `json` merges over
+  /// whatever is loaded.
+  static Future<void> _ensureCatalog() async {
+    if (_catalogLoaded || FlowCatalog.all.isNotEmpty) return;
+    _catalogLoaded = true;
+    try {
+      await FlowCatalogLoader.load();
+    } catch (error) {
+      // An unreadable bundle is reported by the call that needed a flow, in
+      // the same shape as any other failure. A ping still answers.
+      _catalogLoaded = false;
+      debugPrint('Fanny: the flow catalog could not be loaded: $error');
+    }
+  }
+
+  /// Waits for a launch to fail or to be visibly under way, whichever comes
+  /// first, and returns the error if it failed.
+  ///
+  /// A run takes minutes, so a service call cannot await it — but answering
+  /// `started: true` for a launch that threw is worse than waiting: the
+  /// caller then polls for a run that will never finish. [started] is what
+  /// settles it, and it has to be something the launch sets *last*: a flag it
+  /// raises before its first await is still raised while it fails.
+  static Future<Object?> _startFailure(
+    Future<void> future,
+    bool Function() started,
+  ) async {
+    Object? failure;
+    unawaited(future.catchError((Object error) => failure = error));
+    for (var i = 0; i < 40; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      if (failure != null) return failure;
+      if (started()) return null;
+    }
+    return failure ??
+        StateError('it was still not under way two seconds later');
+  }
+
   /// Handshake: what this app can do right now, so a caller can decide
   /// whether to drive it or fall back to writing JSON blind.
-  static Map<String, Object?> _ping() => {
-    'ok': true,
-    'protocol': protocolVersion,
-    'methods': methods,
-    'flows': FlowCatalog.all.length,
-    'actions': (FlowHandlerRegistry.instance.registeredActions.toList()
-      ..sort()),
-    'isRunning': UiFlowLauncher.isActive,
-    'isRecording': UiFlowLauncher.isRecording,
-    'hasRun': !FlowRunArchive.isEmpty,
-    'hasRecording': !FlowRecordArchive.isEmpty,
-  };
+  static Future<Map<String, Object?>> _ping() async {
+    await _ensureCatalog();
+    return {
+      'ok': true,
+      'protocol': protocolVersion,
+      'methods': methods,
+      'flows': FlowCatalog.all.length,
+      'actions': (FlowHandlerRegistry.instance.registeredActions.toList()
+        ..sort()),
+      'isRunning': UiFlowLauncher.isActive,
+      'isRecording': UiFlowLauncher.isRecording,
+      'hasRun': !FlowRunArchive.isEmpty,
+      'hasRecording': !FlowRecordArchive.isEmpty,
+    };
+  }
 
   /// The live screen as finder-ready rows — the same ones **Copy screen
   /// outline** puts on the clipboard, and the answer to "what is actually on
@@ -122,26 +173,29 @@ abstract final class FannyService {
     return {'ok': true, 'count': lines.length, 'lines': lines};
   }
 
-  static Map<String, Object?> _catalog() => {
-    'ok': true,
-    'flows': [
-      for (final flow in FlowCatalog.all)
-        {
-          'id': flow.id,
-          'name': flow.name,
-          if (flow.description.isNotEmpty) 'description': flow.description,
-          'domain': flow.domain,
-          'layer': flow.layer,
-          'hidden': flow.hidden,
-          'mutates': flow.mutates,
-          'excludeFromRunAll': flow.excludeFromRunAll,
-          'steps': flow.steps.length,
-          'actions': {for (final step in flow.steps) step.action}.toList(),
-        },
-    ],
-    if (FlowCatalog.unknownActions.isNotEmpty)
-      'unknownActions': FlowCatalog.unknownActions,
-  };
+  static Future<Map<String, Object?>> _catalog() async {
+    await _ensureCatalog();
+    return {
+      'ok': true,
+      'flows': [
+        for (final flow in FlowCatalog.all)
+          {
+            'id': flow.id,
+            'name': flow.name,
+            if (flow.description.isNotEmpty) 'description': flow.description,
+            'domain': flow.domain,
+            'layer': flow.layer,
+            'hidden': flow.hidden,
+            'mutates': flow.mutates,
+            'excludeFromRunAll': flow.excludeFromRunAll,
+            'steps': flow.steps.length,
+            'actions': {for (final step in flow.steps) step.action}.toList(),
+          },
+      ],
+      if (FlowCatalog.unknownActions.isNotEmpty)
+        'unknownActions': FlowCatalog.unknownActions,
+    };
+  }
 
   /// Runs one action against the live tree, with no flow and no HUD.
   ///
@@ -157,7 +211,9 @@ abstract final class FannyService {
     final registry = FlowHandlerRegistry.instance;
     if (!registry.isRegistered(action)) {
       final known = registry.registeredActions.toList()..sort();
-      return _fail('No handler for "$action". Registered: ${known.join(', ')}.');
+      return _fail(
+        'No handler for "$action". Registered: ${known.join(', ')}.',
+      );
     }
 
     final raw = params['params'];
@@ -165,9 +221,29 @@ abstract final class FannyService {
     if (raw != null && raw.trim().isNotEmpty) {
       final decoded = jsonDecode(raw);
       if (decoded is! Map) {
-        return _fail('"params" must be a JSON object, got ${decoded.runtimeType}.');
+        return _fail(
+          '"params" must be a JSON object, got ${decoded.runtimeType}.',
+        );
       }
       stepParams = Map<String, dynamic>.from(decoded);
+    }
+
+    // A finder written next to "action" instead of inside "params" is the
+    // natural mistake, and left alone it costs fifteen seconds of waiting for
+    // an unspecified target before a timeout nobody can read.
+    if (stepParams.isEmpty) {
+      final stray =
+          params.keys
+              .where((k) => k != 'action' && k != 'params' && k != 'isolateId')
+              .toList()
+            ..sort();
+      if (stray.isNotEmpty) {
+        return _fail(
+          'step takes the finder inside "params", as JSON: '
+          'params={"key":"emailField"}. Passed next to "action" and so '
+          'ignored: ${stray.join(', ')}.',
+        );
+      }
     }
 
     try {
@@ -198,6 +274,8 @@ abstract final class FannyService {
       return _fail('Fanny is recording. Stop the recording first.');
     }
 
+    await _ensureCatalog();
+
     final resolved = _resolveFlow(params);
     switch (resolved) {
       case _FlowError(:final error, :final issues):
@@ -224,7 +302,18 @@ abstract final class FannyService {
           );
         }
 
-        unawaited(UiFlowLauncher.launch(context: context, flow: flow));
+        // The lint sees the await above and cannot see that the context
+        // comes from after it: _overlayContext walks the live tree on every
+        // call and returns only a mounted one.
+        // ignore: use_build_context_synchronously
+        final launched = UiFlowLauncher.launch(context: context, flow: flow);
+        final failure = await _startFailure(
+          launched,
+          () => UiFlowLauncher.isActive,
+        );
+        if (failure != null) {
+          return _fail('Flow "${flow.id}" did not start: $failure');
+        }
         return {
           'ok': true,
           'started': true,
@@ -320,12 +409,15 @@ abstract final class FannyService {
     }
 
     final body = switch (format) {
-      'json' when entry != null =>
-        FlowRunReport.forRun(entry.key, entry.value),
-      'junit' when entry != null =>
-        FlowJunitReport.forRun(entry.key, entry.value),
-      'failure' when entry != null =>
-        FlowFailureReport.forRun(entry.key, entry.value),
+      'json' when entry != null => FlowRunReport.forRun(entry.key, entry.value),
+      'junit' when entry != null => FlowJunitReport.forRun(
+        entry.key,
+        entry.value,
+      ),
+      'failure' when entry != null => FlowFailureReport.forRun(
+        entry.key,
+        entry.value,
+      ),
       'cucumber' => FlowCucumberReport.forBatch(
         runs,
         elapsed: FlowRunArchive.batchElapsed,
@@ -406,7 +498,17 @@ abstract final class FannyService {
             'frame and try again.',
           );
         }
-        unawaited(UiFlowLauncher.startRecording(context: context));
+        final started = UiFlowLauncher.startRecording(context: context);
+        // FlowRecorder.isActive, not isRecording: the launcher raises its own
+        // flag before the first await and lowers it again if the handoff
+        // fails, while the recorder is only armed once the chip is up.
+        final failure = await _startFailure(
+          started,
+          () => FlowRecorder.isActive,
+        );
+        if (failure != null) {
+          return _fail('The recording did not start: $failure');
+        }
         return {
           'ok': true,
           'started': true,
@@ -417,7 +519,10 @@ abstract final class FannyService {
         if (!UiFlowLauncher.isRecording) {
           return _fail('Not recording. Nothing to stop.');
         }
-        await UiFlowLauncher.stopRecording();
+        // The catalog comes back in this answer, so the clipboard is not
+        // where the caller reads it — and a browser that refuses the write
+        // must not keep the recording alive.
+        await UiFlowLauncher.stopRecording(copyToClipboard: false);
         final stopped = FlowRecordArchive.latest;
         if (stopped == null) {
           return _fail(
@@ -461,6 +566,13 @@ abstract final class FannyService {
   /// navigator: by walking the live tree. A caller from outside the app has no
   /// context of its own, and asking the host to register one would be a
   /// wiring step for something Fanny can see for itself.
+  ///
+  /// What comes back is the Overlay's *own* context, which `Overlay.of` can
+  /// not resolve — see [UiFlowLauncher.overlayFor], which is the other half
+  /// of this and the reason both are reachable from a test.
+  @visibleForTesting
+  static BuildContext? overlayContext() => _overlayContext();
+
   static BuildContext? _overlayContext() {
     final root = WidgetsBinding.instance.rootElement;
     if (root == null) return null;
@@ -513,8 +625,10 @@ final class _FlowError extends _FlowResult {
 /// the package's.
 ///
 /// Calling it twice is a no-op, and so is calling it where no VM Service will
-/// ever listen — a web build registers the handlers into a map nothing reads,
-/// which costs nothing and keeps the call site free of platform checks.
+/// ever listen — a compiled web build stores the handlers in a map nothing
+/// reads, which costs nothing and keeps the call site free of platform
+/// checks. The same call under `flutter run -d chrome` is live, so there is
+/// nothing to special-case either way.
 void registerFannyServiceExtensions() {
   if (FannyService._registered) return;
   FannyService._registered = true;

@@ -1,3 +1,40 @@
+## 1.4.0
+
+Driving `ext.fanny.*` against the running example for the first time found
+five bugs the unit tests could not reach, four of them on the two paths that
+need a live widget tree.
+
+- `run` and `recording start` reach the Overlay again. The context Fanny finds
+  by walking the tree *is* the Overlay, and `Overlay.of` only looks at
+  ancestors, so every launch from the service threw "No Overlay widget found".
+- `started: true` now means started. Both answered it without waiting for the
+  launch, so a failure a microtask later was reported as a success the caller
+  then polled for forever.
+- The catalog loads for a caller who never opened Fanny. It was loaded by the
+  runner page, so `run` answered "No flow" with the whole asset folder unread;
+  `FlowCatalogLoader` is now shared by the page and the service.
+- `ext.fanny.recording` with `action=stop` stops even when the clipboard
+  refuses the copy, which a browser tab without focus does. It used to leave
+  the recording armed and every later run answering "Fanny is recording". The
+  chip keeps its retry: `UiFlowLauncher.stopRecording(copyToClipboard: false)`
+  is the new way to end a session without the clipboard.
+- `step` says when the finder was written next to `action` instead of inside
+  `params`, instead of waiting fifteen seconds for an unspecified target.
+- `tool/service_smoke.dart` drives the whole surface against a running app,
+  with no package dependency.
+- The example opens on the flows. **Automations** is the first thing in the
+  sign-in panel instead of a ghost icon beside the heading, and the README
+  says what the buttons are actually called: **Automations**, then **Run All**
+  or a flow and **Run**.
+- Every link in the README and the changelog is absolute. pub.dev drops a
+  relative markdown link instead of resolving it, so the whole Documentation
+  table read as plain words on the package page while it worked on GitHub. A
+  test now keeps those two files absolute and still checks each target
+  exists.
+- The docs no longer claim a web build has no VM Service. That is true of a
+  compiled build served as files; under `flutter run -d chrome` the debug
+  compiler keeps the handlers and `ext.fanny.*` answers normally.
+
 ## 1.3.0
 
 - `registerFannyServiceExtensions()` exposes `ext.fanny.*`, so a tool can read
@@ -15,7 +52,7 @@
 - Three more skills — `fanny-setup`, `fanny-host-hooks`, `fanny-migrate` —
   which `dart run fanny:fanny_skill --install` now installs together.
 - Fixed: a clipboard copy that threw used to lose the recorded catalog.
-- The README is an overview; the detail moved into [`doc/`](doc).
+- The README is an overview; the detail moved into [`doc/`](https://github.com/lovemydocs/fanny/tree/main/doc).
 
 ## 1.2.0
 
@@ -46,7 +83,7 @@
   `.claude/skills/`. It locates its own copy in the pub cache, so there is
   no path to look up; run it without `--install` to see what the skill
   does first.
-- **[`doc/ai-flow-examples.md`](doc/ai-flow-examples.md)** walks four
+- **[`doc/ai-flow-examples.md`](https://github.com/lovemydocs/fanny/blob/main/doc/ai-flow-examples.md)** walks four
   journeys against the example app end to end: the ask in plain words, the
   harvest commands with their real output, the catalog that comes back,
   and the linter's verdict — including a step that misses, the HUD report
@@ -160,7 +197,7 @@ for 2.0.0.
   (any chat: Claude, ChatGPT, Gemini, Grok, Copilot, local).
   **Why Fanny** rewritten, plus **At a glance** with a table of contents,
   **What it does not do**, **Versioning and support**, and a
-  [CONTRIBUTING.md](CONTRIBUTING.md).
+  [CONTRIBUTING.md](https://github.com/lovemydocs/fanny/blob/main/CONTRIBUTING.md).
 - Example: the dashboard metric row forced an infinite height inside the
   scroll view (`CrossAxisAlignment.stretch` with no bounded height); it is
   wrapped in `IntrinsicHeight` now. `example/test/` covers the shell
