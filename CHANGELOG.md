@@ -1,39 +1,24 @@
-## Unreleased
+## 1.5.0
 
-- A Cucumber report now carries the calls each step made, as a plain-text
-  attachment per step (`<step-id>-requests.sh`), wherever
-  `FlowTraffic.capture` is wired. They were in the HUD only, which is the one
-  place the report is meant to replace: QA exported a run, a developer opened
-  the HTML, and the request that caused the failure had stayed on the device.
-  Unlike the screenshots these are not reserved for the failed step — a
-  command can be replayed, and the call before the failure is often the one
-  that explains it.
-- `doc/host-hooks.md` documents `FlowTraffic.capture` as the hook it is,
-  with the example's interceptor and the note that a recorded command carries
-  the request's headers, authorization token included.
 - `UiFlowConfig.captureFailureScreenshots`, so a failed step can report itself
-  where no one is looking. A failure captures a PNG, and capturing a frame is
-  real async that a widget test's fake clock never completes — so under
-  `flutter test` the failing step, the one case a gate exists for, hung until
-  the harness timeout and said nothing about itself. It is true by default,
-  which is every build a person is watching; the gate sets it false and still
-  gets the finder, the candidates and the screen outline.
-- `FlowCatalogLoader` is exported. Loading the catalog was the one thing
-  something other than the runner page could not do through the public API —
-  a test that runs the flows needed a `package:fanny/src/…` import.
+  where no one is looking. A failure captures a PNG, and capturing a frame
+  never completes under a widget test's fake clock, so under `flutter test`
+  the failing step hung until the harness timeout instead of naming itself.
+  True by default; a gate sets it false and still gets the finder, the
+  candidates and the screen outline.
+- A Cucumber report carries the calls each step made, as a plain-text
+  attachment per step, wherever `FlowTraffic.capture` is wired. They lived in
+  the HUD only, which is the one place the report exists to replace.
+- An exported report is signed with the version that produced it. It had said
+  1.1.0 since 1.1.0.
+- `FlowCatalogLoader` is exported, so something other than the runner page can
+  load the catalog — a test that runs the flows needed a `src/` import.
 - New page:
-  [Run your flows in CI](https://github.com/lovemydocs/fanny/blob/main/doc/ci-gate.md).
-  A widget test can drive the same catalog the HUD's **Run All** runs and fail
-  the build on a failed step, with no new Fanny API and no device: the page is
-  the five things a host wires, plus the two that cost a day if you miss them
-  (the gate has to run in `UiFlowPace.fast`, and the catalog has to load
-  outside the fake clock). The example ships the gate it describes —
-  [`example/test/flow_gate_test.dart`](https://github.com/lovemydocs/fanny/blob/main/example/test/flow_gate_test.dart),
-  18 flows in ten seconds. The README's old "no CI gate" limit is now about a
-  device, not about the flows.
-- CI, publish and the demo deploy check out with `actions/checkout@v7`, and
-  the demo deploy uses `upload-pages-artifact@v5` and `deploy-pages@v5`.
-  GitHub forces the older ones onto Node 24 already and warns on every run.
+  [Run your flows in CI](https://github.com/lovemydocs/fanny/blob/main/doc/ci-gate.md):
+  a widget test drives your catalog under `flutter test` and fails the build on
+  a failed step, with no new API and no device. `doc/host-hooks.md` now
+  documents `FlowTraffic.capture` as the hook it is, including that a recorded
+  command carries the request's headers, authorization token included.
 
 ## 1.4.0
 

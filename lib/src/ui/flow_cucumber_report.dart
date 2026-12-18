@@ -25,7 +25,10 @@ abstract final class FlowCucumberReport {
   static const protocolVersion = '35.0.0';
 
   /// Keep in step with `version:` in pubspec.yaml.
-  static const fannyVersion = '1.1.0';
+  ///
+  /// It rides in the report's `meta.implementation.version`, which is how a
+  /// reader knows what produced the file. `version_sync_test.dart` checks it.
+  static const fannyVersion = '1.5.0';
 
   static const _mediaType = 'text/x.cucumber.gherkin+plain';
   static const _language = 'en';
