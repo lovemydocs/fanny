@@ -13,7 +13,7 @@
   [`example/test/flow_gate_test.dart`](https://github.com/lovemydocs/fanny/blob/main/example/test/flow_gate_test.dart),
   18 flows in ten seconds. The README's old "no CI gate" limit is now about a
   device, not about the flows.
-- CI, publish and the demo deploy check out with `actions/checkout@v5`, and
+- CI, publish and the demo deploy check out with `actions/checkout@v7`, and
   the demo deploy uses `upload-pages-artifact@v5` and `deploy-pages@v5`.
   GitHub forces the older ones onto Node 24 already and warns on every run.
 
