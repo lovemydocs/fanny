@@ -1,7 +1,8 @@
 ## Unreleased
 
-- CI, publish and the demo deploy check out with `actions/checkout@v5`.
-  GitHub forces v4 onto Node 24 already and warns on every run.
+- CI, publish and the demo deploy check out with `actions/checkout@v5`, and
+  the demo deploy uses `upload-pages-artifact@v5` and `deploy-pages@v5`.
+  GitHub forces the older ones onto Node 24 already and warns on every run.
 
 ## 1.4.0
 
