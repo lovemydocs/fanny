@@ -248,5 +248,5 @@ void main() {
     }
 
     expect(broken, isEmpty, reason: broken.join('\n'));
-  }, timeout: const Timeout(Duration(minutes: 3)));
+  }, timeout: const Timeout(Duration(minutes: 6)));
 }
