@@ -69,6 +69,18 @@ void main() {
       expect(found, {version});
     });
 
+    test('an exported report says which Fanny produced it', () {
+      // meta.implementation.version in every Cucumber export. It said 1.1.0
+      // from 1.1.0 to 1.4.0: the comment asked for a bump and no test did.
+      expect(
+        File('lib/src/ui/flow_cucumber_report.dart').readAsStringSync(),
+        contains("fannyVersion = '$version'"),
+        reason:
+            'FlowCucumberReport.fannyVersion still names an older release, '
+            'so every report exported from this build is signed with it',
+      );
+    });
+
     test('the CHANGELOG has an entry for it', () {
       // Not necessarily the first heading: this passes whether or not an
       // `## Unreleased` section is in use, while still catching a pubspec
