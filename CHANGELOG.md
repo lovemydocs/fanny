@@ -1,5 +1,12 @@
 ## Unreleased
 
+- `UiFlowConfig.captureFailureScreenshots`, so a failed step can report itself
+  where no one is looking. A failure captures a PNG, and capturing a frame is
+  real async that a widget test's fake clock never completes — so under
+  `flutter test` the failing step, the one case a gate exists for, hung until
+  the harness timeout and said nothing about itself. It is true by default,
+  which is every build a person is watching; the gate sets it false and still
+  gets the finder, the candidates and the screen outline.
 - `FlowCatalogLoader` is exported. Loading the catalog was the one thing
   something other than the runner page could not do through the public API —
   a test that runs the flows needed a `package:fanny/src/…` import.
