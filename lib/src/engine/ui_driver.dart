@@ -303,7 +303,9 @@ class UiDriver {
     final keys = _collectVisibleKeys();
     final texts = _collectVisibleTexts();
     final outline = screenOutlineLines();
-    final png = await _capturePng();
+    final png = UiFlowConfig.captureFailureScreenshots
+        ? await _capturePng()
+        : null;
     final before = _lastBeforeScreenshot;
     _lastBeforeScreenshot = null;
     return UiFailContext(
