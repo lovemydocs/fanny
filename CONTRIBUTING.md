@@ -35,7 +35,10 @@ Things that help a change land:
   so editors keep autocompleting. A new lint rule needs its id in
   `FlowCatalogLint.rules` and a row in the *Lint rules* table of the same
   page — `test/src/docs/lint_rules_sync_test.dart` fails until both are
-  there.
+  there. A new field on a flow or a step is the same story in
+  `test/src/docs/schema_sync_test.dart`: the schema is published and editors
+  validate against it, so a field it does not know underlines valid JSON for
+  everyone using it.
 
 ## Working on the code
 
