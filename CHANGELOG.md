@@ -1,5 +1,16 @@
 ## Unreleased
 
+- A Cucumber report now carries the calls each step made, as a plain-text
+  attachment per step (`<step-id>-requests.sh`), wherever
+  `FlowTraffic.capture` is wired. They were in the HUD only, which is the one
+  place the report is meant to replace: QA exported a run, a developer opened
+  the HTML, and the request that caused the failure had stayed on the device.
+  Unlike the screenshots these are not reserved for the failed step — a
+  command can be replayed, and the call before the failure is often the one
+  that explains it.
+- `doc/host-hooks.md` documents `FlowTraffic.capture` as the hook it is,
+  with the example's interceptor and the note that a recorded command carries
+  the request's headers, authorization token included.
 - `UiFlowConfig.captureFailureScreenshots`, so a failed step can report itself
   where no one is looking. A failure captures a PNG, and capturing a frame is
   real async that a widget test's fake clock never completes — so under
