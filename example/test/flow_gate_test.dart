@@ -208,6 +208,12 @@ void main() {
     // takes milliseconds. This one line was the difference between a wedged
     // harness and a working one.
     UiFlowConfig.pace.value = UiFlowPace.fast;
+    // And no PNG on a failure, for the same reason: capturing a frame never
+    // completes under the fake clock, so a failing step would hang instead of
+    // naming itself and the gate would report a timeout rather than the step
+    // that broke. The finder, the candidates and the screen outline still
+    // come back.
+    UiFlowConfig.captureFailureScreenshots = false;
     exampleHttp = RecordingClient(
       capture: exampleCurlCapture,
       inner: _jsonPlaceholder(),

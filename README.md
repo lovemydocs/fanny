@@ -53,19 +53,23 @@
   [prompt](https://github.com/lovemydocs/fanny/blob/main/doc/ai-flow-prompt.md) for any chat model you already pay for.
   [All three routes](#write-a-flow-with-ai).
 - **A HUD drives the live widget tree** in the same isolate: taps, text,
-  gestures, waits, dialogs. No driver process.
+  gestures, waits, dialogs — and your own `app.*` steps in the same flow,
+  sharing extracted values. No driver process.
 - **Host hooks teach it your design system**, so steps find *your* buttons,
   dialogs and loaders, not just Material ones.
-- **UI and app/API steps in one flow**: `ui.tap` next to your own
-  `app.seedInbox`, sharing extracted values.
-- **Cucumber reports for QA and bug triage**: export one flow or a batch
-  with step results and screenshots of failures. Review it as HTML without
-  the original device or another run. [How](https://github.com/lovemydocs/fanny/blob/main/doc/reports.md).
+- **Evidence for QA and bug triage**: step results, screenshots of failures,
+  and every request a step made as a `curl` you can paste into a terminal.
+  Export a run as Cucumber HTML and read it without the original device.
+  [How](https://github.com/lovemydocs/fanny/blob/main/doc/reports.md).
+- **The same flows gate a build.** A widget test drives your catalog under
+  `flutter test` and exits non-zero on a failed step — no device, no driver.
+  [In your pipeline](#in-your-pipeline).
 - **One dependency: the Flutter SDK.** No code generation, no test target.
 
 **This page** — [Why Fanny](#why-fanny) · [Install](#install) ·
 [Quick start](#quick-start) · [**Write a flow with AI**](#write-a-flow-with-ai) ·
-[Documentation](#documentation) · [What it does not do](#what-it-does-not-do) ·
+[In your pipeline](#in-your-pipeline) · [Documentation](#documentation) ·
+[What it does not do](#what-it-does-not-do) ·
 [Example](#example) · [Versioning and support](#versioning-and-support)
 
 ## Why Fanny
@@ -83,19 +87,22 @@ drives the live widget tree. No driver process, no second project, no code
 generation — when a widget changes you edit one step in one JSON file. Anyone
 with the build can run it, and when something fails on a device a developer
 doesn't have, a [Cucumber report](https://github.com/lovemydocs/fanny/blob/main/doc/reports.md) shows which step failed and
-what was on screen. None of this replaces a gated CI pipeline: Fanny covers
-the other half, the part where you need a flow today, from the screen in
-front of you, without starting a project to hold it.
+what was on screen. None of this replaces a device-level regression suite,
+though the same flows do gate a build: a widget test drives the catalog under
+`flutter test` and fails on a failed step — see
+[Run your flows in CI](https://github.com/lovemydocs/fanny/blob/main/doc/ci-gate.md).
+Fanny covers the other half, the part where you need a flow today, from the
+screen in front of you, without starting a project to hold it.
 
 | | Fanny | `integration_test` / Patrol | Maestro |
 | --- | --- | --- | --- |
 | Where it runs | Inside the app, same isolate, live widget tree | Test isolate, driven from a test target | Outside the app, driving the device |
 | How a flow is written | JSON in your assets — by hand, from a model, or recorded in-app | Dart test code | YAML flows |
-| Who can run one | Anyone with the build: dev, QA, PM, release manager | CI, and whoever runs the suite locally | CI, or someone with the CLI |
+| Who can run one | Anyone with the build: dev, QA, PM, release manager — and `flutter test` in CI | CI, and whoever runs the suite locally | CI, or someone with the CLI |
 | Your design system | Host hooks teach it your components (`registerWidgetType`, dialog builder, …) | Finders written in the test | Accessibility / view IDs |
 | UI + app/API steps | One runner: `ui.*` and `app.*` in the same flow | Separate layers | UI-focused |
 | When a step fails | The HUD names the finder that missed, the candidates it saw, and the screen outline | Stack trace and logs | Logs, screenshots, video |
-| Where it fits | Authoring, iteration, repro, a smoke run from a debug menu | Gated CI regression | Black-box E2E, multi-app journeys |
+| Where it fits | Authoring, iteration, repro, a smoke run from a debug menu, the same flows as a `flutter test` gate | Gated CI regression on a device | Black-box E2E, multi-app journeys |
 
 We run it on our own production Flutter apps for iOS, Android and Web,
 across 30 countries and several languages. The package is named after
@@ -202,6 +209,21 @@ pace to **Follow** to watch each step highlight before it fires. When a step
 fails, the HUD names the finder that missed, lists the candidates it did see,
 and shows the screen outline at that moment.
 
+Point your HTTP client at `FlowTraffic.capture` — a `BaseClient` that forwards
+and records, 40 lines in [the example](https://github.com/lovemydocs/fanny/blob/main/example/lib/data/recording_client.dart)
+— and each step also carries the calls it made, as commands you can replay
+outside the app:
+
+```bash
+curl -X POST 'https://api.example.com/jobs/42/finish' \
+  -H 'content-type: application/json' \
+  --data '{"note":"Boiler replaced"}'
+```
+
+Tap one to copy it, or copy the whole run's calls from the execution panel.
+That is usually what a backend developer wants from a bug report: not a
+screenshot of the failure, the request that caused it.
+
 That is the last flow you need to type by hand. Next: what to wire for
 `go_router`, a translated UI or your own design system
 ([what to wire next](https://github.com/lovemydocs/fanny/blob/main/doc/quickstart.md#what-to-wire-next)), and the
@@ -264,6 +286,70 @@ restart.
 closes: the agent reads the live screen, starts the flow, reads the failure
 and fixes it without a person in the middle.
 
+## In your pipeline
+
+The flows you wrote for the HUD gate a build as they are. `FlowRunnerCubit` is
+the whole run loop and imports neither Material nor the Overlay — the HUD
+watches it, it does not drive it — so a widget test runs the same catalog the
+**Run All** button runs. No device, no driver process, no second project:
+
+```dart
+// test/flow_gate_test.dart
+setUpAll(() async {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  wireFanny();                                // your handlers, hooks and config
+  UiFlowConfig.pace.value = UiFlowPace.fast;  // Follow never finishes in a test
+  flows = (await FlowCatalogLoader.load()).flows;  // outside the fake clock
+});
+
+testWidgets('every flow passes', (tester) async {
+  for (final flow in flows.where((f) => !f.excludeFromRunAll)) {
+    await tester.pumpWidget(const MyApp());
+    final cubit = FlowRunnerCubit();
+    final run = cubit.runFlow(flow);
+    await pumpUntilTerminal(tester, cubit);   // the pump loop: `_runToEnd`
+    await run;
+    expect(cubit.state, isA<FlowRunnerStateFlowCompleted>());
+  }
+});
+```
+
+From there it is a test like any other test, next to the lint that checks the
+catalogs themselves:
+
+```yaml
+- uses: subosito/flutter-action@v2
+  with: { channel: stable, cache: true }
+- run: flutter pub get
+- run: dart run fanny:fanny_lint assets/dev_flows
+- run: flutter test
+```
+
+A broken step fails the job and names itself, in the same words the HUD uses:
+
+```
+  run  9/13 ui.assertAbove {key: jobBoiler, thanKey: jobGutters}
+  FAIL 9: TimeoutException after 15s waiting for key=jobBoiler
+          (exists=0, visible=0, nearMiss=no match)
+Exit code 1
+```
+
+This repo runs it on itself: [`example/test/flow_gate_test.dart`](https://github.com/lovemydocs/fanny/blob/main/example/test/flow_gate_test.dart)
+drives 18 flows in ten seconds on a GitHub runner, on every pull request. Four
+things the host wires — reachable wiring, `UiFlowPace.fast`, frames pumped on a
+real-time budget, and a stub for anything that leaves the process — are in
+[Run your flows in CI](https://github.com/lovemydocs/fanny/blob/main/doc/ci-gate.md)
+with the reason each one is there.
+
+If your pipeline already has a device, the other route is the
+[service surface](https://github.com/lovemydocs/fanny/blob/main/doc/service-extensions.md):
+`ext.fanny.*` starts a flow on the running build and pulls a **JUnit** or
+Cucumber report back over the VM Service.
+
+What none of this gives you is a device: no platform channels, no real
+network, no renderer. For that, see
+[what it does not do](#what-it-does-not-do).
+
 ## Documentation
 
 [`doc/`](https://github.com/lovemydocs/fanny/tree/main/doc) has the long form of everything above.
@@ -276,8 +362,8 @@ and fixes it without a person in the middle.
 | [Worked examples](https://github.com/lovemydocs/fanny/blob/main/doc/ai-flow-examples.md) | Four journeys end to end |
 | [Record a flow](https://github.com/lovemydocs/fanny/blob/main/doc/recording.md) | Tap through the app instead of describing it, then hand it to a model |
 | [Flow reference](https://github.com/lovemydocs/fanny/blob/main/doc/reference.md) | Every `ui.*` action, finders, `require` / `expect`, evidence, `$` interpolation, and the 21 lint rules |
-| [Host hooks](https://github.com/lovemydocs/fanny/blob/main/doc/host-hooks.md) | Your design system: widget types, dialogs, loaders, translations, a host catalog |
-| [Cucumber reports](https://github.com/lovemydocs/fanny/blob/main/doc/reports.md) | Export a run with failure screenshots and read it as HTML |
+| [Host hooks](https://github.com/lovemydocs/fanny/blob/main/doc/host-hooks.md) | Your design system: widget types, dialogs, loaders, translations, a host catalog, the HTTP interceptor |
+| [Cucumber reports](https://github.com/lovemydocs/fanny/blob/main/doc/reports.md) | Export a run with failure screenshots and the calls each step made, and read it as HTML |
 | [Let a tool drive the build](https://github.com/lovemydocs/fanny/blob/main/doc/service-extensions.md) | The `ext.fanny.*` methods an agent drives |
 | [Run your flows in CI](https://github.com/lovemydocs/fanny/blob/main/doc/ci-gate.md) | Driving the catalog from `flutter test`, and what a gate does not cover |
 
@@ -295,21 +381,13 @@ count on them.
   tree; Fanny can tap *around* it, not inside it.
 - **More than one app.** No app switching, no deep-link journeys that leave
   the build and come back.
-- **A device in CI.** The flows themselves do gate a build: a widget test can
-  drive the same catalog the HUD runs and fail on a failed step, which needs no
-  new Fanny API and no device — see
-  [Run your flows in CI](https://github.com/lovemydocs/fanny/blob/main/doc/ci-gate.md),
-  and [`example/test/flow_gate_test.dart`](https://github.com/lovemydocs/fanny/blob/main/example/test/flow_gate_test.dart),
-  which runs 18 flows in ten seconds. What that does not give you is a real
-  device: no platform channels, no real network, no renderer. For those, keep
-  `integration_test`, Patrol or Maestro — and `dart run fanny:fanny_lint`
-  alongside either.
-- **Layout audits outside debug.** `ui.auditScreen` collects the framework's
-  overflow errors, and Flutter reports those from inside an `assert` — so a
-  profile or release build reports none. The step still runs there and still
-  catches a genuine exception thrown during the frame, but it comes back with
-  `overflowCount: 0` on a screen that overflows. Treat a green
-  `ui.auditScreen` as meaningful in debug only.
+- **A device.** The flows do gate a build under `flutter test`
+  ([in your pipeline](#in-your-pipeline)), but that is the widget tree: no
+  platform channels, no real network, no renderer. For device regression keep
+  `integration_test`, Patrol or Maestro.
+- **Layout audits outside debug.** Flutter reports overflow from inside an
+  `assert`, so `ui.auditScreen` comes back `overflowCount: 0` in profile and
+  release even on a screen that overflows. Trust a green audit in debug only.
 - **Video.** Evidence is a small PNG per step plus the screen outline;
   `ext.fanny.shot` is a still of the live frame, not a recording.
 

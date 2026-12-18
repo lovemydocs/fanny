@@ -7,12 +7,14 @@ import 'package:fanny/src/models/flow_definition.dart';
 import 'package:fanny/src/models/step_outcome.dart';
 import 'package:fanny/src/models/step_result.dart';
 
-/// Cucumber Messages (NDJSON) for a run, with failure PNGs as attachments.
+/// Cucumber Messages (NDJSON) for a run, with the evidence attached.
 ///
-/// Unlike the clipboard reports, this one carries payloads: the `before` and
+/// Unlike the clipboard reports, this one carries payloads. The `before` and
 /// `after` screenshots of every failed or blocked step ride along as BASE64
-/// `attachment` envelopes. Hand the file to the Cucumber HTML Formatter to
-/// see what the screen actually looked like.
+/// `attachment` envelopes, and so do the calls each step made, as the `curl`
+/// commands [FlowTraffic] captured — plain text, every step that made one,
+/// because a request can be replayed and a screenshot cannot. Hand the file
+/// to the Cucumber HTML Formatter to read both.
 ///
 /// A flow has no Gherkin source, so one is synthesised: a feature per flow,
 /// a single scenario, one step per [FlowStep]. `stepDefinitionIds` and
@@ -130,8 +132,8 @@ abstract final class FlowCucumberReport {
           }),
         );
 
-        if (result != null && _isProblem(result)) {
-          success = false;
+        if (result != null) {
+          if (_isProblem(result)) success = false;
           for (final attachment in _attachments(
             step: steps[i],
             result: result,
@@ -274,8 +276,28 @@ abstract final class FlowCucumberReport {
       });
     }
 
-    add(result.beforeScreenshot, 'before');
-    add(result.screenshot, 'after');
+    // Screenshots ride along only for a step that broke: a filmstrip of a
+    // whole passing run is megabytes nobody reads.
+    if (_isProblem(result)) {
+      add(result.beforeScreenshot, 'before');
+      add(result.screenshot, 'after');
+    }
+
+    // The calls do ride along for every step. They are a few hundred bytes,
+    // and the request that caused a failure is usually the thing a backend
+    // developer asks for first -- as is the one before it that succeeded.
+    if (result.curlCommands.isNotEmpty) {
+      out.add({
+        'body': result.curlCommands.join('\n\n'),
+        'contentEncoding': 'IDENTITY',
+        'fileName': '${_slug(step.id)}-requests.sh',
+        'mediaType': 'text/plain',
+        'testCaseStartedId': testCaseStartedId,
+        'testStepId': testStepId,
+        'timestamp': _timestamp(at),
+      });
+    }
+
     return out;
   }
 

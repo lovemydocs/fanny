@@ -36,6 +36,7 @@ StepResult _result(
   String? errorMessage,
   Uint8List? screenshot,
   Uint8List? beforeScreenshot,
+  List<String> curlCommands = const [],
 }) {
   return StepResult(
     rawResult: const {},
@@ -45,6 +46,7 @@ StepResult _result(
     errorMessage: errorMessage,
     screenshot: screenshot,
     beforeScreenshot: beforeScreenshot,
+    curlCommands: curlCommands,
   );
 }
 
@@ -253,6 +255,63 @@ void main() {
         attachments.map((a) => a['testStepId']).toSet(),
         hasLength(1),
         reason: 'both images belong to the same failed step',
+      );
+    });
+
+    test('the calls a step made ride along as text, passing or not', () {
+      // The screenshots are triage; the calls are the thing you can replay,
+      // so they are not reserved for the step that broke.
+      const signIn = "curl -X POST 'https://api.example.com/sessions'";
+      const pay = "curl -X POST 'https://api.example.com/pay'";
+      final run = FlowRunnerState.error(
+        flow: _flow,
+        failedStepIndex: 2,
+        errorMessage: 'payment screen never appeared',
+        completedSteps: [
+          _result(StepOutcome.success, curlCommands: const [signIn]),
+          _result(StepOutcome.success),
+          _result(
+            StepOutcome.failed,
+            errorMessage: 'payment screen never appeared',
+            screenshot: _after,
+            curlCommands: const [pay, '$pay --retry'],
+          ),
+        ],
+      );
+
+      final attachments = _ofType(
+        _envelopes(
+          FlowCucumberReport.forRun(_flow, run, startedAt: _startedAt)!,
+        ),
+        'attachment',
+      ).toList();
+
+      final text = attachments
+          .where((a) => a['mediaType'] == 'text/plain')
+          .toList();
+      expect(text, hasLength(2), reason: 'one per step that made a call');
+      expect(text.map((a) => a['fileName']), [
+        'open-requests.sh',
+        'pay-requests.sh',
+      ]);
+      for (final attachment in text) {
+        expect(
+          attachment['contentEncoding'],
+          'IDENTITY',
+          reason: 'plain text, so the formatter shows it as text',
+        );
+      }
+      expect(text.first['body'], signIn);
+      expect(
+        text.last['body'],
+        '$pay\n\n$pay --retry',
+        reason: 'a step can make more than one call',
+      );
+
+      expect(
+        attachments.where((a) => a['mediaType'] == 'image/png'),
+        hasLength(1),
+        reason: 'the PNG is still only the failed step',
       );
     });
 

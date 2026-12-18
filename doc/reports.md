@@ -16,6 +16,13 @@ steps' screenshots stay out of the export. The report describes the
 original Fanny run; you do not need to write Gherkin or rerun anything in
 Cucumber.
 
+The calls each step made travel too, when
+[`FlowTraffic.capture`](host-hooks.md#the-calls-a-step-made) is wired: one
+plain-text attachment per step that made one, named `<step-id>-requests.sh`.
+Those are not limited to the failed step — a screenshot shows what broke,
+while a command can be replayed, and the request *before* the failure is
+often the one that explains it.
+
 ## Export one flow or a batch
 
 | What to export | Where to find it |
@@ -72,8 +79,11 @@ await pipeline(process.stdin, new NdjsonToMessageStream(),
 ' < "your-run.ndjson" > report.html
 ```
 
-Conversion is local. Both files can contain screenshots with app data,
-so review them before attaching either file to a public issue.
+Conversion is local. Both files can contain screenshots with app data, and
+the recorded commands carry whatever headers the request carried — an
+authorization token among them. Review a report before attaching it to a
+public issue, and redact in the interceptor if that is a habit you would
+rather not rely on.
 
 ## Try an intentional failure
 

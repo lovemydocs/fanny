@@ -58,8 +58,23 @@ class UiFlowConfig {
   static Duration get ensureVisibleDuration =>
       isFast ? Duration.zero : const Duration(milliseconds: 200);
 
-  /// When false (Fast), skip success / before PNGs. Failures still capture.
+  /// When false (Fast), skip success / before PNGs.
   static bool get captureSuccessScreenshots => !isFast;
+
+  /// Capture the screenshot that goes with a failed step.
+  ///
+  /// True everywhere a person is looking: the failure PNG is what the HUD
+  /// shows and what a Cucumber report attaches, and it is the evidence the
+  /// whole report is for.
+  ///
+  /// Set it false where there is no one to look and no frame to capture — a
+  /// `flutter test` gate, above all. A widget test drives a fake clock, and
+  /// the capture is real async that never completes under one, so a failing
+  /// step would hang instead of reporting itself: the run would die of the
+  /// harness timeout and say nothing about the step that broke. Everything
+  /// else in the failure context (the finder that missed, the candidates it
+  /// saw, the screen outline) is collected synchronously and still arrives.
+  static bool captureFailureScreenshots = true;
 
   /// When true, tap once more if the UI signature did not change.
   static bool retryTapIfNoChange = true;
