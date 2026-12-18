@@ -1,0 +1,57 @@
+name: Device gate
+
+# The catalog in a real browser: real clock, real frames, real renderer, real
+# network. `ci.yml` already runs the same flows under `flutter test` on every
+# pull request, in ten seconds; this covers what a fake clock cannot — the
+# filmstrip captured before a tap and the screenshot attached to a failure.
+#
+# Nightly and on demand, not per pull request: a browser run is slower and has
+# more to go wrong (chromedriver, the real API), and a one-line change should
+# not wait on either.
+on:
+  schedule:
+    # 04:17 UTC. Off the hour on purpose: every cron in the world fires at :00.
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: device-gate
+  cancel-in-progress: true
+
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        working-directory: example
+        run: flutter pub get
+
+      - name: Start chromedriver
+        run: |
+          chromedriver --version
+          chromedriver --port=4444 &
+          # Give it a moment, then prove it answers before building anything.
+          for i in $(seq 1 10); do
+            if curl -sf http://localhost:4444/status > /dev/null; then
+              echo "chromedriver is up"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "chromedriver never answered on 4444"
+          exit 1
+
+      - name: Drive the catalog in Chrome
+        working-directory: example
+        run: |
+          flutter drive \
+            --driver test_driver/integration_test.dart \
+            --target integration_test/flow_device_test.dart \
+            -d chrome --browser-name=chrome --driver-port=4444
