@@ -6,7 +6,29 @@ on:
       - 'v[0-9]+.[0-9]+.[0-9]+*'
 
 jobs:
+  # The tag does not decide what gets published: pub.dev takes the version
+  # from pubspec.yaml. A tag that disagrees ships the wrong number under the
+  # right name, and a published version cannot be taken back — only retracted,
+  # for seven days, with the number burned either way. So check before, not
+  # after.
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag matches the pubspec version
+        run: |
+          tagged="${GITHUB_REF_NAME#v}"
+          declared="$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml \
+            | head -1 | tr -d '\r')"
+          if [ "$tagged" != "$declared" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME means $tagged, but" \
+              "pubspec.yaml declares $declared. Nothing was published."
+            exit 1
+          fi
+          echo "Publishing $declared."
+
   publish:
+    needs: verify
     permissions:
       id-token: write
     uses: dart-lang/setup-dart/.github/workflows/publish.yml@v1
