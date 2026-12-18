@@ -1,3 +1,8 @@
+## Unreleased
+
+- CI, publish and the demo deploy check out with `actions/checkout@v5`.
+  GitHub forces v4 onto Node 24 already and warns on every run.
+
 ## 1.4.0
 
 Driving `ext.fanny.*` against the running example for the first time found
