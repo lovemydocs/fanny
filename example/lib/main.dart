@@ -25,10 +25,24 @@ void main() {
     FlutterError.presentError(details);
   };
 
-  registerFannyUiHandlers(FlowHandlerRegistry.instance);
+  wireFanny();
   // Separate call on purpose: it opens `ext.fanny.*` on the VM Service so a
   // tool can drive this build. `flutter run` is what makes it reachable.
   registerFannyServiceExtensions();
+
+  runApp(const FannyExampleApp());
+}
+
+/// Every wiring step a flow depends on, with no `runApp`, no service surface
+/// and no error handler.
+///
+/// Those three belong to the entry point; this is the part something other
+/// than `main` needs — `test/flow_gate_test.dart` runs the catalog under
+/// `flutter test` and calls exactly this. Wiring that lives inside `main()`
+/// is wiring a test cannot reach, which is the one change a host has to make
+/// before its flows can gate a build.
+void wireFanny() {
+  registerFannyUiHandlers(FlowHandlerRegistry.instance);
   FlowTraffic.capture = exampleCurlCapture;
   _registerAppHandlers();
   _registerHostHooks();
@@ -58,8 +72,6 @@ void main() {
       debugPrint('Fanny run exported to $destination');
     },
   );
-
-  runApp(const FannyExampleApp());
 }
 
 /// `app.*` actions the JSON catalog can call.

@@ -29,10 +29,8 @@ class ExampleCurlCapture implements FlowTrafficCapture {
 
 /// [http.Client] that forwards to the inner client and records each call.
 class RecordingClient extends http.BaseClient {
-  RecordingClient({
-    required this.capture,
-    http.Client? inner,
-  }) : _inner = inner ?? http.Client();
+  RecordingClient({required this.capture, http.Client? inner})
+    : _inner = inner ?? http.Client();
 
   final ExampleCurlCapture capture;
   final http.Client _inner;
@@ -64,7 +62,13 @@ class RecordingClient extends http.BaseClient {
 
 /// Shared capture + client used by network handlers in the example.
 final exampleCurlCapture = ExampleCurlCapture();
-final exampleHttp = RecordingClient(capture: exampleCurlCapture);
+
+/// The client `app.http` goes through.
+///
+/// Not final: `flutter test` fails every real request by design, so the CI
+/// gate in `test/flow_gate_test.dart` swaps in a `RecordingClient` wrapping a
+/// stub. The flow still runs the real handler — only the socket is faked.
+RecordingClient exampleHttp = RecordingClient(capture: exampleCurlCapture);
 
 Future<Map<String, dynamic>> exampleHttpCall(
   Map<String, dynamic> params,

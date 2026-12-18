@@ -279,6 +279,7 @@ and fixes it without a person in the middle.
 | [Host hooks](https://github.com/lovemydocs/fanny/blob/main/doc/host-hooks.md) | Your design system: widget types, dialogs, loaders, translations, a host catalog |
 | [Cucumber reports](https://github.com/lovemydocs/fanny/blob/main/doc/reports.md) | Export a run with failure screenshots and read it as HTML |
 | [Let a tool drive the build](https://github.com/lovemydocs/fanny/blob/main/doc/service-extensions.md) | The `ext.fanny.*` methods an agent drives |
+| [Run your flows in CI](https://github.com/lovemydocs/fanny/blob/main/doc/ci-gate.md) | Driving the catalog from `flutter test`, and what a gate does not cover |
 
 ## What it does not do
 
@@ -294,13 +295,15 @@ count on them.
   tree; Fanny can tap *around* it, not inside it.
 - **More than one app.** No app switching, no deep-link journeys that leave
   the build and come back.
-- **A CI gate, as it stands.** With the
-  [service surface](https://github.com/lovemydocs/fanny/blob/main/doc/service-extensions.md) a script can start a flow and
-  pull a **JUnit** report over the VM Service, so this is closer than it was.
-  What is missing is the harness around it: no `flutter test` entry point, no
-  device orchestration, no process that exits non-zero when a step fails. For
-  a gate, keep `integration_test`, Patrol or Maestro. The part of Fanny that
-  does belong in a pipeline is `dart run fanny:fanny_lint`.
+- **A device in CI.** The flows themselves do gate a build: a widget test can
+  drive the same catalog the HUD runs and fail on a failed step, which needs no
+  new Fanny API and no device — see
+  [Run your flows in CI](https://github.com/lovemydocs/fanny/blob/main/doc/ci-gate.md),
+  and [`example/test/flow_gate_test.dart`](https://github.com/lovemydocs/fanny/blob/main/example/test/flow_gate_test.dart),
+  which runs 18 flows in ten seconds. What that does not give you is a real
+  device: no platform channels, no real network, no renderer. For those, keep
+  `integration_test`, Patrol or Maestro — and `dart run fanny:fanny_lint`
+  alongside either.
 - **Layout audits outside debug.** `ui.auditScreen` collects the framework's
   overflow errors, and Flutter reports those from inside an `assert` — so a
   profile or release build reports none. The step still runs there and still
