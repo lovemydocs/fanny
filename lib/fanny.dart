@@ -13,6 +13,7 @@ export 'src/engine/fanny_service.dart';
 export 'src/engine/fanny_ui_handlers.dart';
 export 'src/engine/flow_catalog.dart';
 export 'src/engine/flow_catalog_lint.dart';
+export 'src/engine/flow_catalog_loader.dart';
 export 'src/engine/flow_catalog_paste.dart';
 export 'src/engine/flow_recorder.dart';
 export 'src/engine/flow_execution_context.dart';

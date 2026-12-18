@@ -28,11 +28,20 @@ class FlowCatalogLoad {
 
 /// Reads the flow catalog out of the asset bundle and the host.
 ///
-/// This used to live inside the runner page's State, which meant the catalog
+/// Call it when something other than the runner page needs the flows: a test
+/// that runs the catalog under `flutter test`, a script, your own screen.
+/// It publishes what it read as [FlowCatalog.all], so one load serves
+/// whatever asks next.
+///
+/// ```dart
+/// final load = await FlowCatalogLoader.load();
+/// for (final flow in load.flows.where((f) => !f.excludeFromRunAll)) { … }
+/// ```
+///
+/// It used to live inside the runner page's State, which meant the catalog
 /// only existed once a person had opened Fanny. A tool driving the app
 /// through `ext.fanny.*` opens nothing, so `run` answered "No flow" with a
-/// perfectly good catalog sitting in the bundle. Both callers load it here
-/// now, and both end up with the same [FlowCatalog].
+/// perfectly good catalog sitting in the bundle.
 abstract final class FlowCatalogLoader {
   /// Loads assets, merges the host catalog over them, and publishes the
   /// result as [FlowCatalog.all].

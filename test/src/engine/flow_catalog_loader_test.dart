@@ -1,5 +1,4 @@
 import 'package:fanny/fanny.dart';
-import 'package:fanny/src/engine/flow_catalog_loader.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// The loader the runner page and `ext.fanny.*` share.
