@@ -50,34 +50,40 @@ The example app in [`example/`](example/) is the integration test we run by
 hand: if you change the driver, run the catalog from the HUD (**Run
 automations** → **Run All**) and check the flows still pass.
 
-Pull requests should include a `CHANGELOG.md` entry under the unreleased
-heading, in the same voice as the existing lines.
+Pull requests should include a `CHANGELOG.md` entry under `## Unreleased`,
+in the same voice as the existing lines. Start that heading if it is not
+there; the release renames it to the version.
 
 ## Branches and releases
 
-We use a light Git Flow. The default branch is `develop`.
+The default branch is `main`, and it is always publishable. Branch from it,
+send a pull request back to it, and release by tagging. There is no
+integration branch: CI runs the suite on every pull request, so what is on
+`main` is what the next tag would publish.
 
-- **`develop`** — integration for the next minor. Open feature branches
-  from here and send pull requests back to `develop`.
-- **`main`** — what is published. It only moves when a release or a
-  patch lands. Annotated tags `vX.Y.Z` on `main` trigger the pub.dev
+- **`main`** — what ships. Annotated tags `vX.Y.Z` trigger the pub.dev
   publish workflow. Do not rewrite or move `v1.0.0`.
-- **`release/1.0`** — the 1.0 line, at the same commit as `v1.0.0`.
-  Patch releases (`1.0.x`) start here.
+- **`release/1.x`** — only when a published line needs a patch after `main`
+  has moved past it. Cut it from the tag then, rather than keeping one
+  alive: `git checkout -b release/1.2 v1.2.0` recovers the line exactly.
 - **`hotfix/**`** — urgent fixes against a published line when needed.
 
-Cutting the next minor (for example 1.1):
+Cutting a release (for example 1.4.0):
 
-1. Branch `release/1.1` from `develop`.
-2. Move `## Unreleased` into `## 1.1.0` in `CHANGELOG.md`, bump
-   `pubspec.yaml`, and refresh README cache-bust query params.
-3. Merge into `main`, tag `v1.1.0`, then merge `main` back into
-   `develop`.
+1. Branch from `main`.
+2. Bump `pubspec.yaml`, rename `## Unreleased` to `## 1.4.0` in
+   `CHANGELOG.md`, and refresh the README cache-bust query params.
+   `test/src/docs/version_sync_test.dart` fails until every place that
+   names a version agrees, so there is no fifth place to remember.
+3. Pull request, CI green, merge.
+4. Tag `v1.4.0` on `main` and push it. **The tag is the publish**: it starts
+   the workflow, which refuses to run when the tag and `pubspec.yaml`
+   disagree.
 
-Patching 1.0.x:
+Patching a published line that `main` has moved past (for example 1.2.1):
 
-1. Commit on `release/1.0`.
-2. Merge into `main`, tag `v1.0.x`, then merge into `develop`.
+1. `git checkout -b release/1.2 v1.2.0`, commit the fix, bump, tag `v1.2.1`.
+2. Cherry-pick the fix onto `main` if it still applies there.
 
 ## Code of conduct
 
