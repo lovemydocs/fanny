@@ -26,6 +26,9 @@ void main() {
   };
 
   registerFannyUiHandlers(FlowHandlerRegistry.instance);
+  // Separate call on purpose: it opens `ext.fanny.*` on the VM Service so a
+  // tool can drive this build. `flutter run` is what makes it reachable.
+  registerFannyServiceExtensions();
   FlowTraffic.capture = exampleCurlCapture;
   _registerAppHandlers();
   _registerHostHooks();

@@ -34,6 +34,22 @@ Iterable<String> _targets(String markdown) sync* {
   }
 }
 
+/// The repository path an absolute GitHub URL points at, or null.
+///
+/// README.md and CHANGELOG.md have to use absolute URLs — see the test that
+/// says why — so the only way to keep checking those targets is to map them
+/// back to the file they name.
+String? _repoPath(String target) {
+  const prefixes = [
+    'https://github.com/lovemydocs/fanny/blob/main/',
+    'https://github.com/lovemydocs/fanny/tree/main/',
+  ];
+  for (final prefix in prefixes) {
+    if (target.startsWith(prefix)) return target.substring(prefix.length);
+  }
+  return null;
+}
+
 /// GitHub's heading anchors, closely enough for the links these docs use.
 Set<String> _anchors(String markdown) {
   final out = <String>{};
@@ -54,10 +70,9 @@ Set<String> _anchors(String markdown) {
 void main() {
   final docs = [
     File('README.md'),
-    ...Directory('doc')
-        .listSync()
-        .whereType<File>()
-        .where((f) => f.path.endsWith('.md')),
+    ...Directory(
+      'doc',
+    ).listSync().whereType<File>().where((f) => f.path.endsWith('.md')),
   ];
 
   group('every relative link the docs carry', () {
@@ -67,11 +82,11 @@ void main() {
       final broken = <String>[];
       for (final doc in docs) {
         for (var target in _targets(doc.readAsStringSync())) {
-          // The HTML header needs absolute URLs for pub.dev, so check those
-          // back against the repository instead of skipping them.
-          const blob = 'https://github.com/lovemydocs/fanny/blob/main/';
-          if (target.startsWith(blob)) {
-            target = target.substring(blob.length);
+          // An absolute URL into this repository names a file like any
+          // other link, so check it instead of skipping it.
+          final inRepo = _repoPath(target);
+          if (inRepo != null) {
+            target = inRepo;
           } else if (target.startsWith('http') ||
               target.startsWith('mailto:') ||
               target.startsWith('#')) {
@@ -97,11 +112,40 @@ void main() {
       );
     });
 
+    test('is absolute in the two files pub.dev renders', () {
+      // pub.dev drops a relative markdown link rather than resolving it, so
+      // on the package page the text stays and the link is simply gone — the
+      // Documentation table read as a list of plain words until 1.3.0. The
+      // repository field makes no difference; the links have to be absolute.
+      // The other test checks they still point at something real.
+      final flat = <String>[];
+      for (final doc in [File('README.md'), File('CHANGELOG.md')]) {
+        for (final target in _targets(doc.readAsStringSync())) {
+          if (target.startsWith('http') ||
+              target.startsWith('mailto:') ||
+              target.startsWith('#')) {
+            continue;
+          }
+          flat.add('${doc.path} -> $target');
+        }
+      }
+
+      expect(
+        flat,
+        isEmpty,
+        reason:
+            'Write it as https://github.com/lovemydocs/fanny/blob/main/<path> '
+            '(tree/main for a folder). A fragment-only link is fine: pub.dev '
+            'keeps those.',
+      );
+    });
+
     test('points at a heading that exists, when it names one', () {
       final broken = <String>[];
       for (final doc in docs) {
         final body = doc.readAsStringSync();
-        for (final target in _targets(body)) {
+        for (var target in _targets(body)) {
+          target = _repoPath(target) ?? target;
           if (target.startsWith('http') || target.startsWith('mailto:')) {
             continue;
           }
