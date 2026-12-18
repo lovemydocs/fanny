@@ -57,9 +57,10 @@
   sharing extracted values. No driver process.
 - **Host hooks teach it your design system**, so steps find *your* buttons,
   dialogs and loaders, not just Material ones.
-- **Cucumber reports for QA and bug triage**: export one flow or a batch
-  with step results and screenshots of failures. Review it as HTML without
-  the original device or another run. [How](https://github.com/lovemydocs/fanny/blob/main/doc/reports.md).
+- **Evidence for QA and bug triage**: step results, screenshots of failures,
+  and every request a step made as a `curl` you can paste into a terminal.
+  Export a run as Cucumber HTML and read it without the original device.
+  [How](https://github.com/lovemydocs/fanny/blob/main/doc/reports.md).
 - **The same flows gate a build.** A widget test drives your catalog under
   `flutter test` and exits non-zero on a failed step — no device, no driver.
   [In your pipeline](#in-your-pipeline).
@@ -207,6 +208,21 @@ reload — then open the runner, pick the flow and press **Run**. Switch the
 pace to **Follow** to watch each step highlight before it fires. When a step
 fails, the HUD names the finder that missed, lists the candidates it did see,
 and shows the screen outline at that moment.
+
+Point your HTTP client at `FlowTraffic.capture` — a `BaseClient` that forwards
+and records, 40 lines in [the example](https://github.com/lovemydocs/fanny/blob/main/example/lib/data/recording_client.dart)
+— and each step also carries the calls it made, as commands you can replay
+outside the app:
+
+```bash
+curl -X POST 'https://api.example.com/jobs/42/finish' \
+  -H 'content-type: application/json' \
+  --data '{"note":"Boiler replaced"}'
+```
+
+Tap one to copy it, or copy the whole run's calls from the execution panel.
+That is usually what a backend developer wants from a bug report: not a
+screenshot of the failure, the request that caused it.
 
 That is the last flow you need to type by hand. Next: what to wire for
 `go_router`, a translated UI or your own design system
