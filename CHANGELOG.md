@@ -1,5 +1,18 @@
 ## Unreleased
 
+- `FlowCatalogLoader` is exported. Loading the catalog was the one thing
+  something other than the runner page could not do through the public API —
+  a test that runs the flows needed a `package:fanny/src/…` import.
+- New page:
+  [Run your flows in CI](https://github.com/lovemydocs/fanny/blob/main/doc/ci-gate.md).
+  A widget test can drive the same catalog the HUD's **Run All** runs and fail
+  the build on a failed step, with no new Fanny API and no device: the page is
+  the five things a host wires, plus the two that cost a day if you miss them
+  (the gate has to run in `UiFlowPace.fast`, and the catalog has to load
+  outside the fake clock). The example ships the gate it describes —
+  [`example/test/flow_gate_test.dart`](https://github.com/lovemydocs/fanny/blob/main/example/test/flow_gate_test.dart),
+  18 flows in ten seconds. The README's old "no CI gate" limit is now about a
+  device, not about the flows.
 - CI, publish and the demo deploy check out with `actions/checkout@v5`, and
   the demo deploy uses `upload-pages-artifact@v5` and `deploy-pages@v5`.
   GitHub forces the older ones onto Node 24 already and warns on every run.
