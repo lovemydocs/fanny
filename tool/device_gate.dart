@@ -80,7 +80,18 @@ Future<int> _gate(List<String> args) async {
     seconds: int.tryParse(option(args, 'timeout') ?? '') ?? 180,
   );
 
-  final client = await ServiceClient.connect(wsUri(positional.first));
+  final ServiceClient client;
+  try {
+    client = await ServiceClient.connect(wsUri(positional.first));
+  } on SocketException catch (error) {
+    // Usually the app exited, or the URI is from a run that has since
+    // stopped. A stack trace says none of that.
+    stderr.writeln(
+      'cannot reach ${positional.first}: ${error.osError?.message ?? error}\n'
+      'Is `flutter run` still up? Its URI changes every run.',
+    );
+    return 1;
+  }
   try {
     final isolateId = await client.mainIsolate();
     stdout.writeln('→ isolate $isolateId');

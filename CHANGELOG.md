@@ -8,6 +8,17 @@
   true after a failure.
 - `ext.fanny.close` takes the HUD down the way its **Close** button does, so a
   script can start the next flow after a failed one.
+- **A flow says where it came from.** Flows the host handed over through
+  `FannyAssets.extraCatalog` carry a chip in the list instead of one more grey
+  word, and opening any flow names its origin under the title: the asset file
+  it was read from, or the host's label. Name that label with
+  `FannyAssets.extraCatalogLabel` — `Remote` for a catalog fetched from a URL,
+  `Host` by default. Flows from both sources run together in one catalog, as
+  they always have; now you can tell which is which.
+- New section:
+  [Flows from a URL](https://github.com/lovemydocs/fanny/blob/main/doc/host-hooks.md#flows-from-a-url),
+  with a catalog this repo hosts on GitHub and a `--dart-define` that points
+  the demo at it.
 
 ## 1.5.0
 

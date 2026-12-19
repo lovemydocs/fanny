@@ -46,15 +46,18 @@
 ## At a glance
 
 - **Fanny is the framework; the flows are yours.** The package brings the
-  runner, the HUD and the `ui.*` steps. A flow is just JSON under
-  `assets/dev_flows/`, so you can write one by hand or record it in the app.
+  runner, the HUD and the `ui.*` steps. A flow is just JSON — write one by
+  hand or record it in the app, ship it under `assets/dev_flows/` or
+  [serve it from a URL](https://github.com/lovemydocs/fanny/blob/main/doc/host-hooks.md#flows-from-a-url)
+  so QA can change the catalog without a new build.
 - **Or let AI write it.** Describe the journey in plain words. The package
   ships [four skills](https://github.com/lovemydocs/fanny/blob/main/doc/skills.md) for the agent in your editor, and a
   [prompt](https://github.com/lovemydocs/fanny/blob/main/doc/ai-flow-prompt.md) for any chat model you already pay for.
   [All three routes](#write-a-flow-with-ai).
 - **A HUD drives the live widget tree** in the same isolate: taps, text,
-  gestures, waits, dialogs — and your own `app.*` steps in the same flow,
-  sharing extracted values. No driver process.
+  gestures, waits, dialogs. The same flow can also call your own code — seed
+  data, hit an API, read a counter — and pass what it read into a later step.
+  No driver process.
 - **Host hooks teach it your design system**, so steps find *your* buttons,
   dialogs and loaders, not just Material ones.
 - **Evidence for QA and bug triage**: step results, screenshots of failures,
@@ -82,8 +85,9 @@ meant a round of broken finders, and the flows lived next to the app instead
 of in it. In a team with no dedicated automation engineer that cost adds up
 until the suite quietly stops being run, which is the worst outcome of all.
 
-So we moved the flows inside the app. A flow is JSON in your assets; a HUD
-drives the live widget tree. No driver process, no second project, no code
+So we moved the flows inside the app. A flow is JSON the app reads — from its
+own assets, or from a URL it fetches at startup; a HUD drives the live widget
+tree. No driver process, no second project, no code
 generation — when a widget changes you edit one step in one JSON file. Anyone
 with the build can run it, and when something fails on a device a developer
 doesn't have, a [Cucumber report](https://github.com/lovemydocs/fanny/blob/main/doc/reports.md) shows which step failed and
@@ -97,10 +101,10 @@ screen in front of you, without starting a project to hold it.
 | | Fanny | `integration_test` / Patrol | Maestro |
 | --- | --- | --- | --- |
 | Where it runs | Inside the app, same isolate, live widget tree | Test isolate, driven from a test target | Outside the app, driving the device |
-| How a flow is written | JSON in your assets — by hand, from a model, or recorded in-app | Dart test code | YAML flows |
+| How a flow is written | JSON — by hand, from a model, or recorded in-app; bundled with the app or fetched from a URL | Dart test code | YAML flows |
 | Who can run one | Anyone with the build: dev, QA, PM, release manager — and `flutter test` in CI | CI, and whoever runs the suite locally | CI, or someone with the CLI |
 | Your design system | Host hooks teach it your components (`registerWidgetType`, dialog builder, …) | Finders written in the test | Accessibility / view IDs |
-| UI + app/API steps | One runner: `ui.*` and `app.*` in the same flow | Separate layers | UI-focused |
+| UI + app/API steps | One flow does both: tap through a screen, then call your own code or API in the next step, passing values along | Separate layers | UI-focused |
 | When a step fails | The HUD names the finder that missed, the candidates it saw, and the screen outline | Stack trace and logs | Logs, screenshots, video |
 | Where it fits | Authoring, iteration, repro, a smoke run from a debug menu, the same flows as a `flutter test` gate | Gated CI regression on a device | Black-box E2E, multi-app journeys |
 

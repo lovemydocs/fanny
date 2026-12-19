@@ -16,6 +16,15 @@ class FlowListPanel extends StatefulWidget {
 
   /// Flow ids from [FannyAssets.extraCatalog] when the runner opened.
   final Set<String> hostFlowIds;
+
+  /// What those flows are tagged with: `Host`, or whatever the host set
+  /// `FannyAssets.extraCatalogLabel` to — `Remote` for a catalog off a URL.
+  final String hostFlowLabel;
+
+  /// Where each flow came from, by id — an asset key, or the host's label.
+  /// Shown as the chip's tooltip, so the list answers "which of these is not
+  /// in the build?" without opening anything.
+  final Map<String, String> flowSourceById;
   final FlowDefinition? selectedFlow;
   final ValueChanged<FlowDefinition?> onFlowSelected;
   final ValueChanged<List<FlowDefinition>> onRunAllFlows;
@@ -32,6 +41,8 @@ class FlowListPanel extends StatefulWidget {
     required this.flowStatesById,
     this.pastedFlowIds = const {},
     this.hostFlowIds = const {},
+    this.hostFlowLabel = 'Host',
+    this.flowSourceById = const {},
     required this.selectedFlow,
     required this.onFlowSelected,
     required this.onRunAllFlows,
@@ -344,10 +355,12 @@ class _FlowListPanelState extends State<FlowListPanel> {
     final (passed, failed, blocked) = _counts(domainFlows);
     final runnable = _runAllFlows;
     final failedFlows = _failedFlows;
-    final exportable = filtered.where((flow) {
-      final state = widget.flowStatesById[flow.id];
-      return state != null && state is! FlowRunnerStateIdle;
-    }).toList(growable: false);
+    final exportable = filtered
+        .where((flow) {
+          final state = widget.flowStatesById[flow.id];
+          return state != null && state is! FlowRunnerStateIdle;
+        })
+        .toList(growable: false);
     final domains = _availableDomains;
     final entries = _listEntries;
     final hasRunResults = passed > 0 || failed > 0 || blocked > 0;
@@ -542,13 +555,30 @@ class _FlowListPanelState extends State<FlowListPanel> {
                               const SizedBox(width: 6),
                               const _MetaLabel(label: 'Manual'),
                             ],
+                            // Where a flow lives is not one more adjective
+                            // like Write or Manual: it says whether editing
+                            // it needs a release. So it reads as a chip, not
+                            // as another grey word in the row.
                             if (widget.pastedFlowIds.contains(flow.id)) ...[
                               const SizedBox(width: 6),
-                              const _MetaLabel(label: 'Pasted'),
-                            ],
-                            if (widget.hostFlowIds.contains(flow.id)) ...[
+                              _SourceChip(
+                                label: 'Pasted',
+                                icon: Icons.content_paste_outlined,
+                                tooltip:
+                                    widget.flowSourceById[flow.id] ??
+                                    'Pasted into this session',
+                              ),
+                            ] else if (widget.hostFlowIds.contains(
+                              flow.id,
+                            )) ...[
                               const SizedBox(width: 6),
-                              const _MetaLabel(label: 'Host'),
+                              _SourceChip(
+                                label: widget.hostFlowLabel,
+                                icon: Icons.cloud_outlined,
+                                tooltip:
+                                    'The app loaded this one at startup, not '
+                                    'from its assets',
+                              ),
                             ],
                           ],
                         ),
@@ -851,6 +881,48 @@ class _ResultStat extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
         child: child,
+      ),
+    );
+  }
+}
+
+/// Where a flow came from, as a chip the eye finds in a row of grey words.
+class _SourceChip extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final String tooltip;
+
+  const _SourceChip({
+    required this.label,
+    required this.icon,
+    required this.tooltip,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+        decoration: BoxDecoration(
+          color: FannyPalette.infoSoft,
+          borderRadius: BorderRadius.circular(4),
+          border: Border.all(color: FannyPalette.info),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 11, color: FannyPalette.info),
+            const SizedBox(width: 3),
+            Text(
+              label,
+              style: FannyStyles.caption.copyWith(
+                color: FannyPalette.info,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -26,6 +26,11 @@ class FlowExecutionPanel extends StatefulWidget {
   final bool compact;
   final VoidCallback? onBack;
 
+  /// Where this flow came from: the asset key it was read from, or the label
+  /// the host gave its own catalog. Shown under the name, because "can I fix
+  /// this one without shipping a build?" is answered by the answer.
+  final String? source;
+
   const FlowExecutionPanel({
     super.key,
     required this.flow,
@@ -38,6 +43,7 @@ class FlowExecutionPanel extends StatefulWidget {
     this.runAllTotal,
     this.compact = false,
     this.onBack,
+    this.source,
   });
 
   @override
@@ -210,6 +216,7 @@ class _FlowExecutionPanelState extends State<FlowExecutionPanel> {
           runAllTotal: widget.runAllTotal,
           progressLabel: _progressLabel,
           onBack: widget.compact ? widget.onBack : null,
+          source: widget.source,
         ),
         Divider(height: 1, color: FannyPalette.line),
         Expanded(
@@ -318,6 +325,7 @@ class _Header extends StatelessWidget {
   final int? runAllTotal;
   final String? progressLabel;
   final VoidCallback? onBack;
+  final String? source;
 
   const _Header({
     required this.flow,
@@ -329,6 +337,7 @@ class _Header extends StatelessWidget {
     required this.runAllTotal,
     required this.progressLabel,
     this.onBack,
+    this.source,
   });
 
   @override
@@ -385,6 +394,31 @@ class _Header extends StatelessWidget {
                     style: FannyStyles.caption.copyWith(
                       color: FannyPalette.muted,
                     ),
+                  ),
+                ],
+                if (source != null) ...[
+                  const SizedBox(height: 2),
+                  Row(
+                    children: [
+                      Icon(
+                        source!.endsWith('.json')
+                            ? Icons.folder_outlined
+                            : Icons.cloud_outlined,
+                        size: 11,
+                        color: FannyPalette.muted,
+                      ),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          source!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: FannyStyles.caption.copyWith(
+                            color: FannyPalette.muted,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ],
