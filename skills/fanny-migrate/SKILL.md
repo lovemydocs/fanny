@@ -14,20 +14,26 @@ Read this before offering to delete anything.
 
 ## 0. Say what is being traded
 
-A Fanny flow runs **inside a running app**, driven by a person or by an
-agent. It does not run in CI and it does not fail a build. So a migration
-is not a replacement:
+A Fanny flow runs **inside the app**, driven by a person, by an agent, or by
+a widget test. What a migration trades is not the gate — the same flows do
+fail a build — but what the gate can reach:
 
-- **Keep the original suite.** Convert, do not move. An app that deletes
-  its `integration_test` directory loses its gate and gains a flow that
-  only runs when somebody presses **Run**.
-- What it gains instead: the journey becomes something QA, a PM or a
-  release manager can run on a real build, repro a bug with, and read a
-  failure report from without a Dart toolchain.
+- **It gains a suite non-developers can run.** The journey becomes something
+  QA, a PM or a release manager runs on a real build, reproduces a bug with,
+  and reads a failure report from, with no Dart toolchain.
+- **It keeps gating.** A widget test drives the catalog under `flutter test`
+  and exits non-zero on a failed step, with no device and no driver — see
+  [Run your flows in CI](https://github.com/lovemydocs/fanny/blob/main/doc/ci-gate.md).
+  The host wires five things for it, each with a reason; that page lists
+  them.
+- **It loses the native half.** The gate drives the widget tree, so platform
+  channels, permission sheets, native views and a device/OS matrix are out
+  of reach — exactly the tests `$.native.*` and a Maestro suite exist for.
 
-State this in the first reply. If the person actually wants a CI gate, say
-that Fanny does not provide one today rather than converting and letting
-them find out.
+So: **convert, do not delete.** Keep whatever in the original suite covers
+the native half or a device matrix, and say in the first reply which of the
+tests being ported fall in that half — those convert into a flow that checks
+less than the test did, which the person needs to hear before, not after.
 
 ## 1. Read what the app can already be driven by
 
@@ -97,6 +103,12 @@ every `setUp` becomes one of two things:
 - **A journey of taps**, when the app can genuinely reach the state through
   its own UI. Prefer this: it needs no new code and it tests more.
 
+A handler is also what makes the flow gateable: under `flutter test`
+anything that leaves the process answers 400 by design, so a journey that
+needs a backend needs either a handler or a stubbed client
+([the gate page](https://github.com/lovemydocs/fanny/blob/main/doc/ci-gate.md)
+shows the example's).
+
 If neither is possible — the state only exists with a mock in place — that
 test does not convert. Say which ones, and leave them in the suite.
 
@@ -134,6 +146,9 @@ could not handle is worse than one that converts half and says so.
   be named as one.
 - **It does not convert golden tests.** `ext.fanny.shot` returns a PNG of
   the live frame, but there is no comparison, no tolerance and no baseline.
+- **It does not set up the gate.** Porting the journeys and wiring
+  `flutter test` to run them are separate jobs; this skill does the first
+  and points at the gate page for the second.
 - **It cannot convert what reaches outside the app.** Permissions, deep
   links from another app, backgrounding, multi-app journeys: those stay
   where they are.

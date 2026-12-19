@@ -67,12 +67,23 @@ Set<String> _anchors(String markdown) {
   return out;
 }
 
+/// Every `*.md` under `skills/`, which is shipped and installed elsewhere.
+List<File> _skillDocs() {
+  return Directory('skills')
+      .listSync(recursive: true)
+      .whereType<File>()
+      .where((f) => f.path.replaceAll(r'\', '/').endsWith('.md'))
+      .toList();
+}
+
 void main() {
+  final skillDocs = _skillDocs();
   final docs = [
     File('README.md'),
     ...Directory(
       'doc',
     ).listSync().whereType<File>().where((f) => f.path.endsWith('.md')),
+    ...skillDocs,
   ];
 
   group('every relative link the docs carry', () {
@@ -84,9 +95,14 @@ void main() {
         for (var target in _targets(doc.readAsStringSync())) {
           // An absolute URL into this repository names a file like any
           // other link, so check it instead of skipping it.
+          // An absolute URL names a path from the repository root, not from
+          // the folder the link sits in — which only looked the same while
+          // every file carrying one lived at the root.
+          var fromRoot = false;
           final inRepo = _repoPath(target);
           if (inRepo != null) {
             target = inRepo;
+            fromRoot = true;
           } else if (target.startsWith('http') ||
               target.startsWith('mailto:') ||
               target.startsWith('#')) {
@@ -94,7 +110,7 @@ void main() {
           }
           final path = target.split('#').first;
           if (path.isEmpty) continue;
-          final resolved = _resolve(doc, path);
+          final resolved = fromRoot ? path : _resolve(doc, path);
           if (!File(resolved).existsSync() &&
               !Directory(resolved).existsSync()) {
             broken.add('${doc.path} -> $target');
@@ -109,6 +125,41 @@ void main() {
             'The README is a landing page that sends people into doc/, so a '
             'link that moved without its target is the one bug a reader '
             'cannot work around.',
+      );
+    });
+
+    // A skill is installed into somebody else's project, where this
+    // repository is not on disk: `../doc/reports.md` resolves to nothing, and
+    // the agent reading it has no way to know what it was supposed to say.
+    // Inside its own folder is the one relative link that survives the trip.
+    test('leaves a skill folder only by absolute URL', () {
+      expect(skillDocs, isNotEmpty, reason: 'run from the package root');
+
+      final escaping = <String>[];
+      for (final doc in skillDocs) {
+        final path = doc.path.replaceAll(r'\', '/');
+        final home = path.split('/').take(2).join('/');
+        for (final target in _targets(doc.readAsStringSync())) {
+          if (_repoPath(target) != null ||
+              target.startsWith('http') ||
+              target.startsWith('mailto:') ||
+              target.startsWith('#')) {
+            continue;
+          }
+          final file = target.split('#').first;
+          if (file.isEmpty) continue;
+          if (!_resolve(doc, file).startsWith('$home/')) {
+            escaping.add('${doc.path} -> $target');
+          }
+        }
+      }
+
+      expect(
+        escaping,
+        isEmpty,
+        reason:
+            'Link it as https://github.com/lovemydocs/fanny/blob/main/<path>, '
+            'which works from an installed skill as well as from here.',
       );
     });
 

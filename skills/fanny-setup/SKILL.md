@@ -63,8 +63,13 @@ second folder needs both the `assets:` entry and
 `FannyAssets.prefixes.add('assets/qa_flows/');` at startup.
 
 A catalog the host fetches over the network goes in
-`FannyAssets.extraCatalog`, which returns the same `{"flows": [...]}` shape
-and runs once when the runner opens. Fanny never sees the URL.
+`FannyAssets.extraCatalog`, which returns the same `{"flows": [...]}` shape.
+Fanny never makes the request and never sees the URL. Name those flows with
+`FannyAssets.extraCatalogLabel = 'Remote'` so the list says where they came
+from, and read
+[flows from a URL](https://github.com/lovemydocs/fanny/blob/main/doc/host-hooks.md#flows-from-a-url)
+before pointing it at anything public: a hosted catalog is code the app
+runs.
 
 ## 4. Open the runner from the debug menu
 
@@ -113,6 +118,7 @@ Only when the app needs it. Each of these answers a symptom:
 | Fanny cannot see your buttons, dialogs, fields or loaders | The host hooks — use the **fanny-host-hooks** skill |
 | An agent should drive the app directly | `registerFannyServiceExtensions()`, a separate call next to `registerFannyUiHandlers` |
 | A flow must never run unattended in **Run All** | `"excludeFromRunAll": true` on the flow |
+| The flows should fail the build, not just run on request | A widget test that drives the catalog — [Run your flows in CI](https://github.com/lovemydocs/fanny/blob/main/doc/ci-gate.md) lists the five things the host wires, and why each one is there |
 
 `registerFannyServiceExtensions()` is deliberately not wired into
 `registerFannyUiHandlers`: exposing a request surface is the host's
@@ -126,6 +132,10 @@ every build mode and is inert where no VM Service listens.
 - **It does not decide the build gate.** Whether the runner is reachable in
   a release build is a product decision. Say what you did and let the
   person choose.
+- **It does not write the CI gate.** Wiring `flutter test` to run the
+  catalog has traps of its own — a widget test's clock is fake, so the
+  pace, the failure screenshot and asset loading all need handling. The
+  gate page covers them; this skill stops at "a flow runs".
 - **It cannot confirm the asset folder from the source alone.** A declared
   folder with no files, or a path with a typo, both look fine in
   `pubspec.yaml` and both produce an empty list at run time.
