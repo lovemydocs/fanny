@@ -5,8 +5,8 @@
 </p>
 
 <p align="center">
-  <strong>UI test flows for Flutter that anyone on the team can run — and that QA
-  can fix without a developer.</strong>
+  <strong>UI test flows for Flutter that anyone on the team can run, and that QA
+  can fix without writing Dart.</strong>
 </p>
 
 <p align="center">
@@ -53,11 +53,13 @@
 > 30 countries, several languages. We wrote it because every other route we
 > tried cost more to maintain than it ever saved us.
 
-**QA** writes a flow as JSON and fixes a broken one in a text editor, without
-booking developer time. **Developers** get a bug report that names the failing
-step, the screen it was on and the request it sent — and the same flows
-failing the build in CI. **Whoever signs off a release** can run the catalog
-on the build they already have, from a menu inside the app.
+**QA** writes a flow as JSON and fixes a broken one in a text editor — no Dart,
+no test project. A bundled catalog picks the fix up on the next build; a
+[catalog served from a URL](https://github.com/lovemydocs/fanny/blob/main/doc/host-hooks.md#flows-from-a-url)
+picks it up on the next run. **Developers** get a bug report that names the
+failing step and what was on screen — and, once your HTTP client is wired to
+`FlowTraffic`, the request the step sent. **Whoever signs off a release** can
+run the catalog on the build they already have, from a menu inside the app.
 
 ## At a glance
 
@@ -101,8 +103,10 @@ it still costs, and it protects nothing.
 
 So we moved the flows inside the app:
 
-- **A flow is a JSON file**, not code. A changed key is a one-line edit — by
-  QA, in a text editor, on the flow that broke. No recompiling a test target.
+- **A flow is a JSON file**, not code. A changed key is a one-line edit, on
+  the flow that broke, by whoever found it — no Dart, no test target to
+  rebuild. It reaches the app with the next build, or straight away if the
+  catalog is served from a URL or pasted into the HUD.
 - **Anyone with the build can run one.** QA on a phone, a PM checking a
   release candidate, a support engineer reproducing a ticket — a HUD inside
   the app, not a command line.
@@ -113,7 +117,7 @@ So we moved the flows inside the app:
   every machine, no second project, no code generation, no native setup.
 - **And the same flows gate the build.** A widget test drives the catalog
   under `flutter test`, on an ordinary runner, and exits non-zero on a failed
-  step. The example's 18 flows take ten seconds.
+  step. The example's 18 flows take about ten seconds.
   [In your pipeline](#in-your-pipeline).
 
 When a step does fail, Fanny says which finder missed, what it saw instead,
@@ -139,9 +143,9 @@ today, from the screen in front of you, and need it to still work next month.
 | What you add to the project | One dependency and a folder of JSON | A test target, a driver, and the tool's native setup | A CLI on every machine and in CI |
 | Where it fits | Authoring, iteration, repro, a smoke run from a debug menu, the same flows as a `flutter test` gate | Gated CI regression on a device | Black-box E2E, multi-app journeys |
 
-All three are worth having. Fanny is the one whose upkeep does not need a
-developer, which is why ours is the suite still being run. The package is
-named after Fanny, our team's QA engineer.
+All three are worth having. Fanny is the one whose upkeep is a JSON edit
+rather than a Dart change, which is why ours is the suite still being run. The
+package is named after Fanny, our team's QA engineer.
 
 ## Install
 
@@ -372,13 +376,13 @@ Exit code 1
 ```
 
 This repo runs it on itself: [`example/test/flow_gate_test.dart`](https://github.com/lovemydocs/fanny/blob/main/example/test/flow_gate_test.dart)
-drives 18 flows in ten seconds on a GitHub runner, on every pull request. Four
+drives 18 flows in about ten seconds, on every pull request. Four
 things the host wires — reachable wiring, `UiFlowPace.fast`, frames pumped on a
 real-time budget, and a stub for anything that leaves the process — are in
 [Run your flows in CI](https://github.com/lovemydocs/fanny/blob/main/doc/ci-gate.md)
 with the reason each one is there.
 
-A widget test's clock is fake, which is what buys the ten seconds. For the
+A widget test's clock is fake, which is what buys that speed. For the
 behaviours that need a frame the engine actually painted, run the same catalog
 on a real build: [`tool/device_gate.dart`](https://github.com/lovemydocs/fanny/blob/main/tool/device_gate.dart)
 drives it through the
