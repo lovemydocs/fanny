@@ -1,0 +1,68 @@
+{
+  "$schema": "https://raw.githubusercontent.com/lovemydocs/fanny/main/schema/fanny-flow.schema.json",
+  "flows": [
+    {
+      "id": "remote_smoke",
+      "name": "Smoke · remote",
+      "layer": "ui",
+      "domain": "general",
+      "description": "Lives nowhere in the app bundle: Field desk fetches this catalog from raw.githubusercontent.com at startup, with --dart-define=FANNY_CATALOG_URL. Same shape as any file under assets/dev_flows/.",
+      "steps": [
+        {
+          "id": "reset",
+          "name": "Reset board",
+          "action": "app.resetBoard",
+          "params": {}
+        },
+        {
+          "id": "sign_in",
+          "name": "Sign in",
+          "action": "ui.runFlow",
+          "params": {
+            "flowId": "sign_in"
+          }
+        },
+        {
+          "id": "open_dashboard",
+          "name": "Open Dashboard",
+          "action": "ui.tap",
+          "params": {
+            "key": "navDashboard"
+          }
+        },
+        {
+          "id": "read_open",
+          "name": "Read the open counter",
+          "action": "ui.readText",
+          "params": {
+            "key": "metricOpen",
+            "timeoutSeconds": 15
+          },
+          "extract": {
+            "open": "text"
+          },
+          "expect": [
+            {
+              "path": "text",
+              "notEmpty": true
+            }
+          ]
+        },
+        {
+          "id": "stamp",
+          "name": "Stamp the remote run",
+          "action": "app.stamp",
+          "params": {
+            "label": "remote-smoke"
+          },
+          "expect": [
+            {
+              "path": "stamp",
+              "contains": "remote-smoke"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
