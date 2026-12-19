@@ -330,7 +330,17 @@ and fixes it without a person in the middle.
 The flows you wrote for the HUD gate a build as they are. `FlowRunnerCubit` is
 the whole run loop and imports neither Material nor the Overlay — the HUD
 watches it, it does not drive it — so a widget test runs the same catalog the
-**Run All** button runs. No device, no driver process, no second project:
+**Run All** button runs. No device, no driver process, no second project.
+
+One command writes that test into your own `test/` folder:
+
+```sh
+dart run fanny:fanny_gate --install \
+  --import package:my_app/main.dart --app "const MyApp()" --wiring "wireFanny()"
+```
+
+The file is yours from then on — plain `flutter_test`, no Fanny internals —
+and it is the part a widget test gets wrong by default. Its shape:
 
 ```dart
 // test/flow_gate_test.dart
@@ -376,11 +386,14 @@ Exit code 1
 ```
 
 This repo runs it on itself: [`example/test/flow_gate_test.dart`](https://github.com/lovemydocs/fanny/blob/main/example/test/flow_gate_test.dart)
-drives 18 flows in about ten seconds, on every pull request. Four
-things the host wires — reachable wiring, `UiFlowPace.fast`, frames pumped on a
-real-time budget, and a stub for anything that leaves the process — are in
+drives 18 flows in about ten seconds, on every pull request, and CI also
+compiles and runs the generator's own output. Four things the host wires —
+reachable wiring, `UiFlowPace.fast`, frames pumped on a real-time budget, and
+a stub for anything that leaves the process — are in
 [Run your flows in CI](https://github.com/lovemydocs/fanny/blob/main/doc/ci-gate.md)
-with the reason each one is there.
+with the reason each one is there. `--install` does the first three; the
+fourth it leaves as a marked `TODO`, because only you know what your app
+talks to.
 
 A widget test's clock is fake, which is what buys that speed. For the
 behaviours that need a frame the engine actually painted, run the same catalog

@@ -13,15 +13,15 @@ import 'package:fanny_example/app/app.dart';
 import 'package:fanny_example/data/recording_client.dart';
 import 'package:fanny_example/main.dart';
 
-/// Spike: can a Fanny catalog fail a build?
+/// The gate: the example's catalog fails this build when a step fails.
 ///
-/// Fanny's README says no, and lists what is missing: "no `flutter test`
-/// entry point, no device orchestration, no process that exits non-zero when
-/// a step fails". The first and the third turn out to need no new Fanny code
-/// at all. `FlowRunnerCubit` is the whole run loop and imports no Material,
-/// no `BuildContext` and no Overlay — the HUD watches it, it does not drive
-/// it. So a widget test can run the same flows the HUD runs, and a failed
-/// step is a failed test.
+/// `FlowRunnerCubit` is the whole run loop and imports no Material, no
+/// `BuildContext` and no Overlay — the HUD watches it, it does not drive it.
+/// So a widget test runs the same flows the HUD runs, and a failed step is a
+/// failed test. `dart run fanny:fanny_gate --install` writes a host this
+/// file; what follows is hand-written, and
+/// `example/test/gate_template.dart` is the generator's own output, which CI
+/// compiles and runs too.
 ///
 /// What a host has to do, and all of it is here or in `lib/main.dart`:
 ///
@@ -39,9 +39,10 @@ import 'package:fanny_example/main.dart';
 ///    request by design, so a flow with an `app.http`-style step fails for a
 ///    reason that has nothing to do with the app.
 ///
-/// What this does NOT answer: a real device. That still needs
-/// `integration_test` plus `flutter drive`, and for a web-only example a
-/// chromedriver on the runner. Nothing here depends on one.
+/// What this does NOT answer: a real build. A fake clock is what buys the
+/// ten seconds, and it is not a browser. `.github/workflows/device.yml`
+/// covers that nightly, driving the same flows through `ext.fanny.*` on a
+/// real Chrome — see `doc/ci-gate.md`. Nothing here depends on one.
 
 /// A stand-in for jsonplaceholder.typicode.com.
 ///
