@@ -113,6 +113,23 @@ void main() {
     FlowRunArchive.clear();
     UiFlowConfig.exportRunFile = null;
     FannyAssets.extraCatalog = null;
+    FannyAssets.extraCatalogLabel = 'Host';
+  });
+
+  /// Where the catalog came from is the host's business — it hands Fanny a
+  /// string — so the list says what the host told it to say. A catalog
+  /// fetched from a URL reads `Remote`, and nothing else in the app changes.
+  testWidgets('flows from the host catalog carry the tag the host chose', (
+    tester,
+  ) async {
+    FannyAssets.extraCatalogLabel = 'Remote';
+
+    await _pumpPage(tester);
+    await _pumpUntilFound(tester, find.text(_flow.name));
+
+    expect(find.text(_flow.name), findsWidgets);
+    expect(find.text('Remote'), findsWidgets);
+    expect(find.text('Host'), findsNothing);
   });
 
   testWidgets('opens with an archived run without blowing up', (tester) async {

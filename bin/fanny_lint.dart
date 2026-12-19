@@ -14,9 +14,14 @@ const _defaultDir = 'assets/dev_flows';
 Future<int> _run(List<String> args) async {
   if (args.contains('-h') || args.contains('--help')) {
     stdout.writeln(
-      'Usage: dart run fanny:fanny_lint [dir] [--app-actions a,b] [--json]'
+      'Usage: dart run fanny:fanny_lint [dir] [--served dir] '
+      '[--app-actions a,b] [--json]'
       '\n\n'
       '  dir           catalog directory (default: $_defaultDir)\n'
+      '  --served      a directory of catalogs you host instead of bundle,\n'
+      '                comma-separated or repeated. Linted together with\n'
+      '                dir, so a served flow may ui.runFlow a bundled one,\n'
+      '                and not expected under flutter: assets:.\n'
       '  --app-actions comma-separated app.* handlers the host registers.\n'
       '                Given, any other app.* is reported; omitted, every\n'
       '                app.* is accepted.\n'
@@ -29,10 +34,30 @@ Future<int> _run(List<String> args) async {
   var dirPath = _defaultDir;
   final asJson = args.contains('--json');
   final appActions = <String>{};
+  // Catalogs the app fetches rather than ships. They belong in the same lint
+  // run as the bundled ones — one catalog is what the runner ends up with —
+  // but not in the pubspec check, which they will never satisfy.
+  final servedPaths = <String>[];
   for (var i = 0; i < args.length; i++) {
     final arg = args[i];
     if (arg == '--json') {
       continue;
+    } else if (arg == '--served') {
+      if (i + 1 >= args.length) {
+        stderr.writeln('--served needs a directory.');
+        return 2;
+      }
+      servedPaths.addAll(
+        args[++i].split(',').map((a) => a.trim()).where((a) => a.isNotEmpty),
+      );
+    } else if (arg.startsWith('--served=')) {
+      servedPaths.addAll(
+        arg
+            .substring('--served='.length)
+            .split(',')
+            .map((a) => a.trim())
+            .where((a) => a.isNotEmpty),
+      );
     } else if (arg == '--app-actions') {
       if (i + 1 >= args.length) {
         stderr.writeln('--app-actions needs a value.');
@@ -65,16 +90,21 @@ Future<int> _run(List<String> args) async {
     );
   }
 
-  final files =
-      dir
-          .listSync(recursive: true)
-          .whereType<File>()
-          .where((f) => f.path.endsWith('.json'))
-          .toList()
-        ..sort((a, b) => a.path.compareTo(b.path));
-
+  final files = _catalogFiles(dir);
   if (files.isEmpty) {
     return _bail('No .json catalog in "$dirPath".', asJson: asJson);
+  }
+
+  for (final path in servedPaths) {
+    final served = Directory(path);
+    if (!served.existsSync()) {
+      return _bail('No served catalog directory at "$path".', asJson: asJson);
+    }
+    final servedFiles = _catalogFiles(served);
+    if (servedFiles.isEmpty) {
+      return _bail('No .json catalog in "$path".', asJson: asJson);
+    }
+    files.addAll(servedFiles);
   }
 
   // A file that will not decode is reported as an issue like any other, so
@@ -149,6 +179,15 @@ int _bail(String message, {required bool asJson}) {
 ///
 /// Line-based rather than a real YAML parse, to keep the package
 /// dependency-free. Returns nothing when there is no pubspec to read.
+List<File> _catalogFiles(Directory dir) {
+  return dir
+      .listSync(recursive: true)
+      .whereType<File>()
+      .where((f) => f.path.endsWith('.json'))
+      .toList()
+    ..sort((a, b) => a.path.compareTo(b.path));
+}
+
 List<String> _pubspecAssetWarnings(String dirPath) {
   final pubspec = File('pubspec.yaml');
   if (!pubspec.existsSync()) return const [];

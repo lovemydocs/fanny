@@ -114,7 +114,11 @@ from the `lint` a service response carries.
 
 **Errors** make the command exit `1`; **warnings** are printed and counted but
 leave the exit code at `0`. With `--json` the whole list arrives as one object
-with `ok`, `errors`, `warnings` and an `issues` array.
+with `ok`, `errors`, `warnings` and an `issues` array. Add
+`--served <dir>` for catalogs the app [fetches instead of
+bundling](host-hooks.md#flows-from-a-url): they are linted in the same run, so
+a served flow may `ui.runFlow` a bundled one, and they are not expected under
+`flutter: assets:`.
 
 Nineteen rules come from the linter itself
 ([`FlowCatalogLint.rules`](../lib/src/engine/flow_catalog_lint.dart)):

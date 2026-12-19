@@ -47,8 +47,10 @@ void wireFanny() {
   _registerAppHandlers();
   _registerHostHooks();
 
-  // The host owns the request; Fanny only asks for the JSON.
+  // The host owns the request; Fanny only asks for the JSON, and tags what
+  // comes back with whatever the host calls it.
   FannyAssets.extraCatalog = loadHostCatalog;
+  FannyAssets.extraCatalogLabel = catalogUrl.isEmpty ? 'Host' : 'Remote';
 
   UiFlowConfig.configure(
     pace: UiFlowPace.follow,

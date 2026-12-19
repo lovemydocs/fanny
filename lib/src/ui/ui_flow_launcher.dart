@@ -52,6 +52,15 @@ class UiFlowLauncher {
 
   static bool get isActive => _isActive;
 
+  /// The run the HUD is showing right now — under way, finished or failed.
+  ///
+  /// [FlowRunArchive] is written when the HUD is dismissed, and a *failed*
+  /// run keeps the HUD up so the tester can read it and rerun. Without a live
+  /// view, the run a caller outside the app most wants to collect is the one
+  /// nothing can collect: `ext.fanny.report` would answer "nothing has run
+  /// yet" for a flow that has just failed in front of it.
+  static FlowRunnerState? get currentState => _cubit?.state;
+
   /// True while the in-app gesture recorder chip is up.
   static bool get isRecording => _isRecording;
 

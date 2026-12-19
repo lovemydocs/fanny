@@ -13,6 +13,7 @@ class FlowCatalogLoad {
   const FlowCatalogLoad({
     required this.flows,
     this.hostFlowIds = const {},
+    this.sourceById = const {},
     this.notice,
   });
 
@@ -21,6 +22,14 @@ class FlowCatalogLoad {
 
   /// Ids that came from the host catalog, which the list badges as Host.
   final Set<String> hostFlowIds;
+
+  /// Where each flow came from, by id: the asset key it was read from, or
+  /// [FannyAssets.extraCatalogLabel] for the ones the host handed over.
+  ///
+  /// "Which of these is the one I can edit without a release?" is a fair
+  /// question to ask of a list of flows, and the answer used to exist only in
+  /// whoever wired the app's head.
+  final Map<String, String> sourceById;
 
   /// Why the host catalog was skipped, when it was. The asset flows stand.
   final String? notice;
@@ -47,12 +56,15 @@ abstract final class FlowCatalogLoader {
   /// result as [FlowCatalog.all].
   static Future<FlowCatalogLoad> load() async {
     final fromAssets = await _assetFlows();
-    final load = await _mergeExtraCatalog(fromAssets);
+    final load = await _mergeExtraCatalog(
+      fromAssets.flows,
+      assetSources: fromAssets.sourceById,
+    );
     FlowCatalog.replace(load.flows);
     return load;
   }
 
-  static Future<List<FlowDefinition>> _assetFlows() async {
+  static Future<FlowCatalogLoad> _assetFlows() async {
     final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
     final keys = manifest
         .listAssets()
@@ -62,22 +74,28 @@ abstract final class FlowCatalogLoader {
         .toList();
 
     final flows = <FlowDefinition>[];
+    final sources = <String, String>{};
     for (final key in keys) {
       final content = await rootBundle.loadString(key);
       final decoded = jsonDecode(content) as Map<String, dynamic>;
       for (final raw in decoded['flows'] as List<dynamic>) {
-        flows.add(FlowDefinitionJson.fromJson(raw as Map<String, dynamic>));
+        final flow = FlowDefinitionJson.fromJson(raw as Map<String, dynamic>);
+        flows.add(flow);
+        sources[flow.id] = key;
       }
     }
-    return flows;
+    return FlowCatalogLoad(flows: flows, sourceById: sources);
   }
 
   /// Merges [FannyAssets.extraCatalog] over assets. Failures keep assets.
   static Future<FlowCatalogLoad> _mergeExtraCatalog(
-    List<FlowDefinition> fromAssets,
-  ) async {
+    List<FlowDefinition> fromAssets, {
+    required Map<String, String> assetSources,
+  }) async {
     final loader = FannyAssets.extraCatalog;
-    if (loader == null) return FlowCatalogLoad(flows: fromAssets);
+    if (loader == null) {
+      return FlowCatalogLoad(flows: fromAssets, sourceById: assetSources);
+    }
 
     String? text;
     try {
@@ -85,11 +103,12 @@ abstract final class FlowCatalogLoader {
     } catch (error) {
       return FlowCatalogLoad(
         flows: fromAssets,
+        sourceById: assetSources,
         notice: 'Host catalog failed: $error',
       );
     }
     if (text == null || text.trim().isEmpty) {
-      return FlowCatalogLoad(flows: fromAssets);
+      return FlowCatalogLoad(flows: fromAssets, sourceById: assetSources);
     }
 
     final parsed = FlowCatalogPaste.parse(
@@ -100,9 +119,15 @@ abstract final class FlowCatalogLoader {
     );
     switch (parsed) {
       case FlowCatalogPasteError(:final message):
-        return FlowCatalogLoad(flows: fromAssets, notice: message);
+        return FlowCatalogLoad(
+          flows: fromAssets,
+          sourceById: assetSources,
+          notice: message,
+        );
       case FlowCatalogPasteOk(:final flows):
-        if (flows.isEmpty) return FlowCatalogLoad(flows: fromAssets);
+        if (flows.isEmpty) {
+          return FlowCatalogLoad(flows: fromAssets, sourceById: assetSources);
+        }
         final byId = <String, FlowDefinition>{
           for (final flow in fromAssets) flow.id: flow,
         };
@@ -112,6 +137,10 @@ abstract final class FlowCatalogLoader {
         return FlowCatalogLoad(
           flows: byId.values.toList(growable: false),
           hostFlowIds: {for (final flow in flows) flow.id},
+          sourceById: {
+            ...assetSources,
+            for (final flow in flows) flow.id: FannyAssets.extraCatalogLabel,
+          },
         );
     }
   }

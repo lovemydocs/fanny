@@ -44,6 +44,19 @@ void main() {
     );
   });
 
+  testWidgets('every flow says where it came from', (tester) async {
+    FannyAssets.extraCatalog = () async => _hostCatalog;
+    FannyAssets.extraCatalogLabel = 'Remote';
+    addTearDown(() => FannyAssets.extraCatalogLabel = 'Host');
+
+    final load = await FlowCatalogLoader.load();
+
+    // An asset flow would carry its asset key here; this bundle has none, so
+    // the host half is all there is to read — which is the half that answers
+    // "is this one in the build or not?".
+    expect(load.sourceById['host_only'], 'Remote');
+  });
+
   testWidgets('a host loader that throws keeps the assets and says why', (
     tester,
   ) async {

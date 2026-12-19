@@ -4,6 +4,7 @@ import 'dart:developer' as developer;
 
 import 'package:flutter/widgets.dart';
 
+import 'package:fanny/src/cubit/flow_runner_state.dart';
 import 'package:fanny/src/engine/flow_catalog.dart';
 import 'package:fanny/src/engine/flow_catalog_lint.dart';
 import 'package:fanny/src/engine/flow_catalog_loader.dart';
@@ -18,6 +19,7 @@ import 'package:fanny/src/ui/flow_junit_report.dart';
 import 'package:fanny/src/ui/flow_record_archive.dart';
 import 'package:fanny/src/ui/flow_run_archive.dart';
 import 'package:fanny/src/ui/flow_run_report.dart';
+import 'package:fanny/src/ui/ui_flow_handoff.dart';
 import 'package:fanny/src/ui/ui_flow_launcher.dart';
 
 /// Fanny's request surface for a tool outside the app: a coding agent, a
@@ -54,6 +56,7 @@ abstract final class FannyService {
     'step',
     'run',
     'report',
+    'close',
     'shot',
     'recording',
   ];
@@ -90,6 +93,7 @@ abstract final class FannyService {
         'step' => await _step(params),
         'run' => await _run(params),
         'report' => _report(params),
+        'close' => _close(),
         'shot' => await _shot(),
         'recording' => await _recording(params),
         _ => _fail('Unknown method "$method". Known: ${methods.join(', ')}.'),
@@ -388,21 +392,29 @@ abstract final class FannyService {
     return _FlowOk(flow, const []);
   }
 
-  /// The last run, in the format the caller asks for.
+  /// The run the HUD is showing, or the last one archived, in the format the
+  /// caller asks for.
+  ///
+  /// The archive is written when the HUD is dismissed, and a failed run keeps
+  /// the HUD up — so a caller out here reads the live run when there is one.
+  /// Its `status` is `running` until the flow reaches `completed` or `error`,
+  /// which is how a script knows the run is over without watching the screen.
   static Map<String, Object?> _report(Map<String, String> params) {
-    if (FlowRunArchive.isEmpty) {
+    final runs = FlowRunArchive.isEmpty
+        ? _liveRuns()
+        : FlowRunArchive.runsByFlow;
+    if (runs.isEmpty) {
       return _fail('Nothing has run yet in this session.');
     }
     final format = (params['format'] ?? 'json').trim().toLowerCase();
     final flowId = params['flowId']?.trim();
 
-    final runs = FlowRunArchive.runsByFlow;
     MapEntry<FlowDefinition, dynamic>? entry;
     if (flowId != null && flowId.isNotEmpty) {
       entry = runs.entries.where((e) => e.key.id == flowId).firstOrNull;
       if (entry == null) {
         final have = runs.keys.map((f) => f.id).join(', ');
-        return _fail('No archived run for "$flowId". Archived: $have.');
+        return _fail('No run for "$flowId". This session has: $have.');
       }
     } else if (runs.length == 1) {
       entry = runs.entries.first;
@@ -444,6 +456,32 @@ abstract final class FannyService {
       if (entry != null) 'flowId': entry.key.id,
       'report': body,
     };
+  }
+
+  /// Takes the HUD down, the way its **Close** button does.
+  ///
+  /// A finished run usually clears up after itself — a flow that completes
+  /// returns to Fanny flow, which disposes the HUD. A *failed* one does not,
+  /// by design: the HUD stays up holding the failure so the tester can read
+  /// it and rerun. For a person that is the right behaviour and for a script
+  /// it is a wedge, because the next `run` answers "a flow is already
+  /// running". This is how a caller out here says it has read the report and
+  /// is done; the run is archived on the way out, so `report` still answers
+  /// afterwards.
+  static Map<String, Object?> _close() {
+    if (!UiFlowLauncher.isActive) {
+      return {'ok': true, 'closed': false, 'wasActive': false};
+    }
+    UiFlowLauncher.dispose();
+    return {'ok': true, 'closed': true, 'wasActive': true};
+  }
+
+  /// The run under way, keyed the way the archive keys its own.
+  static Map<FlowDefinition, FlowRunnerState> _liveRuns() {
+    final state = UiFlowLauncher.currentState;
+    if (state == null || state is FlowRunnerStateIdle) return const {};
+    final flow = flowFromRunnerState(state);
+    return flow == null ? const {} : {flow: state};
   }
 
   /// Starts, stops and collects a gesture recording.

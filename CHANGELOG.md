@@ -1,3 +1,29 @@
+## Unreleased
+
+- `ext.fanny.report` reads the run the HUD is showing, not only the archived
+  one. A failed run keeps the HUD up on purpose, and the archive is written
+  when the HUD goes away — so the report said "nothing has run yet" about the
+  failure in front of it. Its `status` (`running`, `completed`, `error`) is
+  the signal to poll; `ping`'s `isRunning` means "the HUD is up" and stays
+  true after a failure.
+- `ext.fanny.close` takes the HUD down the way its **Close** button does, so a
+  script can start the next flow after a failed one.
+- **A flow says where it came from.** Flows the host handed over through
+  `FannyAssets.extraCatalog` carry a chip in the list instead of one more grey
+  word, and opening any flow names its origin under the title: the asset file
+  it was read from, or the host's label. Name that label with
+  `FannyAssets.extraCatalogLabel` — `Remote` for a catalog fetched from a URL,
+  `Host` by default. Flows from both sources run together in one catalog, as
+  they always have; now you can tell which is which.
+- `fanny_lint --served <dir>` lints catalogs you host next to the ones you
+  bundle, in one run, so a served flow can `ui.runFlow` a bundled fragment
+  without the linter calling it unknown — and those directories are not
+  expected under `flutter: assets:`.
+- New section:
+  [Flows from a URL](https://github.com/lovemydocs/fanny/blob/main/doc/host-hooks.md#flows-from-a-url),
+  with a catalog this repo hosts on GitHub and a `--dart-define` that points
+  the demo at it.
+
 ## 1.5.0
 
 - `UiFlowConfig.captureFailureScreenshots`, so a failed step can report itself

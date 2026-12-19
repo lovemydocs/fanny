@@ -53,10 +53,88 @@ FannyAssets.extraCatalog = () async {
 };
 ```
 
-`FannyAssets.extraCatalog` runs once when the runner opens. The host
-owns the request. The returned JSON uses the same `flows` shape as
-`assets/dev_flows/`. A matching `id` replaces the asset copy and shows
-a **Host** badge. A failure keeps the asset flows and shows a notice.
+`FannyAssets.extraCatalog` runs once when the catalog is loaded — when the
+runner page opens, and when a tool asks through `ext.fanny.*`. The host owns
+the request. The returned JSON uses the same `flows` shape as
+`assets/dev_flows/`, goes through the same parse and lint, and a flow whose
+`id` already exists under assets replaces it. Those flows carry a tag in the
+list: `FannyAssets.extraCatalogLabel`, **Host** unless you rename it. A throw
+or a bad catalog keeps the asset flows and shows the reason as a notice —
+Fanny never starts with half a catalog.
+
+## Flows from a URL
+
+Flows do not have to ship inside the build. Point the hook at a file you host
+and QA can fix a finder, or add a flow, without waiting for a release.
+
+This repo hosts one, and the demo runs against it:
+
+```sh
+cd example
+flutter run -d chrome --dart-define=FANNY_CATALOG_URL=\
+  https://raw.githubusercontent.com/lovemydocs/fanny/main/example/remote_flows/field_desk_remote.json
+```
+
+[`field_desk_remote.json`](../example/remote_flows/field_desk_remote.json) is
+an ordinary catalog — the same `{"flows": [...]}` a bundled file holds, with
+the same `$schema` line, so an editor validates it where you write it. The
+demo's side of it is six lines
+([`host_catalog.dart`](../example/lib/data/host_catalog.dart)):
+
+```dart
+const catalogUrl = String.fromEnvironment('FANNY_CATALOG_URL');
+
+Future<String?> loadHostCatalog() async {
+  final response = await myClient.get(Uri.parse(catalogUrl));
+  if (response.statusCode != 200) {
+    throw StateError('HTTP ${response.statusCode} from $catalogUrl');
+  }
+  return response.body;
+}
+```
+
+`remote_smoke` then shows up in the flow list with a **Remote** chip, because
+the demo sets `FannyAssets.extraCatalogLabel = 'Remote'` when a URL is
+configured, and opening it names the origin under the title. A bundled flow
+names its file there instead — `assets/dev_flows/find_job.json` — so "can I
+fix this one without shipping a build?" is answered where you are standing.
+
+**The two sources are one catalog.** Remote flows and bundled flows sit in the
+same list, run in the same **Run All**, and gate the same build; a remote flow
+can `ui.runFlow` a bundled fragment and the other way round. Origin is a label
+on a flow, not a mode the runner is in. The one rule is the id: a remote flow
+whose `id` already exists in assets replaces it, which is how you fix a
+bundled flow from a server without shipping anything.
+
+Lint it with the bundled ones, in one run — they end up as one catalog, and a
+served flow may call a bundled fragment:
+
+```sh
+dart run fanny:fanny_lint assets/dev_flows --served remote_flows
+```
+
+`--served` keeps those catalogs out of the `flutter: assets:` check, which they
+will never satisfy, and in everything else. This repo's CI runs exactly that
+line, so the hosted copy cannot drift from the app that fetches it.
+
+Worth knowing before you point it at production:
+
+- **Fanny makes no request.** No HTTP client, no URL, no credentials, no
+  retry policy — the host's client does all of it, so the catalog can sit
+  behind the same auth as everything else your app fetches.
+- **It is fetched once per load**, not watched. Reopening the runner page
+  fetches again; a flow already on screen does not change under you.
+- **A hosted catalog is code you are running.** Anyone who can edit that file
+  can drive your app wherever the flows can reach, so host it where you would
+  host the app's own config — a private bucket, a signed URL, a repo with
+  review — not a public gist. The lint runs on what comes back, which stops a
+  typo, not a decision.
+- **On web, CORS applies.** `raw.githubusercontent.com` answers
+  `access-control-allow-origin: *`, so it works from a browser build; your
+  own host may not.
+- **Offline is not an error path you can skip.** A throw keeps whatever
+  `assets/dev_flows/` holds, which is the reason to keep a smoke flow
+  bundled even when the catalog lives on a server.
 
 `dialogBuilder` is used for text confirmations (`bodyText`). Dialogs with a
 custom `body` widget (Run All summary) keep Material `AlertDialog` so rich

@@ -1,17 +1,41 @@
 import 'dart:convert';
 
 import '../app/app_state.dart';
+import 'recording_client.dart';
+
+/// A catalog served over HTTP instead of bundled, for whoever passes one:
+///
+/// ```sh
+/// flutter run -d chrome --dart-define=FANNY_CATALOG_URL=\
+///   https://raw.githubusercontent.com/lovemydocs/fanny/main/example/remote_flows/field_desk_remote.json
+/// ```
+///
+/// The flows then come down with the app rather than inside it, which is how
+/// a QA catalog gets updated without shipping a build.
+const catalogUrl = String.fromEnvironment('FANNY_CATALOG_URL');
 
 /// Catalog the *host* owns, handed to Fanny through
 /// `FannyAssets.extraCatalog`.
 ///
-/// A real app would fetch this from its own backend (Fanny never sees the
-/// URL). Here it is built in memory after a short delay so the runner shows
-/// the loading notice. Flows whose `id` also exists under
+/// Fanny never fetches anything: it asks for JSON and the host decides where
+/// that comes from. With [catalogUrl] set this really does fetch it; without
+/// one it is built in memory after a short delay, so the runner shows the
+/// loading notice with no network at all. Flows whose `id` also exists under
 /// `assets/dev_flows/` replace the asset copy and get a **Host** badge, which
 /// is what `smoke` demonstrates.
 Future<String?> loadHostCatalog() async {
   if (!AppState.labHostCatalog.value) return null;
+
+  if (catalogUrl.isNotEmpty) {
+    final response = await exampleHttp.get(Uri.parse(catalogUrl));
+    if (response.statusCode != 200) {
+      // The throw is the point: Fanny keeps the asset flows and shows this
+      // text as a notice, rather than starting with half a catalog.
+      throw StateError('HTTP ${response.statusCode} from $catalogUrl');
+    }
+    return response.body;
+  }
+
   await Future<void>.delayed(const Duration(milliseconds: 400));
   return jsonEncode(<String, dynamic>{
     'flows': [

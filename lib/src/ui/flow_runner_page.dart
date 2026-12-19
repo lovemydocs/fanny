@@ -47,6 +47,7 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
   List<FlowDefinition>? _flows;
   final Set<String> _pastedFlowIds = {};
   final Set<String> _hostFlowIds = {};
+  final Map<String, String> _flowSourceById = {};
   String? _extraCatalogNotice;
   FlowDefinition? _selectedFlow;
   bool _isRunningAllFlows = false;
@@ -237,6 +238,7 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
   Future<List<FlowDefinition>> _loadAllFlows() async {
     final load = await FlowCatalogLoader.load();
     _hostFlowIds.addAll(load.hostFlowIds);
+    _flowSourceById.addAll(load.sourceById);
     _extraCatalogNotice = load.notice;
     return load.flows;
   }
@@ -622,6 +624,7 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
     for (final flow in pasted) {
       byId[flow.id] = flow;
       _pastedFlowIds.add(flow.id);
+      _flowSourceById[flow.id] = 'Pasted into this session';
     }
     final merged = byId.values.toList(growable: false);
     FlowCatalog.replace(merged);
@@ -949,6 +952,8 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
       flowStatesById: _flowStateById,
       pastedFlowIds: _pastedFlowIds,
       hostFlowIds: _hostFlowIds,
+      hostFlowLabel: FannyAssets.extraCatalogLabel,
+      flowSourceById: _flowSourceById,
       selectedFlow: _selectedFlow,
       onFlowSelected: (flow) {
         if (_isRunningAllFlows) return;
@@ -987,6 +992,7 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
     return FlowExecutionPanel(
       flow: _displayFlow(selected, resolved),
       state: resolved,
+      source: _flowSourceById[selected.id],
       isRunning: isRunning,
       runAllCurrentIndex: _runAllCurrentIndex,
       runAllTotal: _runAllTotal,

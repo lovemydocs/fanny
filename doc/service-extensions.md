@@ -19,6 +19,7 @@ registerFannyServiceExtensions(); // ext.fanny.* on the Dart VM Service
 | `ext.fanny.step` | `action`, `params` | One action against the live tree, no flow and no HUD. A miss answers with the outline |
 | `ext.fanny.run` | `flowId` or `json`, `confirm` | Starts a flow (a `json` catalog is linted first) and returns; it does not block |
 | `ext.fanny.report` | `format`, `flowId` | The last run as `json`, `junit`, `failure` or `cucumber` |
+| `ext.fanny.close` | — | Takes the HUD down, the way its **Close** button does, archiving the run |
 | `ext.fanny.shot` | — | A PNG of the live frame |
 | `ext.fanny.recording` | `action` | `status`, `start`, `stop` or `latest`: drive **Record** and collect the catalog it produced |
 
@@ -54,7 +55,17 @@ Two things worth knowing before you wire it:
   journey.** Neither blocks: a flow takes minutes and a recording waits for a
   person. What they do wait for is the launch itself being under way, so
   `started: true` is never an answer about a launch that failed. Poll
-  `ping` for `isRunning`, then collect with `report`.
+  `report` and read its `status`: `running` until the flow reaches
+  `completed` or `error`.
+- **Do not poll `ping` for `isRunning`.** It reads like the signal and is a
+  different one: it is "the HUD is up", which a *failed* run keeps true on
+  purpose, so the tester can read the failure and rerun. A script that waits
+  on it waits out its whole budget on exactly the run it exists to catch.
+- **Finish with `close`.** A flow that completes returns to Fanny flow and
+  takes its HUD with it; a failed one stays up, and only one run is allowed
+  at a time, so the next `run` answers "a flow is already running". `close`
+  is how a caller says it has read the report — and since closing is what
+  archives a run, `report` still answers afterwards.
 - **`run` protects the flows you marked.** A flow with `mutates` or
   `excludeFromRunAll` needs `confirm=true`, so a tool cannot wipe your data
   because a model guessed a flow id.
