@@ -91,10 +91,18 @@ read of the source, because it is the running app.
 | `ext.fanny.outline` | What is on screen **now**. Ground truth for a finder, and the only way to see a label that came from the network |
 | `ext.fanny.step` | Try one action before committing to it: `action=ui.tap`, `params={"key":"doneButton"}` as a JSON string. A miss answers with the outline |
 | `ext.fanny.run` | Run it: `flowId`, or a whole `json` catalog it lints first. No file, no restart |
-| `ext.fanny.report` | What happened: `format=json` or `format=failure` |
+| `ext.fanny.report` | What happened: `format=json` or `format=failure`. Poll it — `status` is `running` until the run reaches `completed` or `error` |
+| `ext.fanny.close` | Take the HUD down when you are done reading. A **failed** run leaves it up |
 | `ext.fanny.recording` | `action=latest` for the catalog of the last **Record** |
 
-Two rules here are not optional:
+Three rules here are not optional:
+
+- **Poll the report, not `ping`.** `isRunning` means "the HUD is up", which a
+  failed run keeps true on purpose so a person can read it. Wait on the
+  report's `status` instead, then read the same report you were polling.
+- **`close` when you are finished with a run**, or the next `run` answers "a
+  flow is already running" and you will go looking for a bug that is not
+  there. Closing archives the run, so `report` still answers afterwards.
 
 - **Ask before anything that changes state.** `ext.fanny.run` refuses a flow
   marked `mutates` or `excludeFromRunAll` unless `confirm=true`. Do not pass
@@ -193,6 +201,15 @@ the main thing a written flow has over a recorded one, so do not skip it:
 
 ```sh
 dart run fanny:fanny_lint assets/dev_flows
+```
+
+If the app also fetches catalogs from a URL
+([flows from a URL](https://github.com/lovemydocs/fanny/blob/main/doc/host-hooks.md#flows-from-a-url)),
+lint those in the same run — they end up as one catalog, and a served flow
+may call a bundled fragment:
+
+```sh
+dart run fanny:fanny_lint assets/dev_flows --served qa_flows
 ```
 
 Add the handlers you harvested in step 2 to also check `app.*` names:

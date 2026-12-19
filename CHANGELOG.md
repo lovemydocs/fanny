@@ -19,6 +19,11 @@
   bundle, in one run, so a served flow can `ui.runFlow` a bundled fragment
   without the linter calling it unknown — and those directories are not
   expected under `flutter: assets:`.
+- The skills ship corrected: **fanny-migrate** told people Fanny had no CI
+  gate and to say so rather than convert — it has had one since 1.5.0, and
+  the honest trade is the native half, not the gate. **fanny-flow** now knows
+  `close` and that a run's status comes from the report, not from `ping`;
+  **fanny-setup** points at the gate and at hosted catalogs.
 - New section:
   [Flows from a URL](https://github.com/lovemydocs/fanny/blob/main/doc/host-hooks.md#flows-from-a-url),
   with a catalog this repo hosts on GitHub and a `--dart-define` that points
