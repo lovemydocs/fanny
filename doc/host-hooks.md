@@ -106,6 +106,17 @@ on a flow, not a mode the runner is in. The one rule is the id: a remote flow
 whose `id` already exists in assets replaces it, which is how you fix a
 bundled flow from a server without shipping anything.
 
+Lint it with the bundled ones, in one run — they end up as one catalog, and a
+served flow may call a bundled fragment:
+
+```sh
+dart run fanny:fanny_lint assets/dev_flows --served remote_flows
+```
+
+`--served` keeps those catalogs out of the `flutter: assets:` check, which they
+will never satisfy, and in everything else. This repo's CI runs exactly that
+line, so the hosted copy cannot drift from the app that fetches it.
+
 Worth knowing before you point it at production:
 
 - **Fanny makes no request.** No HTTP client, no URL, no credentials, no

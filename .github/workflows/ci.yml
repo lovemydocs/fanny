@@ -35,7 +35,7 @@ jobs:
         working-directory: example
         run: |
           flutter pub get
-          dart run fanny:fanny_lint assets/dev_flows
+          dart run fanny:fanny_lint assets/dev_flows --served remote_flows
       - name: Run the example's flows as a gate
         working-directory: example
         run: flutter test

@@ -15,6 +15,10 @@
   `FannyAssets.extraCatalogLabel` — `Remote` for a catalog fetched from a URL,
   `Host` by default. Flows from both sources run together in one catalog, as
   they always have; now you can tell which is which.
+- `fanny_lint --served <dir>` lints catalogs you host next to the ones you
+  bundle, in one run, so a served flow can `ui.runFlow` a bundled fragment
+  without the linter calling it unknown — and those directories are not
+  expected under `flutter: assets:`.
 - New section:
   [Flows from a URL](https://github.com/lovemydocs/fanny/blob/main/doc/host-hooks.md#flows-from-a-url),
   with a catalog this repo hosts on GitHub and a `--dart-define` that points
