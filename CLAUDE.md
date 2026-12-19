@@ -53,6 +53,7 @@ is merged and `dart pub publish --dry-run` reports 0 warnings.
 | `test/src/docs/lint_rules_sync_test.dart` | lint rule ids against `doc/reference.md` |
 | `test/src/docs/ai_prompt_sync_test.dart` | the prompt copy the skill ships |
 | `example/test/flow_gate_test.dart` | every **Run All** flow, under `flutter test`, non-zero on a failed step |
+| `.github/workflows/device.yml` | the same flows in a real browser, nightly, through `tool/device_gate.dart` |
 
 **Break a new guard to prove it bites.** A test that has only ever passed
 proves nothing; make it fail on purpose, read the message a stranger would
@@ -79,6 +80,13 @@ bites, all of them answered in `doc/ci-gate.md`:
 - Deadlines must come from a real `Stopwatch`: the driver deadlines on
   `DateTime.now()` while waking on `endOfFrame`, so counting pumped ticks
   gives a flow about three real seconds and looks exactly like a wedge.
+
+**A failed run keeps the HUD up, and that is where the archive is written.**
+`FlowRunArchive` is filled by `UiFlowLauncher.dispose()`, so a flow that fails
+— the HUD stays up for the tester — is not in it. `ext.fanny.report` reads the
+live run for that reason, and `ping`'s `isRunning` is `UiFlowLauncher.isActive`,
+"the HUD is up", which is not "the flow is running". Poll the report's
+`status`, then `ext.fanny.close`.
 
 **`Overlay.of` searches ancestors only.** It cannot find the Overlay whose own
 context you hold; `UiFlowLauncher.overlayFor` exists for that reason.
@@ -121,5 +129,6 @@ flutter analyze && flutter test              # the package
 cd example && flutter analyze && flutter test # the demo, including the flow gate
 dart run fanny:fanny_lint assets/dev_flows    # the catalogs
 dart run tool/service_smoke.dart <vm-uri>     # ext.fanny.* against a running build
+dart run tool/device_gate.dart <vm-uri>       # every Run All flow on a real build
 FANNY_GATE_ONLY=find_job flutter test test/flow_gate_test.dart
 ```

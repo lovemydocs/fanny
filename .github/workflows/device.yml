@@ -1,13 +1,21 @@
 name: Device gate
 
 # The catalog in a real browser: real clock, real frames, real renderer, real
-# network. `ci.yml` already runs the same flows under `flutter test` on every
-# pull request, in ten seconds; this covers what a fake clock cannot — the
-# filmstrip captured before a tap and the screenshot attached to a failure.
+# network. `ci.yml` runs the same flows under `flutter test` on every pull
+# request, in ten seconds; it buys that speed with a fake clock, so no frame
+# capture completes and it has to run in Fast. This run is the other half —
+# the filmstrip captured before a tap, the screenshot attached to a failure,
+# and a drag that lands because the engine actually painted a frame.
 #
-# Nightly and on demand, not per pull request: a browser run is slower and has
-# more to go wrong (chromedriver, the real API), and a one-line change should
-# not wait on either.
+# It drives the app as an app. `flutter run -d chrome` starts it, Fanny's own
+# service surface runs the flows, and `ext.fanny.report` says what happened.
+# `integration_test` plus `flutter drive` looks like the answer and is not: a
+# widget test's frames happen when the harness pumps, not when the engine
+# paints, and `finish_job` failed there — deterministically, at two pump
+# rates — while passing in the real app.
+#
+# Nightly and on demand, not per pull request: a browser run takes two minutes
+# and has more to go wrong, and a one-line change should not wait on it.
 on:
   schedule:
     # 04:17 UTC. Off the hour on purpose: every cron in the world fires at :00.
@@ -33,25 +41,48 @@ jobs:
         working-directory: example
         run: flutter pub get
 
-      - name: Start chromedriver
-        run: |
-          chromedriver --version
-          chromedriver --port=4444 &
-          # Give it a moment, then prove it answers before building anything.
-          for i in $(seq 1 10); do
-            if curl -sf http://localhost:4444/status > /dev/null; then
-              echo "chromedriver is up"
-              exit 0
-            fi
-            sleep 1
-          done
-          echo "chromedriver never answered on 4444"
-          exit 1
+      # `flutter run -d chrome` opens a window, and a runner has no screen.
+      - name: Make sure there is a display
+        run: command -v xvfb-run || (sudo apt-get update && sudo apt-get install -y xvfb)
 
-      - name: Drive the catalog in Chrome
+      - name: Start the demo in Chrome
         working-directory: example
         run: |
-          flutter drive \
-            --driver test_driver/integration_test.dart \
-            --target integration_test/flow_device_test.dart \
-            -d chrome --browser-name=chrome --driver-port=4444
+          set -euo pipefail
+          CHROME_EXECUTABLE=$(command -v google-chrome || command -v chromium)
+          export CHROME_EXECUTABLE
+          echo "chrome: $CHROME_EXECUTABLE"
+          nohup xvfb-run -a flutter run -d chrome --web-port=7357 \
+            > /tmp/flutter-run.log 2>&1 &
+          for i in $(seq 1 120); do
+            if grep -q 'Dart VM Service on' /tmp/flutter-run.log; then break; fi
+            sleep 2
+          done
+          uri=$(grep -m1 'Dart VM Service on' /tmp/flutter-run.log \
+            | grep -o 'http://127.0.0.1:[0-9]*/[^ ]*' || true)
+          if [ -z "$uri" ]; then
+            echo "::error::the app never reported a VM Service URI"
+            cat /tmp/flutter-run.log
+            exit 1
+          fi
+          echo "VM_URI=$uri" >> "$GITHUB_ENV"
+          echo "the app is up at $uri"
+
+      # The URI is printed before the app has painted; the gate waits for a
+      # screen of its own accord, so there is nothing to sleep for here.
+      - name: Run every Run All flow on the device
+        run: |
+          dart run tool/device_gate.dart "$VM_URI" \
+            --report-dir=build/device-reports
+
+      # The reports name the failed step and carry the calls each one made,
+      # which is the whole reason to look at a nightly run that went red.
+      - name: Keep the reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: device-reports
+          path: |
+            build/device-reports
+            /tmp/flutter-run.log
+          if-no-files-found: warn

@@ -1,3 +1,14 @@
+## Unreleased
+
+- `ext.fanny.report` reads the run the HUD is showing, not only the archived
+  one. A failed run keeps the HUD up on purpose, and the archive is written
+  when the HUD goes away — so the report said "nothing has run yet" about the
+  failure in front of it. Its `status` (`running`, `completed`, `error`) is
+  the signal to poll; `ping`'s `isRunning` means "the HUD is up" and stays
+  true after a failure.
+- `ext.fanny.close` takes the HUD down the way its **Close** button does, so a
+  script can start the next flow after a failed one.
+
 ## 1.5.0
 
 - `UiFlowConfig.captureFailureScreenshots`, so a failed step can report itself

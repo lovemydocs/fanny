@@ -12,6 +12,7 @@
 // copy into any host app without touching its pubspec.
 //
 //   dart run tool/service_smoke.dart <vm-service-uri> [--flow=smoke]
+//     [--report-out=run.json]
 //
 // Get the URI from `flutter run`'s "A Dart VM Service on … is available at:"
 // line. Both the http and the ws spelling work.
@@ -19,19 +20,27 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-Future<int> main(List<String> args) async {
+import 'fanny_service_client.dart';
+
+Future<void> main(List<String> args) async {
+  // A `return` from main does not set the exit code; this does.
+  exitCode = await _smoke(args);
+}
+
+Future<int> _smoke(List<String> args) async {
   final positional = args.where((a) => !a.startsWith('--')).toList();
   if (positional.isEmpty) {
     stderr.writeln(
-      'usage: dart run tool/service_smoke.dart <vm-service-uri> [--flow=id]',
+      'usage: dart run tool/service_smoke.dart <vm-service-uri> '
+      '[--flow=id] [--report-out=path]',
     );
     return 2;
   }
-  final flowId = _option(args, 'flow') ?? 'smoke';
-  final uri = _wsUri(positional.first);
+  final flowId = option(args, 'flow') ?? 'smoke';
+  final uri = wsUri(positional.first);
 
   stdout.writeln('→ $uri');
-  final client = await _ServiceClient.connect(uri);
+  final client = await ServiceClient.connect(uri);
   try {
     final isolateId = await client.mainIsolate();
     stdout.writeln('→ isolate $isolateId\n');
@@ -49,10 +58,10 @@ Future<int> main(List<String> args) async {
       try {
         final body = await client.extension(method, isolateId, params);
         if (body['ok'] != true) failures++;
-        stdout.writeln(_summary(body));
+        stdout.writeln(summary(body));
         stdout.writeln('');
         return body;
-      } on _RpcError catch (error) {
+      } on RpcError catch (error) {
         failures++;
         stdout.writeln('   RPC ${error.code}: ${error.message}\n');
         return null;
@@ -81,12 +90,31 @@ Future<int> main(List<String> args) async {
 
     final started = await call('run', {'flowId': flowId});
     if (started?['ok'] == true) {
-      final finished = await _waitForIdle(client, isolateId);
-      stdout.writeln(finished ? '   run finished\n' : '   run still going\n');
-      if (!finished) failures++;
-      await call('report', {'format': 'json', 'flowId': flowId});
+      final reached = await waitForRun(
+        client,
+        isolateId,
+        flowId: flowId,
+        budget: const Duration(seconds: 30),
+      );
+      stdout.writeln(
+        reached == null ? '   run still going\n' : '   run $reached\n',
+      );
+      if (reached != 'completed') failures++;
+      final json = await call('report', {'format': 'json', 'flowId': flowId});
       await call('report', {'format': 'junit', 'flowId': flowId});
+
+      // The report is the only answer worth keeping: it says which step
+      // failed, and the console elides it at 220 characters.
+      final out = option(args, 'report-out');
+      if (out != null && json?['report'] is String) {
+        File(out).writeAsStringSync(json!['report'] as String);
+        stdout.writeln('   written to $out\n');
+      }
     }
+
+    // A failed flow leaves its HUD up on purpose, and the recorder refuses
+    // to start while a run is open.
+    await call('close');
 
     await call('recording', {'action': 'start'});
     await call('recording', {'action': 'status'});
@@ -99,20 +127,6 @@ Future<int> main(List<String> args) async {
   } finally {
     await client.close();
   }
-}
-
-/// Polls `ping` until the run is over, up to [tries] times.
-Future<bool> _waitForIdle(
-  _ServiceClient client,
-  String isolateId, {
-  int tries = 60,
-}) async {
-  for (var i = 0; i < tries; i++) {
-    await Future<void>.delayed(const Duration(milliseconds: 500));
-    final body = await client.extension('ping', isolateId, const {});
-    if (body['isRunning'] != true) return true;
-  }
-  return false;
 }
 
 /// A key from the outline that `ui.readText` can read.
@@ -143,135 +157,4 @@ String? _readableKey(Map<String, Object?>? outline) {
     if (name != null) return name;
   }
   return null;
-}
-
-String? _option(List<String> args, String name) {
-  for (final arg in args) {
-    if (arg.startsWith('--$name=')) return arg.substring(name.length + 3);
-  }
-  return null;
-}
-
-/// `http://127.0.0.1:PORT/TOKEN=/` → `ws://127.0.0.1:PORT/TOKEN=/ws`.
-Uri _wsUri(String raw) {
-  var uri = Uri.parse(raw.trim());
-  if (uri.scheme == 'http') uri = uri.replace(scheme: 'ws');
-  if (uri.scheme == 'https') uri = uri.replace(scheme: 'wss');
-  if (!uri.path.endsWith('/ws')) {
-    final path = uri.path.endsWith('/') ? '${uri.path}ws' : '${uri.path}/ws';
-    uri = uri.replace(path: path);
-  }
-  return uri;
-}
-
-/// One line per interesting field, with long payloads cut to their size.
-String _summary(Map<String, Object?> body) {
-  final lines = <String>[];
-  for (final entry in body.entries) {
-    final value = entry.value;
-    final text = switch (value) {
-      String() when value.length > 220 => '<${value.length} chars>',
-      List() when value.length > 6 => '<${value.length} items>',
-      Map() => '<${value.length} keys>',
-      _ => jsonEncode(value),
-    };
-    lines.add('   ${entry.key}: $text');
-  }
-  return lines.join('\n');
-}
-
-/// A JSON-RPC error the VM Service returned, as opposed to one Fanny answered.
-class _RpcError implements Exception {
-  _RpcError(this.code, this.message);
-
-  final int code;
-  final String message;
-}
-
-/// The thinnest VM Service client that can call an extension.
-class _ServiceClient {
-  _ServiceClient(this._socket) {
-    _socket.listen(
-      _onMessage,
-      onDone: _onDone,
-      onError: (Object error) {
-        _failAll(_RpcError(-1, '$error'));
-      },
-    );
-  }
-
-  static Future<_ServiceClient> connect(Uri uri) async =>
-      _ServiceClient(await WebSocket.connect(uri.toString()));
-
-  final WebSocket _socket;
-  final _pending = <int, Completer<Map<String, Object?>>>{};
-  var _nextId = 1;
-
-  void _onMessage(Object? raw) {
-    final message = jsonDecode(raw! as String) as Map<String, Object?>;
-    final id = message['id'];
-    if (id == null) return; // A stream event; this client subscribes to none.
-    final completer = _pending.remove(int.parse('$id'));
-    if (completer == null) return;
-    final error = message['error'] as Map<String, Object?>?;
-    if (error != null) {
-      completer.completeError(
-        _RpcError(error['code'] as int? ?? -1, '${error['message']}'),
-      );
-      return;
-    }
-    completer.complete(message['result'] as Map<String, Object?>? ?? {});
-  }
-
-  void _onDone() => _failAll(_RpcError(-1, 'The VM Service closed.'));
-
-  void _failAll(Object error) {
-    for (final completer in _pending.values.toList()) {
-      if (!completer.isCompleted) completer.completeError(error);
-    }
-    _pending.clear();
-  }
-
-  Future<Map<String, Object?>> rpc(String method, Map<String, Object?> params) {
-    final id = _nextId++;
-    final completer = Completer<Map<String, Object?>>();
-    _pending[id] = completer;
-    _socket.add(
-      jsonEncode({
-        'jsonrpc': '2.0',
-        'id': id,
-        'method': method,
-        'params': params,
-      }),
-    );
-    return completer.future.timeout(
-      const Duration(seconds: 30),
-      onTimeout: () {
-        _pending.remove(id);
-        throw _RpcError(-2, '$method timed out after 30s.');
-      },
-    );
-  }
-
-  /// The isolate Fanny runs in: the main one, or the only one there is.
-  Future<String> mainIsolate() async {
-    final vm = await rpc('getVM', const {});
-    final isolates = (vm['isolates'] as List?) ?? const [];
-    if (isolates.isEmpty) throw _RpcError(-1, 'The VM reports no isolates.');
-    final main = isolates.cast<Map<String, Object?>>().firstWhere(
-      (isolate) => isolate['name'] == 'main',
-      orElse: () => isolates.first as Map<String, Object?>,
-    );
-    return '${main['id']}';
-  }
-
-  /// Calls `ext.fanny.<name>`. Every value goes as a string, which is what
-  /// `registerExtension` hands the handler.
-  Future<Map<String, Object?>> extension(
-    String name,
-    String isolateId,
-    Map<String, String> params,
-  ) => rpc('ext.fanny.$name', {'isolateId': isolateId, ...params});
-
-  Future<void> close() => _socket.close();
 }

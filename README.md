@@ -341,13 +341,14 @@ real-time budget, and a stub for anything that leaves the process — are in
 [Run your flows in CI](https://github.com/lovemydocs/fanny/blob/main/doc/ci-gate.md)
 with the reason each one is there.
 
-If your pipeline already has a device, the other route is the
-[service surface](https://github.com/lovemydocs/fanny/blob/main/doc/service-extensions.md):
-`ext.fanny.*` starts a flow on the running build and pulls a **JUnit** or
-Cucumber report back over the VM Service.
-
-What none of this gives you is a device: no platform channels, no real
-network, no renderer. For that, see
+A widget test's clock is fake, which is what buys the ten seconds. For the
+behaviours that need a frame the engine actually painted, run the same catalog
+on a real build: [`tool/device_gate.dart`](https://github.com/lovemydocs/fanny/blob/main/tool/device_gate.dart)
+drives it through the
+[service surface](https://github.com/lovemydocs/fanny/blob/main/doc/service-extensions.md)
+against a running app — `flutter run`, no driver process, no test target —
+and exits non-zero with the failed step named. This repo runs that nightly in
+a real browser. What neither route gives you is platform channels: see
 [what it does not do](#what-it-does-not-do).
 
 ## Documentation
@@ -381,9 +382,10 @@ count on them.
   tree; Fanny can tap *around* it, not inside it.
 - **More than one app.** No app switching, no deep-link journeys that leave
   the build and come back.
-- **A device.** The flows do gate a build under `flutter test`
-  ([in your pipeline](#in-your-pipeline)), but that is the widget tree: no
-  platform channels, no real network, no renderer. For device regression keep
+- **Platform channels.** The flows gate a build under `flutter test` and run
+  on a real one through the service surface
+  ([in your pipeline](#in-your-pipeline)), but Fanny drives the widget tree
+  either way. For permissions, biometrics or a native dialog keep
   `integration_test`, Patrol or Maestro.
 - **Layout audits outside debug.** Flutter reports overflow from inside an
   `assert`, so `ui.auditScreen` comes back `overflowCount: 0` in profile and
