@@ -18,7 +18,8 @@ registerFannyServiceExtensions(); // ext.fanny.* on the Dart VM Service
 | `ext.fanny.catalog` | — | Every flow with `hidden`, `mutates` and `excludeFromRunAll` |
 | `ext.fanny.step` | `action`, `params` | One action against the live tree, no flow and no HUD. A miss answers with the outline |
 | `ext.fanny.run` | `flowId` or `json`, `confirm` | Starts a flow (a `json` catalog is linted first) and returns; it does not block |
-| `ext.fanny.report` | `format`, `flowId` | The last run as `json`, `junit`, `failure` or `cucumber` |
+| `ext.fanny.runAll` | `only`, `confirm` | Starts the catalog the way **Run All** does, and returns; it does not block |
+| `ext.fanny.report` | `format`, `flowId` | The last run as `json`, `junit`, `failure` or `cucumber`, or the whole batch as `batch` |
 | `ext.fanny.close` | — | Takes the HUD down, the way its **Close** button does, archiving the run |
 | `ext.fanny.shot` | — | A PNG of the live frame |
 | `ext.fanny.recording` | `action` | `status`, `start`, `stop` or `latest`: drive **Record** and collect the catalog it produced |
@@ -68,7 +69,45 @@ Two things worth knowing before you wire it:
   archives a run, `report` still answers afterwards.
 - **`run` protects the flows you marked.** A flow with `mutates` or
   `excludeFromRunAll` needs `confirm=true`, so a tool cannot wipe your data
-  because a model guessed a flow id.
+  because a model guessed a flow id. `runAll` asks for the same `confirm` when
+  anything in the set `mutates`, and names those flows: behind the button
+  there is a person pressing it, and out here there is not.
+
+## Running the whole catalog
+
+`ext.fanny.runAll` starts the same set the HUD's **Run All** button offers —
+every flow that is neither `hidden` nor `excludeFromRunAll` — through the same
+launcher, so each flow starts from Home with the HUD over the app. Name a
+different set with `only=a,b,c`: those ids, in that order, including ones the
+default set leaves out.
+
+Poll it with `report` and `format=batch`, which is the one answer that
+describes the batch rather than a flow:
+
+```json
+{
+  "status": "running",
+  "total": 18, "done": 7, "passed": 6, "failed": 1,
+  "elapsedMs": 41280,
+  "flows": [
+    {"flowId": "smoke", "name": "Smoke", "status": "completed",
+     "steps": 5, "ran": 5, "summary": {"success": 5, "failed": 0, "…": 0}},
+    {"flowId": "find_job", "name": "Find job", "status": "error",
+     "steps": 13, "ran": 9, "summary": {"success": 8, "failed": 1, "…": 0},
+     "failures": [{"index": 9, "id": "boiler_above_gutters",
+                   "action": "ui.assertAbove", "outcome": "failed",
+                   "error": "TimeoutException after 0:00:15.000000: …"}]}
+  ],
+  "pending": ["theme_tour"]
+}
+```
+
+`status` is `running` until every flow has finished — **including between two
+flows**, when nothing is running and a per-flow report would read `completed`.
+Then it is `completed`, `error` if a step failed anywhere, or `stopped` if a
+stop left flows unrun. A batch takes its own HUD down when it finishes and
+hands back the summary, so `close` has nothing to do after one; it is a failed
+*single* run that leaves the HUD up.
 
 
 ## Checking it end to end

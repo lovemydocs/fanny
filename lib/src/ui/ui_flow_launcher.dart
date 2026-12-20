@@ -37,6 +37,10 @@ class UiFlowLauncher {
   static bool _isRecording = false;
   static bool _returnedToFanny = false;
   static bool _batchStopRequested = false;
+  static bool _isBatchActive = false;
+  static List<FlowDefinition> _batchFlows = const [];
+  static final Map<String, FlowRunnerState> _batchStates = {};
+  static Stopwatch? _batchWatch;
 
   /// Drives HUD content without remove+reinsert of the OverlayEntry.
   static final ValueNotifier<_HudSession?> _hudSession =
@@ -63,6 +67,30 @@ class UiFlowLauncher {
 
   /// True while the in-app gesture recorder chip is up.
   static bool get isRecording => _isRecording;
+
+  /// True while a Run All batch is under way.
+  ///
+  /// [isActive] is "the HUD is up", which a finished batch keeps true until
+  /// someone dismisses it. This is the one that answers "is there more to
+  /// come".
+  static bool get isBatchActive => _isBatchActive;
+
+  /// The flows the batch under way — or the last one — was started with, in
+  /// the order it runs them.
+  ///
+  /// A caller outside the app has no other way to tell a batch that has
+  /// finished three of eighteen flows from one that is done: between two
+  /// flows nothing is running, and [FlowRunArchive] is not written until the
+  /// batch returns. With this and [batchStates], `ext.fanny.report` can say
+  /// `done: 3 of 18` while it happens.
+  static List<FlowDefinition> get batchFlows => List.unmodifiable(_batchFlows);
+
+  /// The flows of this batch that have finished, by id.
+  static Map<String, FlowRunnerState> get batchStates =>
+      Map.unmodifiable(_batchStates);
+
+  /// How long the batch has been running, or ran for.
+  static Duration? get batchElapsed => _batchWatch?.elapsed;
 
   /// Notice shown once after [copyScreenOutline] reopens Fanny.
   static String? pendingScreenNotice;
@@ -151,6 +179,7 @@ class UiFlowLauncher {
 
     _isActive = true;
     _returnedToFanny = false;
+    _clearBatch();
     FlowRunArchive.clear();
     final cubit = FlowRunnerCubit();
     _cubit = cubit;
@@ -238,6 +267,9 @@ class UiFlowLauncher {
     _isActive = true;
     _returnedToFanny = false;
     _batchStopRequested = false;
+    _clearBatch();
+    _isBatchActive = true;
+    _batchFlows = List.unmodifiable(flows);
     FlowRunArchive.clear();
     final cubit = FlowRunnerCubit();
     _cubit = cubit;
@@ -253,10 +285,11 @@ class UiFlowLauncher {
       return ctx.mounted ? ctx : null;
     };
 
-    final batchStates = <String, FlowRunnerState>{};
+    final batchStates = _batchStates;
     final batchIssues = <UiBatchIssue>[];
     var passed = 0;
     final watch = Stopwatch()..start();
+    _batchWatch = watch;
 
     try {
       await _leaveShell(hostContext);
@@ -306,6 +339,7 @@ class UiFlowLauncher {
       rethrow;
     } finally {
       watch.stop();
+      _isBatchActive = false;
       UiDriver.onHighlight = null;
       UiDriver.onHighlightDone = null;
       UiDriver.isStopRequested = null;
@@ -830,7 +864,18 @@ class UiFlowLauncher {
     _cubit?.close();
     _cubit = null;
     _isActive = false;
+    _isBatchActive = false;
     _batchStopRequested = false;
+  }
+
+  /// Forgets the last batch, so progress never describes the run before this
+  /// one. [dispose] deliberately leaves it: the HUD comes down before a
+  /// caller outside the app has read the result.
+  static void _clearBatch() {
+    _isBatchActive = false;
+    _batchFlows = const [];
+    _batchStates.clear();
+    _batchWatch = null;
   }
 }
 

@@ -13,6 +13,7 @@ import 'package:fanny/src/engine/flow_handler_registry.dart';
 import 'package:fanny/src/engine/flow_recorder.dart';
 import 'package:fanny/src/engine/ui_driver.dart';
 import 'package:fanny/src/models/flow_definition.dart';
+import 'package:fanny/src/ui/flow_batch_report.dart';
 import 'package:fanny/src/ui/flow_cucumber_report.dart';
 import 'package:fanny/src/ui/flow_failure_report.dart';
 import 'package:fanny/src/ui/flow_junit_report.dart';
@@ -55,6 +56,7 @@ abstract final class FannyService {
     'catalog',
     'step',
     'run',
+    'runAll',
     'report',
     'close',
     'shot',
@@ -92,6 +94,7 @@ abstract final class FannyService {
         'catalog' => await _catalog(),
         'step' => await _step(params),
         'run' => await _run(params),
+        'runAll' => await _runAll(params),
         'report' => _report(params),
         'close' => _close(),
         'shot' => await _shot(),
@@ -332,6 +335,121 @@ abstract final class FannyService {
     }
   }
 
+  /// Runs the catalog the way the HUD's **Run All** button does, then
+  /// returns.
+  ///
+  /// Same set the button offers — every flow that is neither `hidden` nor
+  /// `excludeFromRunAll` — and the same launcher, so each flow starts from
+  /// Home with the HUD over the app. `only=a,b,c` runs those ids instead, in
+  /// that order, including ones the default set leaves out: a caller that
+  /// names a flow has already decided.
+  ///
+  /// Like [_run] it does not wait: a batch is minutes, not seconds. Poll
+  /// `report` with `format=batch`, which says how many flows are done and
+  /// what has failed so far, and stays `running` between two flows —
+  /// `ping.isRunning` cannot, and a per-flow report flips to `completed` once
+  /// per flow.
+  static Future<Map<String, Object?>> _runAll(
+    Map<String, String> params,
+  ) async {
+    if (UiFlowLauncher.isActive) {
+      return _fail(
+        'A flow is already running. Wait for the batch report to leave '
+        'status=running, then ${prefix}close.',
+      );
+    }
+    if (UiFlowLauncher.isRecording) {
+      return _fail('Fanny is recording. Stop the recording first.');
+    }
+
+    await _ensureCatalog();
+    if (FlowCatalog.all.isEmpty) {
+      return _fail('The flow catalog is empty, so there is nothing to run.');
+    }
+
+    final only = (params['only'] ?? '')
+        .split(',')
+        .map((id) => id.trim())
+        .where((id) => id.isNotEmpty)
+        .toList();
+
+    final List<FlowDefinition> flows;
+    if (only.isEmpty) {
+      flows = [
+        for (final flow in FlowCatalog.all)
+          if (!flow.hidden && !flow.excludeFromRunAll) flow,
+      ];
+      if (flows.isEmpty) {
+        return _fail(
+          'Every flow in the catalog is hidden or excludeFromRunAll. Name the '
+          'ones to run with only=a,b,c.',
+        );
+      }
+    } else {
+      final resolved = <FlowDefinition>[];
+      final missing = <String>[];
+      for (final id in only) {
+        final flow = FlowCatalog.byId(id);
+        if (flow == null) {
+          missing.add(id);
+        } else {
+          resolved.add(flow);
+        }
+      }
+      if (missing.isNotEmpty) {
+        final known = FlowCatalog.all.map((f) => f.id).toList()..sort();
+        return _fail(
+          'No flow ${missing.map((id) => '"$id"').join(', ')}. '
+          'Loaded: ${known.join(', ')}.',
+        );
+      }
+      flows = resolved;
+    }
+
+    // Run All behind the button has a person pressing it. Out here it does
+    // not, so a flow that says it changes state a person cares about needs
+    // the same confirm `run` asks for.
+    final mutating = [
+      for (final flow in flows)
+        if (flow.mutates) flow.id,
+    ];
+    if (mutating.isNotEmpty && params['confirm'] != 'true') {
+      return _fail(
+        'This set includes flows marked mutates: ${mutating.join(', ')}. They '
+        'change state a person may care about. Pass confirm=true to run them, '
+        'or name a set with only=a,b,c.',
+      );
+    }
+
+    final context = _overlayContext();
+    if (context == null) {
+      return _fail(
+        'No Overlay in the widget tree yet. Open the app past its first '
+        'frame and try again.',
+      );
+    }
+
+    // The lint sees the await above and cannot see that the context comes
+    // from after it: _overlayContext walks the live tree on every call.
+    // ignore: use_build_context_synchronously
+    final launched = UiFlowLauncher.launchBatch(context: context, flows: flows);
+    final failure = await _startFailure(
+      launched,
+      () => UiFlowLauncher.isActive,
+    );
+    if (failure != null) {
+      return _fail('The batch did not start: $failure');
+    }
+    return {
+      'ok': true,
+      'started': true,
+      'count': flows.length,
+      'flowIds': [for (final flow in flows) flow.id],
+      'steps': flows.fold<int>(0, (total, flow) => total + flow.steps.length),
+      'collectWith': '${prefix}report format=batch',
+    };
+  }
+
   /// A flow from `flowId`, or from a `json` catalog the caller passes in.
   ///
   /// A pasted catalog goes through the same parse and lint as the HUD's
@@ -399,14 +517,20 @@ abstract final class FannyService {
   /// the HUD up — so a caller out here reads the live run when there is one.
   /// Its `status` is `running` until the flow reaches `completed` or `error`,
   /// which is how a script knows the run is over without watching the screen.
+  ///
+  /// `format=batch` reports the whole `runAll` instead of one flow, and is
+  /// the one to poll: it is readable while the batch runs and stays
+  /// `running` between two flows.
   static Map<String, Object?> _report(Map<String, String> params) {
+    final format = (params['format'] ?? 'json').trim().toLowerCase();
+    if (format == 'batch') return _batchReport();
+
     final runs = FlowRunArchive.isEmpty
         ? _liveRuns()
         : FlowRunArchive.runsByFlow;
     if (runs.isEmpty) {
       return _fail('Nothing has run yet in this session.');
     }
-    final format = (params['format'] ?? 'json').trim().toLowerCase();
     final flowId = params['flowId']?.trim();
 
     MapEntry<FlowDefinition, dynamic>? entry;
@@ -436,7 +560,8 @@ abstract final class FannyService {
       ),
       'json' || 'junit' || 'failure' => null,
       _ => throw ArgumentError(
-        'Unknown format "$format". Use json, junit, failure or cucumber.',
+        'Unknown format "$format". Use json, junit, failure, cucumber or '
+        'batch.',
       ),
     };
 
@@ -444,7 +569,7 @@ abstract final class FannyService {
       if (entry == null) {
         return _fail(
           'The archive holds ${runs.length} runs. Pass a flowId, or ask for '
-          'format=cucumber, which covers the batch.',
+          'format=batch or format=cucumber, which cover the batch.',
         );
       }
       return _fail('That run has no $format report.');
@@ -457,6 +582,63 @@ abstract final class FannyService {
       'report': body,
     };
   }
+
+  /// How far the batch is, and what has failed so far.
+  ///
+  /// Answers the same shape whether the batch is under way, finished, or was
+  /// a single `run` — a script polls one method and reads `status`.
+  static Map<String, Object?> _batchReport() {
+    final flows = UiFlowLauncher.batchFlows;
+    // The launcher keeps the last batch's progress until the next launch, so
+    // that a caller can still read a batch whose HUD is gone. It must not
+    // outlive the archive being cleared, which is the host saying "forget the
+    // runs" — hence the live checks, which also cover the moment between the
+    // last flow finishing and the batch being archived.
+    final hasBatch =
+        flows.isNotEmpty &&
+        (UiFlowLauncher.isBatchActive ||
+            !FlowRunArchive.isEmpty ||
+            _liveRuns().isNotEmpty);
+    final runs = hasBatch ? _batchRuns(flows) : _singleRun();
+    if (runs.isEmpty) {
+      return _fail('Nothing has run yet in this session.');
+    }
+    return {
+      'ok': true,
+      'format': 'batch',
+      'isBatch': hasBatch,
+      'report': FlowBatchReport.forBatch(
+        runs,
+        running: UiFlowLauncher.isBatchActive,
+        pending: hasBatch ? [for (final flow in flows) flow.id] : const [],
+        total: hasBatch ? flows.length : runs.length,
+        elapsed: UiFlowLauncher.batchElapsed ?? FlowRunArchive.batchElapsed,
+      ),
+    };
+  }
+
+  /// The batch's finished flows, in run order, plus the one on screen.
+  ///
+  /// The flow under way is not in [UiFlowLauncher.batchStates] until it ends,
+  /// and that is exactly the row a poller wants.
+  static Map<FlowDefinition, FlowRunnerState> _batchRuns(
+    List<FlowDefinition> flows,
+  ) {
+    final states = UiFlowLauncher.batchStates;
+    final runs = <FlowDefinition, FlowRunnerState>{};
+    for (final flow in flows) {
+      final state = states[flow.id];
+      if (state != null) runs[flow] = state;
+    }
+    for (final entry in _liveRuns().entries) {
+      runs.putIfAbsent(entry.key, () => entry.value);
+    }
+    return runs;
+  }
+
+  /// A lone `run`, live or archived, so `format=batch` answers for it too.
+  static Map<FlowDefinition, FlowRunnerState> _singleRun() =>
+      FlowRunArchive.isEmpty ? _liveRuns() : FlowRunArchive.runsByFlow;
 
   /// Takes the HUD down, the way its **Close** button does.
   ///

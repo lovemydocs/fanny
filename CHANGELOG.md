@@ -1,41 +1,26 @@
 ## Unreleased
 
-- `dart run fanny:fanny_gate --install` writes the widget test that makes
-  your flows fail the build. The gate needed no new API, but it did need five
-  things a widget test gets wrong by default — frame capture under a fake
-  clock, asset I/O inside a test body, a budget measured on the real clock —
-  and every host was deriving them from the docs or finding them the slow
-  way. The file it writes is yours to edit, and the example ships the
-  generator's own output, which CI compiles and runs.
-
-- `ext.fanny.report` reads the run the HUD is showing, not only the archived
-  one. A failed run keeps the HUD up on purpose, and the archive is written
-  when the HUD goes away — so the report said "nothing has run yet" about the
-  failure in front of it. Its `status` (`running`, `completed`, `error`) is
-  the signal to poll; `ping`'s `isRunning` means "the HUD is up" and stays
-  true after a failure.
-- `ext.fanny.close` takes the HUD down the way its **Close** button does, so a
-  script can start the next flow after a failed one.
+- **Run the whole catalog from outside the app.** `ext.fanny.runAll` starts
+  the same set the HUD's **Run All** button runs, or the ids you name with
+  `only=a,b,c`, and `ext.fanny.report` with `format=batch` says how far in it
+  is and what has failed so far — while it runs.
+- **One command writes your CI gate.** `dart run fanny:fanny_gate --install`
+  writes the widget test that makes your flows fail the build, into your own
+  `test/` folder, with the five things a widget test gets wrong by default
+  already handled.
 - **A flow says where it came from.** Flows the host handed over through
-  `FannyAssets.extraCatalog` carry a chip in the list instead of one more grey
-  word, and opening any flow names its origin under the title: the asset file
-  it was read from, or the host's label. Name that label with
-  `FannyAssets.extraCatalogLabel` — `Remote` for a catalog fetched from a URL,
-  `Host` by default. Flows from both sources run together in one catalog, as
-  they always have; now you can tell which is which.
-- `fanny_lint --served <dir>` lints catalogs you host next to the ones you
-  bundle, in one run, so a served flow can `ui.runFlow` a bundled fragment
-  without the linter calling it unknown — and those directories are not
-  expected under `flutter: assets:`.
-- The skills ship corrected: **fanny-migrate** told people Fanny had no CI
-  gate and to say so rather than convert — it has had one since 1.5.0, and
-  the honest trade is the native half, not the gate. **fanny-flow** now knows
-  `close` and that a run's status comes from the report, not from `ping`;
-  **fanny-setup** points at the gate and at hosted catalogs.
-- New section:
+  `FannyAssets.extraCatalog` carry a chip in the list, and opening a flow
+  names its origin under the title. Name the chip with
+  `FannyAssets.extraCatalogLabel` — `Remote` for a catalog fetched from a URL.
+- **Collect a run that failed.** `ext.fanny.report` reads the run the HUD is
+  showing, so a script can pull the failure in front of it; poll its `status`,
+  then `ext.fanny.close` to take the HUD down and start the next flow.
+- `fanny_lint --served <dir>` lints the catalogs you host next to the ones you
+  bundle, in one run.
+- New docs:
   [Flows from a URL](https://github.com/lovemydocs/fanny/blob/main/doc/host-hooks.md#flows-from-a-url),
-  with a catalog this repo hosts on GitHub and a `--dart-define` that points
-  the demo at it.
+  with a catalog this repo hosts on GitHub; the skills know the gate, hosted
+  catalogs and `close`.
 
 ## 1.5.0
 
