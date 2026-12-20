@@ -1,4 +1,5 @@
 import 'package:fanny/src/engine/fanny_actions.dart';
+import 'package:fanny/src/engine/flow_token_resolver.dart';
 
 // Static checks for Fanny flow catalogs.
 //
@@ -468,7 +469,10 @@ abstract final class FlowCatalogLint {
 
     for (final step in flow.steps) {
       // $params comes from the caller and is substituted at expansion.
-      for (final name in _referencesIn(step.substitutable, r'$params')) {
+      for (final name in _referencesIn(
+        step.substitutable,
+        FlowTokenKind.params,
+      )) {
         if (!callParams.containsKey(name)) {
           add(
             'unknown-param',
@@ -480,21 +484,18 @@ abstract final class FlowCatalogLint {
         }
       }
 
-      // A require path is a token. The evaluator resolves $vars and $steps
-      // and nothing else, so a plain path used to be compared as its own
-      // text: `{"path": "status", "contains": "s"}` passed because the word
+      // A require path is one token and nothing else. Anything else
+      // resolves to null, so the rule fails on a value it never read — and
+      // before Fanny 1.6 it was compared as its own text, which is worse:
+      // `{"path": "status", "contains": "s"}` passed because the word
       // "status" contains an "s".
       for (final path in step.requirePaths) {
-        if (path.startsWith(r'$vars.') ||
-            path.startsWith(r'$steps[') ||
-            path.startsWith(r'$params.')) {
-          continue;
-        }
+        if (FlowTokenResolver.isWholeToken(path)) continue;
         add(
           'require-path-token',
           FlowLintSeverity.error,
-          '"require" resolves \$vars and \$steps paths only, so "$path" '
-              'would be compared as the literal text "$path". Write '
+          '"require" takes one token and nothing else, so "$path" resolves '
+              'to nothing and the rule fails on a value it never read. Write '
               '"\$vars.$path" when an earlier step extracts it — "expect" is '
               'the one that takes a plain path into this step\'s result.',
           step.id,
@@ -502,7 +503,7 @@ abstract final class FlowCatalogLint {
       }
 
       // $vars must already be extracted by an earlier step.
-      for (final name in _referencesIn(step.interpolated, r'$vars')) {
+      for (final name in _referencesIn(step.interpolated, FlowTokenKind.vars)) {
         if (!definedVars.contains(name)) {
           add(
             'unknown-var',
@@ -570,19 +571,24 @@ abstract final class FlowCatalogLint {
     }
   }
 
-  /// Names referenced as `$prefix.name` anywhere in [values].
+  /// Names of [kind] referenced anywhere in [values].
   ///
-  /// `$vars.a.b` is one literal key, not a path: the interpolator looks up
-  /// `context.vars['a.b']`, so the whole tail is the name.
-  static Set<String> _referencesIn(List<Object?> values, String prefix) {
+  /// Reads the runtime's own grammar ([FlowTokenResolver.pattern]), so a
+  /// token inside a longer string counts — `"user-$vars.id@example.com"`
+  /// reads `id` — and only the first segment of a path is a name: in
+  /// `$vars.user.name` the step reads the extract key `user` and walks
+  /// `.name` inside it.
+  static Set<String> _referencesIn(List<Object?> values, FlowTokenKind kind) {
     final names = <String>{};
     void visit(Object? value) {
       if (value is Map) {
         value.values.forEach(visit);
       } else if (value is List) {
         value.forEach(visit);
-      } else if (value is String && value.startsWith('$prefix.')) {
-        names.add(value.substring(prefix.length + 1));
+      } else if (value is String) {
+        for (final token in FlowTokenResolver.tokensIn(value)) {
+          if (token.kind == kind) names.add(token.name);
+        }
       }
     }
 

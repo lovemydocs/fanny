@@ -57,7 +57,8 @@ Rules:
    ui.confirm / ui.ask need message; store ui.ask with extract on value.
    ui.assertAbove needs key and thanKey.
 6. Dates: $today, $today+2d, $today-1d.day. A value from an earlier
-   step: extract then $vars.name.
+   step: extract then $vars.name, which also works inside a longer
+   string ("Note for $vars.name") and reads into it ($vars.user.name).
 7. require runs before the action. expect checks the result (including
    curl / curlCommands from FlowTraffic). Fields: path, equals,
    notEmpty, min, contains, message. when may use platform (ios,
@@ -144,7 +145,8 @@ Rules:
    ui.confirm / ui.ask need message; store ui.ask with extract on value.
    ui.assertAbove needs key and thanKey.
 6. Dates: $today, $today+2d, $today-1d.day. A value from an earlier
-   step: extract then $vars.name.
+   step: extract then $vars.name, which also works inside a longer
+   string ("Note for $vars.name") and reads into it ($vars.user.name).
 7. require runs before the action. expect checks the result (including
    curl / curlCommands from FlowTraffic). Fields: path, equals,
    notEmpty, min, contains, message. when may use platform (ios,

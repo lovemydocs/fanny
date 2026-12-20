@@ -154,6 +154,58 @@ void main() {
     );
 
     runnerTest(
+      'a token resolves inside a longer string and keeps its type alone',
+      setUp: () {
+        FlowHandlerRegistry.instance.register(
+          'test.first',
+          (_) async => {
+            'value': {'name': 'Ada', 'visits': 3},
+          },
+        );
+        FlowHandlerRegistry.instance.register(
+          'test.second',
+          (params) async => {'seen': params},
+        );
+      },
+      act: (c) async => c.runFlow(
+        const FlowDefinition(
+          id: 'tokens',
+          name: 'Tokens',
+          steps: [
+            FlowStep(
+              id: 'make',
+              name: 'Make',
+              action: 'test.first',
+              params: {},
+              extract: {'user': 'value'},
+            ),
+            FlowStep(
+              id: 'use',
+              name: 'Use',
+              action: 'test.second',
+              params: {
+                'greeting': r'Hi $vars.user.name',
+                'visits': r'$vars.user.visits',
+              },
+            ),
+          ],
+        ),
+      ),
+      verify: (c) {
+        final state = c.state as FlowRunnerStateFlowCompleted;
+        final seen =
+            state.completedSteps.last.rawResult['seen']
+                as Map<String, dynamic>;
+        expect(seen['greeting'], 'Hi Ada');
+        expect(
+          seen['visits'],
+          3,
+          reason: 'a lone token keeps the value, a sentence stringifies it',
+        );
+      },
+    );
+
+    runnerTest(
       'resetFlow emits idle',
       setUp: () {
         FlowHandlerRegistry.instance.register(

@@ -145,5 +145,35 @@ void main() {
 
       expect(failure, isNull);
     });
+
+    test('a nested token path reads inside an extracted Map', () {
+      final context = FlowExecutionContext()
+        ..addResult(
+          const StepResult(
+            rawResult: {},
+            extracted: {
+              'page': {
+                'items': [
+                  {'id': 'a'},
+                ],
+              },
+            },
+          ),
+        );
+
+      expect(
+        FlowPreconditionEvaluator.evaluate([
+          const FlowStepRequire(path: r'$vars.page.items[0].id', equals: 'a'),
+        ], context),
+        isNull,
+      );
+      expect(
+        FlowPreconditionEvaluator.evaluate([
+          const FlowStepRequire(path: r'$vars.page.items[9].id', notEmpty: true),
+        ], context),
+        isNotNull,
+        reason: 'an index past the end is a condition, not a crash',
+      );
+    });
   });
 }

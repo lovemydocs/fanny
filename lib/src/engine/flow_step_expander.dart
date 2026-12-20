@@ -1,16 +1,17 @@
 import 'package:fanny/src/engine/fanny_actions.dart';
 import 'package:fanny/src/engine/flow_catalog.dart';
+import 'package:fanny/src/engine/flow_token_resolver.dart';
 import 'package:fanny/src/models/flow_definition.dart';
 
 /// Replaces `ui.runFlow` steps with the child flow's steps.
 abstract final class FlowStepExpander {
   static const maxDepth = fannyMaxRunFlowDepth;
   static const runFlowAction = 'ui.runFlow';
-  static final _paramsPattern = RegExp(r'^\$params\.(.+)$');
 
   /// Returns [flow] with every `ui.runFlow` inlined.
   ///
-  /// Throws [StateError] for unknown ids, cycles, or depth > [maxDepth].
+  /// Throws [StateError] for unknown ids, cycles, or depth > [maxDepth], and
+  /// [InterpolationException] for a `$params` the caller never passed.
   static FlowDefinition expand(FlowDefinition flow) {
     final steps = _expandSteps(flow.steps, depth: 0, stack: {flow.id});
     return flow.copyWith(steps: steps);
@@ -96,149 +97,45 @@ abstract final class FlowStepExpander {
     Map<String, dynamic> callParams, {
     required String parentStepId,
   }) {
+    final scope = FlowTokenScope.params(
+      callParams,
+      where: 'ui.runFlow "$parentStepId"',
+    );
+    FlowStepRequire resolveRule(FlowStepRequire rule) => rule.copyWith(
+      path: FlowTokenResolver.resolveText(rule.path, scope),
+      equals: FlowTokenResolver.resolve(rule.equals, scope),
+      contains: rule.contains == null
+          ? null
+          : FlowTokenResolver.resolveText(rule.contains!, scope),
+      message: rule.message == null
+          ? null
+          : FlowTokenResolver.resolveText(rule.message!, scope),
+    );
+
     return step.copyWith(
-      params: _resolveMap(step.params, callParams, parentStepId: parentStepId),
-      require: step.require
-          .map(
-            (rule) => rule.copyWith(
-              path: _resolveString(
-                rule.path,
-                callParams,
-                parentStepId: parentStepId,
-              ),
-              equals: _resolveValue(
-                rule.equals,
-                callParams,
-                parentStepId: parentStepId,
-              ),
-              contains: rule.contains == null
-                  ? null
-                  : _resolveString(
-                      rule.contains!,
-                      callParams,
-                      parentStepId: parentStepId,
-                    ),
-              message: rule.message == null
-                  ? null
-                  : _resolveString(
-                      rule.message!,
-                      callParams,
-                      parentStepId: parentStepId,
-                    ),
-            ),
-          )
-          .toList(),
-      expect: step.expect
-          .map(
-            (rule) => rule.copyWith(
-              path: _resolveString(
-                rule.path,
-                callParams,
-                parentStepId: parentStepId,
-              ),
-              equals: _resolveValue(
-                rule.equals,
-                callParams,
-                parentStepId: parentStepId,
-              ),
-              contains: rule.contains == null
-                  ? null
-                  : _resolveString(
-                      rule.contains!,
-                      callParams,
-                      parentStepId: parentStepId,
-                    ),
-              message: rule.message == null
-                  ? null
-                  : _resolveString(
-                      rule.message!,
-                      callParams,
-                      parentStepId: parentStepId,
-                    ),
-            ),
-          )
-          .toList(),
+      params: _resolveMap(step.params, scope),
+      require: step.require.map(resolveRule).toList(),
+      expect: step.expect.map(resolveRule).toList(),
       when: step.when?.copyWith(
         visible: step.when!.visible == null
             ? null
-            : _resolveMap(
-                step.when!.visible!,
-                callParams,
-                parentStepId: parentStepId,
-              ),
+            : _resolveMap(step.when!.visible!, scope),
         notVisible: step.when!.notVisible == null
             ? null
-            : _resolveMap(
-                step.when!.notVisible!,
-                callParams,
-                parentStepId: parentStepId,
-              ),
+            : _resolveMap(step.when!.notVisible!, scope),
       ),
       repeat: step.repeat?.copyWith(
         whileVisible: step.repeat!.whileVisible == null
             ? null
-            : _resolveMap(
-                step.repeat!.whileVisible!,
-                callParams,
-                parentStepId: parentStepId,
-              ),
+            : _resolveMap(step.repeat!.whileVisible!, scope),
       ),
     );
   }
 
   static Map<String, dynamic> _resolveMap(
     Map<String, dynamic> map,
-    Map<String, dynamic> callParams, {
-    required String parentStepId,
-  }) {
-    return map.map(
-      (key, value) => MapEntry(
-        key,
-        _resolveValue(value, callParams, parentStepId: parentStepId),
-      ),
-    );
-  }
-
-  static dynamic _resolveValue(
-    dynamic value,
-    Map<String, dynamic> callParams, {
-    required String parentStepId,
-  }) {
-    if (value is String) {
-      return _resolveString(value, callParams, parentStepId: parentStepId);
-    }
-    if (value is Map) {
-      return _resolveMap(
-        Map<String, dynamic>.from(value),
-        callParams,
-        parentStepId: parentStepId,
-      );
-    }
-    if (value is List) {
-      return value
-          .map(
-            (item) =>
-                _resolveValue(item, callParams, parentStepId: parentStepId),
-          )
-          .toList();
-    }
-    return value;
-  }
-
-  static String _resolveString(
-    String value,
-    Map<String, dynamic> callParams, {
-    required String parentStepId,
-  }) {
-    final match = _paramsPattern.firstMatch(value);
-    if (match == null) return value;
-    final key = match.group(1)!;
-    if (!callParams.containsKey(key)) {
-      throw StateError(
-        'ui.runFlow "$parentStepId" missing params.$key '
-        '(available: ${callParams.keys.join(', ')})',
-      );
-    }
-    return '${callParams[key]}';
-  }
+    FlowTokenScope scope,
+  ) => map.map(
+    (key, value) => MapEntry(key, FlowTokenResolver.resolve(value, scope)),
+  );
 }

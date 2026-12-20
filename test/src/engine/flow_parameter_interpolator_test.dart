@@ -124,6 +124,31 @@ void main() {
       expect(result['text'], 'Room 1');
     });
 
+    test(r'a $vars inside a longer string is substituted', () {
+      ctx.addResult(
+        const StepResult(rawResult: {}, extracted: {'spaceName': 'Desk A'}),
+      );
+      final result = FlowParameterInterpolator.interpolate({
+        'text': r'Booked $vars.spaceName for you',
+      }, ctx);
+      expect(result['text'], 'Booked Desk A for you');
+    });
+
+    test('an error names the step it came from', () {
+      expect(
+        () => FlowParameterInterpolator.interpolate({
+          'text': r'$vars.spaceName',
+        }, ctx, where: 'step "book"'),
+        throwsA(
+          isA<InterpolationException>().having(
+            (e) => e.message,
+            'message',
+            contains('step "book"'),
+          ),
+        ),
+      );
+    });
+
     test('\$vars throws when field was never extracted', () {
       final params = <String, dynamic>{'text': r'$vars.spaceName'};
       expect(

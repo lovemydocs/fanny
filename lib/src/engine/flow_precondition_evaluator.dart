@@ -1,4 +1,6 @@
 import 'package:fanny/src/engine/flow_execution_context.dart';
+import 'package:fanny/src/engine/flow_parameter_interpolator.dart';
+import 'package:fanny/src/engine/flow_token_resolver.dart';
 import 'package:fanny/src/models/flow_definition.dart';
 
 class FlowPreconditionFailure {
@@ -10,9 +12,6 @@ class FlowPreconditionFailure {
 
 class FlowPreconditionEvaluator {
   FlowPreconditionEvaluator._();
-
-  static final _stepsPattern = RegExp(r'^\$steps\[(\d+)\]\.(.+)$');
-  static final _varsPattern = RegExp(r'^\$vars\.(.+)$');
 
   /// Evaluates `require` rules against previous step extracted values.
   static FlowPreconditionFailure? evaluate(
@@ -103,31 +102,18 @@ class FlowPreconditionEvaluator {
 
   /// Resolves a `require` path, which is a token and nothing else.
   ///
-  /// A path that is neither `$vars.x` nor `$steps[N].y` resolves to null, so
-  /// the rule fails and says so. It used to resolve to *the path itself*,
-  /// which is worse than wrong: `{"path": "status", "contains": "s"}` passed
-  /// because the word "status" contains an "s". The `require-path-token`
-  /// lint rule catches it before a run; this is what happens to a catalog
-  /// that was never linted.
+  /// A path that is not a token resolves to null, so the rule fails and says
+  /// so. It used to resolve to *the path itself*, which is worse than wrong:
+  /// `{"path": "status", "contains": "s"}` passed because the word "status"
+  /// contains an "s". The `require-path-token` lint rule catches it before a
+  /// run; this is what happens to a catalog that was never linted.
   static dynamic _resolveFromContext(
     String path,
     FlowExecutionContext context,
-  ) {
-    final varsMatch = _varsPattern.firstMatch(path);
-    if (varsMatch != null) {
-      return context.vars[varsMatch.group(1)!];
-    }
-
-    final match = _stepsPattern.firstMatch(path);
-    if (match == null) return null;
-
-    final stepIndex = int.parse(match.group(1)!);
-    final fieldPath = match.group(2)!;
-    if (stepIndex < 0 || stepIndex >= context.steps.length) {
-      return null;
-    }
-    return context.steps[stepIndex].extracted[fieldPath];
-  }
+  ) => FlowTokenResolver.resolveToken(
+    path,
+    FlowParameterInterpolator.scopeFor(context),
+  );
 
   static bool _isPresent(dynamic value) {
     if (value == null) return false;

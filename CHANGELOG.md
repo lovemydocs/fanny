@@ -1,10 +1,20 @@
 ## Unreleased
 
-- **New lint rule `require-path-token`.** A `require` path has to be
-  `$vars.x` or `$steps[N].y`; a plain path was compared as its own text, so
-  `{"path": "status", "contains": "s"}` passed for the wrong reason. The
-  linter now says so, and at run time such a rule fails instead of passing.
-  (`expect` is the one that takes a plain path into the step's result.)
+- **One `$token` syntax, everywhere.** A token resolves wherever it is
+  written, not only when it is the whole value: `"user-$vars.id@example.com"`
+  and `"Due $today.day"` used to stay literal text. A path now reads inside
+  the value — `$vars.user.name`, `$steps[0].items[2].id` — and a string that
+  is one token keeps the value's type, so a lone `$params.count` reaches a
+  handler as a number where it used to arrive as `"3"`. Those last two are
+  what to check if a flow leaned on the old behaviour. A token nothing wrote
+  now fails naming the token, the step it was written in, and what *is*
+  available.
+- **New lint rule `require-path-token`.** A `require` path has to be one
+  whole token, `$vars.x` or `$steps[N].y`; a plain path was compared as its
+  own text, so `{"path": "status", "contains": "s"}` passed for the wrong
+  reason. The linter now says so, and at run time such a rule fails instead
+  of passing. (`expect` is the one that takes a plain path into the step's
+  result.)
 - **One Fanny, everywhere.** Fanny's own chrome is fixed: the same light
   panel, HUD and dialog in every app it is opened in. **Removed:**
   `FannyTheme` (use `FannyPalette`), its fifteen color overrides and

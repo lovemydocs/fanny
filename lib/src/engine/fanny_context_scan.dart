@@ -12,6 +12,8 @@ library;
 
 import 'dart:convert';
 
+import 'package:fanny/src/engine/flow_token_resolver.dart';
+
 /// How usable a `ValueKey` is as a finder.
 enum FannyKeyKind {
   /// A plain string literal. A step can name it.
@@ -277,7 +279,6 @@ abstract final class FannyContextScan {
     r"""FannyAssets\.prefixes\.add\(\s*'([^']+)'""",
   );
   static final _returnKey = RegExp(r"""'([A-Za-z_][A-Za-z0-9_]*)'\s*:""");
-  static final _paramRef = RegExp(r'\$params\.([A-Za-z_][A-Za-z0-9_]*)');
 
   /// Scans [sources] (path to Dart source) and [catalogs] (path to flow JSON).
   ///
@@ -488,8 +489,8 @@ abstract final class FannyContextScan {
   static void _collectParams(Object? node, Set<String> into) {
     switch (node) {
       case String():
-        for (final match in _paramRef.allMatches(node)) {
-          into.add(match.group(1)!);
+        for (final token in FlowTokenResolver.tokensIn(node)) {
+          if (token.kind == FlowTokenKind.params) into.add(token.name);
         }
       case List():
         for (final item in node) {

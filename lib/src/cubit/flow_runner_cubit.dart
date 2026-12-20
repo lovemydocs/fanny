@@ -385,6 +385,7 @@ class FlowRunnerCubit extends ChangeNotifier {
       resolvedParams = FlowParameterInterpolator.interpolate(
         step.params,
         context,
+        where: 'step "${step.id}"',
       );
       FlowTraffic.capture.start();
       capturing = true;
@@ -571,7 +572,11 @@ class FlowRunnerCubit extends ChangeNotifier {
 
     final finderRaw = hasVisible ? gate.visible! : gate.notVisible!;
     final finder = Map<String, dynamic>.from(
-      FlowParameterInterpolator.interpolate(finderRaw, context),
+      FlowParameterInterpolator.interpolate(
+        finderRaw,
+        context,
+        where: 'the "when" of step "${step.id}"',
+      ),
     );
     final met = await UiDriver.probe(
       finder: finder,
@@ -653,7 +658,11 @@ class FlowRunnerCubit extends ChangeNotifier {
     }
 
     final whileFinder = Map<String, dynamic>.from(
-      FlowParameterInterpolator.interpolate(repeat.whileVisible!, context),
+      FlowParameterInterpolator.interpolate(
+        repeat.whileVisible!,
+        context,
+        where: 'the "repeat" of step "${step.id}"',
+      ),
     );
     final max = repeat.max < 1 ? 20 : repeat.max;
     Map<String, dynamic> last = {};
