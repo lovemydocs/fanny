@@ -28,7 +28,7 @@ abstract final class FlowCucumberReport {
   ///
   /// It rides in the report's `meta.implementation.version`, which is how a
   /// reader knows what produced the file. `version_sync_test.dart` checks it.
-  static const fannyVersion = '1.5.0';
+  static const fannyVersion = '1.6.0';
 
   static const _mediaType = 'text/x.cucumber.gherkin+plain';
   static const _language = 'en';

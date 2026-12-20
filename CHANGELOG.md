@@ -1,6 +1,5 @@
-## Unreleased
+## 1.6.0
 
-- A new README banner.
 - **A step can say how long it may take.** `"timeoutSeconds": 20` on a step,
   or `UiFlowConfig.stepTimeout` for every step in the app, so a host handler
   that never returns is reported as a failed step instead of wedging the
