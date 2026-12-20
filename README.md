@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://github.com/lovemydocs/fanny">
-    <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny-banner.jpg?v=1.5.0" alt="Fanny" />
+    <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny-banner.jpg?v=1.6.0" alt="Fanny" />
   </a>
 </p>
 
@@ -46,7 +46,7 @@
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny_demo.gif?v=1.5.0" alt="Fanny demo" />
+  <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny_demo.gif?v=1.6.0" alt="Fanny demo" />
 </p>
 
 > We run Fanny in production on our own Flutter apps — iOS, Android and Web,
@@ -151,7 +151,7 @@ package is named after Fanny, our team's QA engineer.
 
 ```yaml
 dependencies:
-  fanny: ^1.5.0
+  fanny: ^1.6.0
 ```
 
 It belongs in `dependencies`, not `dev_dependencies`: the runner is a page
