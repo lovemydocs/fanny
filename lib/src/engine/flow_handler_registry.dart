@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:fanny/src/engine/fanny_actions.dart';
 import 'package:fanny/src/engine/flow_catalog.dart';
 import 'package:fanny/src/engine/flow_step_expander.dart';
 import 'package:fanny/src/models/flow_definition.dart';
@@ -15,10 +16,24 @@ class FlowHandlerRegistry {
   static final instance = FlowHandlerRegistry._();
 
   final _handlers = <String, AsyncHandler>{};
+  final _specs = <String, FannyActionSpec>{};
 
-  void register(String action, AsyncHandler handler) {
+  /// Registers [handler] for [action].
+  ///
+  /// [spec] is optional and purely additive: it says what the action takes,
+  /// so `FlowCatalogLint` can check a step's params the way it checks a
+  /// `ui.*` step and `ext.fanny.ping` can list the action with them. A
+  /// `register` without one behaves exactly as it always has.
+  void register(String action, AsyncHandler handler, {FannyActionSpec? spec}) {
     _handlers[action] = handler;
+    if (spec != null) _specs[action] = spec;
   }
+
+  /// What [action] takes, when whoever registered it said so.
+  FannyActionSpec? specFor(String action) => _specs[action];
+
+  /// Every spec given at registration, for `FlowCatalogLint.hostSpecs`.
+  Map<String, FannyActionSpec> get specs => Map.unmodifiable(_specs);
 
   bool isRegistered(String action) => _handlers.containsKey(action);
 
@@ -74,7 +89,10 @@ class FlowHandlerRegistry {
   }
 
   @visibleForTesting
-  void clear() => _handlers.clear();
+  void clear() {
+    _handlers.clear();
+    _specs.clear();
+  }
 }
 
 class UnregisteredActionException implements Exception {

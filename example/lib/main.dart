@@ -93,7 +93,19 @@ void _registerAppHandlers() {
 
   registry.register('app.loadCatalog', (_) async => _loadCatalog());
 
-  registry.register('app.http', exampleHttpCall);
+  // What this action takes, so the linter checks a step that calls it and
+  // ext.fanny.ping can tell a tool what to pass. Optional everywhere else
+  // in this file: a register without a spec behaves exactly as before.
+  registry.register(
+    'app.http',
+    exampleHttpCall,
+    spec: const FannyActionSpec(
+      description: 'One HTTP request through the host client',
+      requiredParams: {'url'},
+      optionalParams: {'method', 'body'},
+      returns: {'statusCode', 'ok', 'body'},
+    ),
+  );
 
   registry.register('app.resetBoard', (_) async {
     popToRoot();

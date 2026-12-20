@@ -155,6 +155,17 @@ Return something worth asserting on — a count, an id, a status — so the
 step can carry an `expect` and later steps can `extract` from it. A
 handler that returns `{'ok': true}` tells a failing flow nothing.
 
+Say what it takes, and the linter checks a step that calls it the way it
+checks a `ui.*` step:
+
+```dart
+spec: const FannyActionSpec(
+  description: 'Fills the inbox',
+  requiredParams: {'count'},
+  returns: {'status', 'count'},
+),
+```
+
 ## 5. Ask only for what the code cannot say
 
 The journey is the one blank that is genuinely the person's: what happens,

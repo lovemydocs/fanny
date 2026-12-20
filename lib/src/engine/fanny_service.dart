@@ -156,6 +156,23 @@ abstract final class FannyService {
 
   /// Handshake: what this app can do right now, so a caller can decide
   /// whether to drive it or fall back to writing JSON blind.
+  static Map<String, Object?> _actionSpecs() {
+    final specs = FlowHandlerRegistry.instance.specs;
+    final names = specs.keys.toList()..sort();
+    return {
+      for (final name in names)
+        name: {
+          if (specs[name]!.description.isNotEmpty)
+            'description': specs[name]!.description,
+          'requiredParams': specs[name]!.requiredParams.toList()..sort(),
+          if (specs[name]!.optionalParams.isNotEmpty)
+            'optionalParams': specs[name]!.optionalParams.toList()..sort(),
+          if (specs[name]!.returns.isNotEmpty)
+            'returns': specs[name]!.returns.toList()..sort(),
+        },
+    };
+  }
+
   static Future<Map<String, Object?>> _ping() async {
     await _ensureCatalog();
     return {
@@ -165,6 +182,9 @@ abstract final class FannyService {
       'flows': FlowCatalog.all.length,
       'actions': (FlowHandlerRegistry.instance.registeredActions.toList()
         ..sort()),
+      // What a host action takes, for the actions whose host said so. A
+      // model writing a flow has to guess this otherwise.
+      'actionSpecs': _actionSpecs(),
       'isRunning': UiFlowLauncher.isActive,
       'isRecording': UiFlowLauncher.isRecording,
       'hasRun': !FlowRunArchive.isEmpty,

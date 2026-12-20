@@ -195,6 +195,11 @@
         "continueOnFail": { "type": "boolean" },
         "alwaysRun": { "type": "boolean" },
         "retry": { "type": "integer", "minimum": 0 },
+        "timeoutSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "How long this step's handler may take before the step is failed. Overrides UiFlowConfig.stepTimeout, which is unset by default. ui.confirm and ui.ask wait for a person and have no deadline."
+        },
         "group": { "type": "string" },
         "when": { "$ref": "#/$defs/when" },
         "repeat": { "$ref": "#/$defs/repeat" }
@@ -222,9 +227,19 @@
           "description": "Dot path into the step result (e.g. status)."
         },
         "equals": {},
+        "notEquals": {},
         "notEmpty": { "type": "boolean" },
         "min": { "type": "number" },
+        "max": { "type": "number" },
         "contains": { "type": "string" },
+        "oneOf": {
+          "type": "array",
+          "description": "Passes when the value is one of these."
+        },
+        "matches": {
+          "type": "string",
+          "description": "Dart regular expression the value's text must match. An unparsable pattern fails the rule; fanny_lint reports it as invalid-regex first."
+        },
         "message": { "type": "string" }
       }
     },

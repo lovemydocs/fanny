@@ -1,5 +1,22 @@
 ## Unreleased
 
+- A new README banner.
+- **A step can say how long it may take.** `"timeoutSeconds": 20` on a step,
+  or `UiFlowConfig.stepTimeout` for every step in the app, so a host handler
+  that never returns is reported as a failed step instead of wedging the
+  flow, the HUD, the batch and the gate. Nothing has a deadline until you set
+  one; `ui.confirm` and `ui.ask` wait for a person and never get one.
+- **Four more things `require` and `expect` can check:** `notEquals`, `max`,
+  `oneOf` (a list of accepted values) and `matches` (a regular expression).
+  A pattern Dart cannot read fails the rule and says so, and `fanny_lint`
+  reports it as `invalid-regex` before anything runs.
+- **Your own actions can say what they take.**
+  `FlowHandlerRegistry.register('app.http', handler, spec: FannyActionSpec(…))`
+  gives an `app.*` action a description, its required and optional params and
+  the keys it returns. The linter then reports a step that leaves a required
+  one out as `missing-param`, the same as for a `ui.*` step, and
+  `ext.fanny.ping` answers with `actionSpecs` so a tool stops guessing.
+  Entirely optional: a `register` without a spec behaves exactly as before.
 - **One `$token` syntax, everywhere.** A token resolves wherever it is
   written, not only when it is the whole value: `"user-$vars.id@example.com"`
   and `"Due $today.day"` used to stay literal text. A path now reads inside

@@ -13,7 +13,7 @@ registerFannyServiceExtensions(); // ext.fanny.* on the Dart VM Service
 
 | Method | Parameters | What it answers |
 | --- | --- | --- |
-| `ext.fanny.ping` | — | Protocol, loaded flows, registered actions, whether a run is in progress |
+| `ext.fanny.ping` | — | Protocol, loaded flows, registered actions and what they take, whether a run is in progress |
 | `ext.fanny.outline` | — | The live screen as finder-ready rows — the same ones **Copy screen outline** copies |
 | `ext.fanny.catalog` | — | Every flow with `hidden`, `mutates` and `excludeFromRunAll` |
 | `ext.fanny.step` | `action`, `params` | One action against the live tree, no flow and no HUD. A miss answers with the outline |
@@ -58,6 +58,11 @@ Two things worth knowing before you wire it:
   `started: true` is never an answer about a launch that failed. Poll
   `report` and read its `status`: `running` until the flow reaches
   `completed` or `error`.
+- **`ping` says what a host action takes**, for every `app.*` registered
+  with a [`FannyActionSpec`](host-hooks.md#say-what-your-own-actions-take):
+  `actionSpecs` maps the action to its `description`, `requiredParams`,
+  `optionalParams` and `returns`. An action registered without one is still
+  in `actions`, just with nothing to say about it.
 - **Do not poll `ping` for `isRunning`.** It reads like the signal and is a
   different one: it is "the HUD is up", which a *failed* run keeps true on
   purpose, so the tester can read the failure and rerun. A script that waits

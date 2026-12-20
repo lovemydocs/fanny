@@ -116,35 +116,58 @@ final class FlowStepRequire {
   const FlowStepRequire({
     required this.path,
     this.equals,
+    this.notEquals,
     this.notEmpty,
     this.min,
+    this.max,
     this.contains,
+    this.oneOf,
+    this.matches,
     this.message,
   });
 
   final String path;
   final Object? equals;
+  final Object? notEquals;
   final bool? notEmpty;
   final num? min;
+  final num? max;
   final String? contains;
+
+  /// Passes when the value is one of these, compared like `equals`.
+  final List<Object?>? oneOf;
+
+  /// Passes when the value's text matches this regular expression. An
+  /// unparsable pattern fails the rule and says so; `fanny_lint` reports it
+  /// as `invalid-regex` before anything runs.
+  final String? matches;
+
   final String? message;
 
   FlowStepRequire copyWith({
     String? path,
     Object? equals = _unset,
+    Object? notEquals = _unset,
     Object? notEmpty = _unset,
     Object? min = _unset,
+    Object? max = _unset,
     Object? contains = _unset,
+    Object? oneOf = _unset,
+    Object? matches = _unset,
     Object? message = _unset,
   }) {
     return FlowStepRequire(
       path: path ?? this.path,
       equals: identical(equals, _unset) ? this.equals : equals,
+      notEquals: identical(notEquals, _unset) ? this.notEquals : notEquals,
       notEmpty: identical(notEmpty, _unset) ? this.notEmpty : notEmpty as bool?,
       min: identical(min, _unset) ? this.min : min as num?,
+      max: identical(max, _unset) ? this.max : max as num?,
       contains: identical(contains, _unset)
           ? this.contains
           : contains as String?,
+      oneOf: identical(oneOf, _unset) ? this.oneOf : oneOf as List<Object?>?,
+      matches: identical(matches, _unset) ? this.matches : matches as String?,
       message: identical(message, _unset) ? this.message : message as String?,
     );
   }
@@ -155,24 +178,42 @@ final class FlowStepRequire {
         other is FlowStepRequire &&
             other.path == path &&
             other.equals == equals &&
+            other.notEquals == notEquals &&
             other.notEmpty == notEmpty &&
             other.min == min &&
+            other.max == max &&
             other.contains == contains &&
+            listEquals(other.oneOf, oneOf) &&
+            other.matches == matches &&
             other.message == message;
   }
 
   @override
-  int get hashCode =>
-      Object.hash(path, equals, notEmpty, min, contains, message);
+  int get hashCode => Object.hash(
+    path,
+    equals,
+    notEquals,
+    notEmpty,
+    min,
+    max,
+    contains,
+    oneOf == null ? null : Object.hashAll(oneOf!),
+    matches,
+    message,
+  );
 }
 
 extension FlowStepRequireJson on FlowStepRequire {
   static FlowStepRequire fromJson(Map<String, dynamic> json) => FlowStepRequire(
     path: json['path'] as String,
     equals: json['equals'],
+    notEquals: json['notEquals'],
     notEmpty: json['notEmpty'] as bool?,
     min: json['min'] as num?,
+    max: json['max'] as num?,
     contains: json['contains'] as String?,
+    oneOf: (json['oneOf'] as List<dynamic>?)?.toList(),
+    matches: json['matches'] as String?,
     message: json['message'] as String?,
   );
 }
@@ -397,6 +438,10 @@ final class FlowStep {
 
     /// Run the handler multiple times within this step.
     this.repeat,
+
+    /// How long this step's handler may take before the step is failed.
+    /// Overrides [UiFlowConfig.stepTimeout], which is null by default.
+    this.timeoutSeconds,
   });
 
   final String id;
@@ -412,6 +457,7 @@ final class FlowStep {
   final String? group;
   final FlowStepWhen? when;
   final FlowStepRepeat? repeat;
+  final num? timeoutSeconds;
 
   FlowStep copyWith({
     String? id,
@@ -427,6 +473,7 @@ final class FlowStep {
     Object? group = _unset,
     Object? when = _unset,
     Object? repeat = _unset,
+    Object? timeoutSeconds = _unset,
   }) {
     return FlowStep(
       id: id ?? this.id,
@@ -444,6 +491,9 @@ final class FlowStep {
       repeat: identical(repeat, _unset)
           ? this.repeat
           : repeat as FlowStepRepeat?,
+      timeoutSeconds: identical(timeoutSeconds, _unset)
+          ? this.timeoutSeconds
+          : timeoutSeconds as num?,
     );
   }
 
@@ -463,7 +513,8 @@ final class FlowStep {
             other.retry == retry &&
             other.group == group &&
             other.when == when &&
-            other.repeat == repeat;
+            other.repeat == repeat &&
+            other.timeoutSeconds == timeoutSeconds;
   }
 
   @override
@@ -481,6 +532,7 @@ final class FlowStep {
     group,
     when,
     repeat,
+    timeoutSeconds,
   );
 }
 
@@ -519,6 +571,7 @@ extension FlowStepJson on FlowStep {
           ? Map<String, dynamic>.from(json['repeat'] as Map)
           : null,
     ),
+    timeoutSeconds: json['timeoutSeconds'] as num?,
   );
 }
 

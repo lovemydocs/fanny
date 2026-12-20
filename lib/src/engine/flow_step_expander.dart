@@ -104,9 +104,16 @@ abstract final class FlowStepExpander {
     FlowStepRequire resolveRule(FlowStepRequire rule) => rule.copyWith(
       path: FlowTokenResolver.resolveText(rule.path, scope),
       equals: FlowTokenResolver.resolve(rule.equals, scope),
+      notEquals: FlowTokenResolver.resolve(rule.notEquals, scope),
       contains: rule.contains == null
           ? null
           : FlowTokenResolver.resolveText(rule.contains!, scope),
+      oneOf: rule.oneOf == null
+          ? null
+          : FlowTokenResolver.resolve(rule.oneOf, scope) as List<Object?>,
+      matches: rule.matches == null
+          ? null
+          : FlowTokenResolver.resolveText(rule.matches!, scope),
       message: rule.message == null
           ? null
           : FlowTokenResolver.resolveText(rule.message!, scope),

@@ -16,7 +16,7 @@ screenshots:
   - description: HUD running Finish job on Field desk
     path: doc/fanny_demo.gif
   - description: Fanny, in-app JSON flow runner
-    path: doc/fanny-banner.png
+    path: doc/fanny-banner.jpg
 
 environment:
   sdk: ">=3.8.0 <4.0.0"

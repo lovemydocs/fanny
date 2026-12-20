@@ -128,5 +128,59 @@ const fannyEnumParamFallbacks = <String, String>{
   'placement': 'so ui.drag throws at run time',
 };
 
+/// What a host action takes, in the same shape the `ui.*` table above is in.
+///
+/// A `ui.*` step is checked against [fannyRequiredParams] before it runs; an
+/// `app.*` step had nothing of the sort, so the lint could only say "unknown
+/// action" and `ext.fanny.ping` could say nothing at all — which is what a
+/// model writing a flow has to guess. Pass one to
+/// `FlowHandlerRegistry.register` and both of them know:
+///
+/// ```dart
+/// registry.register('app.http', handler, spec: const FannyActionSpec(
+///   description: 'One HTTP request through the host client',
+///   requiredParams: {'method', 'path'},
+/// ));
+/// ```
+///
+/// Flutter-free, so `FlowCatalogLint` can read it: the spec travels to the
+/// linter as data, not as a handler.
+final class FannyActionSpec {
+  const FannyActionSpec({
+    this.description = '',
+    this.requiredParams = const {},
+    this.optionalParams = const {},
+    this.returns = const {},
+  });
+
+  /// One line, as a flow author would read it.
+  final String description;
+
+  /// Params the handler cannot run without. The lint reports a step that
+  /// leaves one out as `missing-param`, the same as for a `ui.*` action.
+  final Set<String> requiredParams;
+
+  /// Params the handler reads when they are there.
+  final Set<String> optionalParams;
+
+  /// Keys the result carries, so a flow knows what it can `extract`.
+  final Set<String> returns;
+
+  /// Every param name, required first, for a one-line summary.
+  List<String> get params => [
+    ...requiredParams,
+    ...optionalParams.where((p) => !requiredParams.contains(p)),
+  ];
+}
+
+/// Actions that wait for a person, so no step deadline applies to them.
+///
+/// `ui.confirm` and `ui.ask` are the two that go through `HumanPrompt`; a
+/// deadline there would fail the step for the one reason that is not a bug.
+/// `ui.confirmDialog` is *not* one of them — it drives the app's own dialog
+/// through `UiDriver` and nobody is asked anything. Asserted against the
+/// handler table in `fanny_ui_handlers.dart`, so the two cannot drift.
+const fannyHumanGatedActions = <String>{'ui.confirm', 'ui.ask'};
+
 /// Maximum `ui.runFlow` nesting, shared with `FlowStepExpander.maxDepth`.
 const fannyMaxRunFlowDepth = 5;

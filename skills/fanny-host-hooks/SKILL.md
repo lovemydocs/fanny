@@ -32,6 +32,7 @@ never breaks anything — it only leaves Fanny blind to that widget.
 | A map pin is reported as not visible, or its tap hits the map instead | `pinTest` | The pin's gesture wins, and it stays visible when the hit test lands on the viewer |
 | A `type` finder names a widget Fanny has never heard of | `registerWidgetType` | The only way a `type` finder resolves |
 | A step must name a translated string | `UiTextResolver.lookup` | Then the step uses `{"l10n": "action.save"}` and runs in every locale |
+| The linter cannot check an `app.*` step, and a model has to guess its params | `spec:` on `FlowHandlerRegistry.register` | A `FannyActionSpec` says what the action takes; a missing required param is then reported as `missing-param`, and `ext.fanny.ping` lists it |
 
 ```dart
 UiDriver.registerWidgetType('AppDialog', (w) => w is AppDialog);

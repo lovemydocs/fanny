@@ -314,6 +314,80 @@ void main() {
       expect(_rules(issues), contains('require-path-token'));
     });
 
+    test('a matches pattern Dart cannot read', () {
+      final issues = _lint({
+        'flows': [
+          {
+            'id': 'demo',
+            'name': 'Demo',
+            'layer': 'ui',
+            'steps': [
+              {
+                'id': 'one',
+                'name': 'One',
+                'action': 'ui.tap',
+                'params': {'key': 'target'},
+                'expect': [
+                  {'path': 'status', 'matches': '[unclosed'},
+                ],
+              },
+            ],
+          },
+        ],
+      });
+      expect(_rules(issues), {'invalid-regex'});
+      expect(issues.single.message, contains('[unclosed'));
+    });
+
+    test('a host action that declares what it takes', () {
+      Map<String, Object?> catalog(Map<String, Object?> params) => {
+        'flows': [
+          {
+            'id': 'demo',
+            'name': 'Demo',
+            'steps': [
+              {
+                'id': 'call',
+                'name': 'Call',
+                'action': 'app.http',
+                'params': params,
+              },
+            ],
+          },
+        ],
+      };
+      const specs = {
+        'app.http': FannyActionSpec(requiredParams: {'url'}),
+      };
+
+      expect(
+        _rules(
+          FlowCatalogLint.run(
+            {'catalog.json': catalog(const {'method': 'GET'})},
+            hostActions: const {'app.http'},
+            hostSpecs: specs,
+          ),
+        ),
+        {'missing-param'},
+      );
+      expect(
+        FlowCatalogLint.run(
+          {'catalog.json': catalog(const {'url': 'https://example.com'})},
+          hostActions: const {'app.http'},
+          hostSpecs: specs,
+        ),
+        isEmpty,
+      );
+      expect(
+        FlowCatalogLint.run(
+          {'catalog.json': catalog(const {'method': 'GET'})},
+          hostActions: const {'app.http'},
+        ),
+        isEmpty,
+        reason: 'an action with no spec is accepted as it always was',
+      );
+    });
+
     test(r'a $vars nothing extracted', () {
       final issues = _lint(
         _flow(

@@ -29,6 +29,19 @@
               "notEmpty": true
             },
             {
+              "path": "name",
+              "matches": "^[A-Za-z .'-]+$"
+            },
+            {
+              "path": "statusCode",
+              "min": 200,
+              "max": 299
+            },
+            {
+              "path": "id",
+              "oneOf": [1, 2, 3]
+            },
+            {
               "path": "curl",
               "contains": "jsonplaceholder.typicode.com/users/1"
             }
