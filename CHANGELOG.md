@@ -1,5 +1,13 @@
 ## Unreleased
 
+- `dart run fanny:fanny_gate --install` writes the widget test that makes
+  your flows fail the build. The gate needed no new API, but it did need five
+  things a widget test gets wrong by default — frame capture under a fake
+  clock, asset I/O inside a test body, a budget measured on the real clock —
+  and every host was deriving them from the docs or finding them the slow
+  way. The file it writes is yours to edit, and the example ships the
+  generator's own output, which CI compiles and runs.
+
 - `ext.fanny.report` reads the run the HUD is showing, not only the archived
   one. A failed run keeps the HUD up on purpose, and the archive is written
   when the HUD goes away — so the report said "nothing has run yet" about the

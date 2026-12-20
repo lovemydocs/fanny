@@ -12,6 +12,39 @@ The example ships it: [`example/test/flow_gate_test.dart`](../example/test/flow_
 It runs the same catalog the HUD's **Run All** runs — 18 flows — in about ten
 seconds, and exits non-zero when a step fails.
 
+## Start by writing the file
+
+```sh
+dart run fanny:fanny_gate --install \
+  --import package:my_app/main.dart --app "const MyApp()" --wiring "wireFanny()"
+```
+
+That writes `test/flow_gate_test.dart` with the five things below already
+handled, and the file is then yours — it imports nothing of Fanny's beyond
+the public API, so you can read every line of it. Run
+`dart run fanny:fanny_gate` on its own to see it first, or `--stdout` to pipe
+it somewhere else. The one thing it cannot know is what your app talks to
+over the network, which it leaves as a marked `TODO` (point 4 below).
+
+| Flag | |
+| --- | --- |
+| `--install` | Write the file. Without it the command prints what it would write and changes nothing |
+| `--out <path>` | Where to write it; default `test/flow_gate_test.dart` |
+| `--import <uri>` | A package import the file needs — repeat it for each one |
+| `--app "<expr>"` | The widget expression to pump, such as `const MyApp()` |
+| `--wiring "<expr>"` | The call that registers your handlers, hooks and config |
+| `--force` | Overwrite a file that is already there |
+| `--stdout` | Print the file instead of writing it, for a pipe |
+
+Leave a flag out and the placeholder stays in the file with a comment on it;
+the command lists the ones you still have to fill in.
+
+The rest of this page is what that file does and why, because a generated
+file you do not understand is a generated file you cannot debug. The example
+ships the generator's own output as
+[`example/test/gate_template.dart`](../example/test/gate_template.dart), and
+CI compiles it and runs it on every pull request.
+
 ## Why it works at all
 
 `FlowRunnerCubit` is the whole run loop, and it imports no `Material`, no
@@ -24,7 +57,7 @@ final cubit = FlowRunnerCubit();
 await cubit.runFlow(flow);     // but see "Pump while it runs" below
 ```
 
-## The five things a host has to do
+## The five things a host has to do, and why
 
 ### 1. Make your wiring reachable from a test
 

@@ -118,7 +118,7 @@ Only when the app needs it. Each of these answers a symptom:
 | Fanny cannot see your buttons, dialogs, fields or loaders | The host hooks — use the **fanny-host-hooks** skill |
 | An agent should drive the app directly | `registerFannyServiceExtensions()`, a separate call next to `registerFannyUiHandlers` |
 | A flow must never run unattended in **Run All** | `"excludeFromRunAll": true` on the flow |
-| The flows should fail the build, not just run on request | A widget test that drives the catalog — [Run your flows in CI](https://github.com/lovemydocs/fanny/blob/main/doc/ci-gate.md) lists the five things the host wires, and why each one is there |
+| The flows should fail the build, not just run on request | `dart run fanny:fanny_gate --install --import package:my_app/main.dart --app "const MyApp()" --wiring "wireFanny()"` writes that widget test into the host's `test/`; [Run your flows in CI](https://github.com/lovemydocs/fanny/blob/main/doc/ci-gate.md) explains each of the five things it handles, and the one it leaves as a `TODO` |
 
 `registerFannyServiceExtensions()` is deliberately not wired into
 `registerFannyUiHandlers`: exposing a request surface is the host's
@@ -132,9 +132,9 @@ every build mode and is inert where no VM Service listens.
 - **It does not decide the build gate.** Whether the runner is reachable in
   a release build is a product decision. Say what you did and let the
   person choose.
-- **It does not write the CI gate.** Wiring `flutter test` to run the
-  catalog has traps of its own — a widget test's clock is fake, so the
-  pace, the failure screenshot and asset loading all need handling. The
+- **It does not set up the CI gate.** `fanny_gate --install` writes the test
+  file, but running it in CI, stubbing whatever the app talks to over the
+  network, and deciding which flows gate the build are the host's calls. The
   gate page covers them; this skill stops at "a flow runs".
 - **It cannot confirm the asset folder from the source alone.** A declared
   folder with no files, or a path with a typo, both look fine in

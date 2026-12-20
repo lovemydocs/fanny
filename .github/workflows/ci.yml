@@ -39,3 +39,12 @@ jobs:
       - name: Run the example's flows as a gate
         working-directory: example
         run: flutter test
+
+      # The file `dart run fanny:fanny_gate --install` writes, run as a host
+      # would run it. Narrowed on purpose: the step above already pays for the
+      # whole catalog, and what this proves is that the template works.
+      - name: Run the gate the installer writes
+        working-directory: example
+        env:
+          FANNY_GATE_ONLY: smoke,login_wrong
+        run: flutter test test/gate_template.dart

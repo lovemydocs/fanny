@@ -52,6 +52,7 @@ is merged and `dart pub publish --dry-run` reports 0 warnings.
 | `test/src/docs/readme_links_test.dart` | links resolve, are absolute in README/CHANGELOG, anchors exist |
 | `test/src/docs/lint_rules_sync_test.dart` | lint rule ids against `doc/reference.md` |
 | `test/src/docs/ai_prompt_sync_test.dart` | the prompt copy the skill ships |
+| `test/src/docs/gate_template_sync_test.dart` | `bin/fanny_gate.dart`'s output against the committed copy, and the traps it must keep handling |
 | `example/test/flow_gate_test.dart` | every **Run All** flow, under `flutter test`, non-zero on a failed step |
 | `.github/workflows/device.yml` | the same flows in a real browser, nightly, through `tool/device_gate.dart` |
 
@@ -120,7 +121,8 @@ flow is not failed by the socket.
   reads those blocks, so keep the shape.
 - `example/` — Field desk, the demo app, which wires every host hook. Its
   Fanny wiring is `wireFanny()`, reachable from a test, not buried in `main()`.
-- `doc/`, `skills/`, `schema/`, `bin/fanny_lint.dart`, `tool/`.
+- `doc/`, `skills/`, `schema/`, `bin/` (`fanny_lint.dart`, `fanny_gate.dart`),
+  `tool/`.
 
 ## Commands
 
@@ -128,6 +130,7 @@ flow is not failed by the socket.
 flutter analyze && flutter test              # the package
 cd example && flutter analyze && flutter test # the demo, including the flow gate
 dart run fanny:fanny_lint assets/dev_flows    # the catalogs
+dart run fanny:fanny_gate --stdout            # the gate the installer writes
 dart run tool/service_smoke.dart <vm-uri>     # ext.fanny.* against a running build
 dart run tool/device_gate.dart <vm-uri>       # every Run All flow on a real build
 FANNY_GATE_ONLY=find_job flutter test test/flow_gate_test.dart
