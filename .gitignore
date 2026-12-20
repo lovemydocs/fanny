@@ -4,3 +4,6 @@ build/
 pubspec.lock
 .idea/
 *.iml
+
+# Maintainer working notes, kept out of the repository on purpose.
+CLAUDE.md
