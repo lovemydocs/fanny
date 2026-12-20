@@ -120,7 +120,7 @@ bundling](host-hooks.md#flows-from-a-url): they are linted in the same run, so
 a served flow may `ui.runFlow` a bundled one, and they are not expected under
 `flutter: assets:`.
 
-Nineteen rules come from the linter itself
+Twenty rules come from the linter itself
 ([`FlowCatalogLint.rules`](../lib/src/engine/flow_catalog_lint.dart)):
 
 | Rule | | What it catches |
@@ -138,6 +138,7 @@ Nineteen rules come from the linter itself
 | `repeat-on-runflow` | error | `repeat` on a `ui.runFlow` step, which does not support it |
 | `unknown-param` | error | `$params.x` that the `ui.runFlow` step calling this fragment never passes |
 | `unknown-var` | error | `$vars.x` that no earlier step extracts |
+| `require-path-token` | error | A `require` path that is not `$vars.x` or `$steps[N].y` — it would be compared as its own text, so `{"path": "status", "contains": "s"}` passes for the wrong reason. `expect` is the one that takes a plain result path |
 | `unknown-flow-id` | error | `ui.runFlow` into an `id` nothing defines |
 | `runflow-cycle` | error | A fragment already running in this chain calls itself again |
 | `runflow-depth` | error | Nesting deeper than `fannyMaxRunFlowDepth` |

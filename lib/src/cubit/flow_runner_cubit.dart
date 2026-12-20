@@ -65,6 +65,9 @@ class FlowRunnerCubit extends ChangeNotifier {
 
   Future<void> runFlow(FlowDefinition flow) async {
     _clearStop();
+    // Not in rerunFrom or continueAfterFailure: those continue this run, and
+    // the field someone just typed into is part of its state.
+    UiDriver.resetRunState();
     final context = FlowExecutionContext();
     final FlowDefinition expanded;
     try {
@@ -313,8 +316,30 @@ class FlowRunnerCubit extends ChangeNotifier {
       ),
     );
 
+    // Whatever the last step found is not evidence about this one. A retry
+    // counts as a step of its own here: the attempt that failed left a rect
+    // and a candidate list behind it.
+    if (step.action.startsWith('ui.')) UiDriver.beginStep();
+
     final startedAt = DateTime.now();
     Map<String, dynamic> resolvedParams = {};
+
+    // Stopping the capture twice is not the no-op the default makes it look.
+    // The success path stops it as soon as the handler returns, and anything
+    // after that — the snapshot, extract, expect — can still throw into the
+    // catch below, which used to stop it again. A host interceptor that
+    // uninstalls its client on stop then throws *inside the catch*, and its
+    // error replaces the failure the step was reporting.
+    var capturing = false;
+    var curl = const <String>[];
+    List<String> stopCapture() {
+      if (capturing) {
+        capturing = false;
+        curl = FlowTraffic.capture.stop();
+      }
+      return curl;
+    }
+
     try {
       final preconditionFailure = FlowPreconditionEvaluator.evaluate(
         step.require,
@@ -362,13 +387,14 @@ class FlowRunnerCubit extends ChangeNotifier {
         context,
       );
       FlowTraffic.capture.start();
+      capturing = true;
       final rawResult = await _invokeWithRepeat(
         step: step,
         handler: handler,
         resolvedParams: resolvedParams,
         context: context,
       );
-      final curlCommands = FlowTraffic.capture.stop();
+      final curlCommands = stopCapture();
       final duration = DateTime.now().difference(startedAt);
       final extracted = FlowExecutionContext.extractFields(
         rawResult,
@@ -437,7 +463,7 @@ class FlowRunnerCubit extends ChangeNotifier {
       _emitStepCompleted(flow, index, completed);
       return null;
     } catch (e) {
-      final curlCommands = FlowTraffic.capture.stop();
+      final curlCommands = stopCapture();
       final duration = DateTime.now().difference(startedAt);
       if (e is UiFlowStopped) {
         const message = 'Stopped by user';

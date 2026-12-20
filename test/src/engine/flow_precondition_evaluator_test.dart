@@ -119,5 +119,31 @@ void main() {
 
       expect(failure, isNull);
     });
+
+    /// A `require` path is a token. It used to resolve to *itself* when it
+    /// was neither `$vars.x` nor `$steps[N].y`, so the rule compared the path
+    /// with the path: "status" contains an "s", and the step passed knowing
+    /// nothing about the app. The `require-path-token` lint rule catches it
+    /// before a run; this is a catalog that was never linted.
+    test('a plain require path fails instead of matching itself', () {
+      final context = FlowExecutionContext();
+
+      final failure = FlowPreconditionEvaluator.evaluate([
+        const FlowStepRequire(path: 'status', contains: 's'),
+      ], context);
+
+      expect(failure, isNotNull);
+      expect(failure!.message, contains('status'));
+    });
+
+    test('a token path still resolves', () {
+      final context = FlowExecutionContext()..vars['status'] = 'posted';
+
+      final failure = FlowPreconditionEvaluator.evaluate([
+        const FlowStepRequire(path: r'$vars.status', contains: 'post'),
+      ], context);
+
+      expect(failure, isNull);
+    });
   });
 }

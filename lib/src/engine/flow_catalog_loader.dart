@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'package:fanny/src/engine/fanny_assets.dart';
@@ -37,6 +38,15 @@ class FlowCatalogLoad {
 
 /// Reads the flow catalog out of the asset bundle and the host.
 ///
+/// **One unreadable file does not take the rest with it.** A `*.json` that
+/// does not parse, or whose shape is wrong, is skipped and named in
+/// [FlowCatalogLoad.notice]; everything that parses loads. It used to throw
+/// out of [load], so a comma in the wrong place left the HUD with no flows at
+/// all and `ext.fanny.run` answering "No flow" — the host catalog path below
+/// had been careful about this from the start, and the asset path never was.
+/// `dart run fanny:fanny_lint` still catches these before a build; this is
+/// about the app already in someone's hands.
+///
 /// Call it when something other than the runner page needs the flows: a test
 /// that runs the catalog under `flutter test`, a script, your own screen.
 /// It publishes what it read as [FlowCatalog.all], so one load serves
@@ -56,10 +66,21 @@ abstract final class FlowCatalogLoader {
   /// result as [FlowCatalog.all].
   static Future<FlowCatalogLoad> load() async {
     final fromAssets = await _assetFlows();
-    final load = await _mergeExtraCatalog(
+    final merged = await _mergeExtraCatalog(
       fromAssets.flows,
       assetSources: fromAssets.sourceById,
     );
+    final load = fromAssets.notice == null
+        ? merged
+        : FlowCatalogLoad(
+            flows: merged.flows,
+            hostFlowIds: merged.hostFlowIds,
+            sourceById: merged.sourceById,
+            notice: [
+              fromAssets.notice!,
+              if (merged.notice != null) merged.notice!,
+            ].join('\n'),
+          );
     FlowCatalog.replace(load.flows);
     return load;
   }
@@ -72,19 +93,60 @@ abstract final class FlowCatalogLoader {
           (k) => k.endsWith('.json') && FannyAssets.prefixes.any(k.startsWith),
         )
         .toList();
+    return readCatalogs(keys, rootBundle.loadString);
+  }
 
+  /// Reads and parses [keys] with [read], keeping whatever parses.
+  ///
+  /// Split out from the bundle so the skipping can be tested: this package's
+  /// own test bundle has no flow assets, which is exactly why the asset path
+  /// went years without one.
+  @visibleForTesting
+  static Future<FlowCatalogLoad> readCatalogs(
+    Iterable<String> keys,
+    Future<String> Function(String key) read,
+  ) async {
     final flows = <FlowDefinition>[];
     final sources = <String, String>{};
+    final skipped = <String>[];
+
     for (final key in keys) {
-      final content = await rootBundle.loadString(key);
-      final decoded = jsonDecode(content) as Map<String, dynamic>;
-      for (final raw in decoded['flows'] as List<dynamic>) {
-        final flow = FlowDefinitionJson.fromJson(raw as Map<String, dynamic>);
-        flows.add(flow);
-        sources[flow.id] = key;
+      try {
+        final content = await read(key);
+        final decoded = jsonDecode(content);
+        if (decoded is! Map) {
+          skipped.add('$key is not a JSON object');
+          continue;
+        }
+        final raw = decoded['flows'];
+        if (raw is! List) {
+          skipped.add('$key has no "flows" array');
+          continue;
+        }
+        for (final entry in raw) {
+          try {
+            final flow = FlowDefinitionJson.fromJson(
+              Map<String, dynamic>.from(entry as Map),
+            );
+            flows.add(flow);
+            sources[flow.id] = key;
+          } catch (error) {
+            skipped.add('a flow in $key could not be read: $error');
+          }
+        }
+      } catch (error) {
+        skipped.add('$key could not be read: $error');
       }
     }
-    return FlowCatalogLoad(flows: flows, sourceById: sources);
+
+    return FlowCatalogLoad(
+      flows: flows,
+      sourceById: sources,
+      notice: skipped.isEmpty
+          ? null
+          : 'Skipped ${skipped.length} of ${keys.length} catalogs: '
+                '${skipped.join('; ')}',
+    );
   }
 
   /// Merges [FannyAssets.extraCatalog] over assets. Failures keep assets.

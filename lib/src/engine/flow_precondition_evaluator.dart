@@ -101,6 +101,14 @@ class FlowPreconditionEvaluator {
     return null;
   }
 
+  /// Resolves a `require` path, which is a token and nothing else.
+  ///
+  /// A path that is neither `$vars.x` nor `$steps[N].y` resolves to null, so
+  /// the rule fails and says so. It used to resolve to *the path itself*,
+  /// which is worse than wrong: `{"path": "status", "contains": "s"}` passed
+  /// because the word "status" contains an "s". The `require-path-token`
+  /// lint rule catches it before a run; this is what happens to a catalog
+  /// that was never linted.
   static dynamic _resolveFromContext(
     String path,
     FlowExecutionContext context,
@@ -111,7 +119,7 @@ class FlowPreconditionEvaluator {
     }
 
     final match = _stepsPattern.firstMatch(path);
-    if (match == null) return path;
+    if (match == null) return null;
 
     final stepIndex = int.parse(match.group(1)!);
     final fieldPath = match.group(2)!;

@@ -215,6 +215,40 @@ class UiDriver {
   static List<Map<String, dynamic>> _lastMatchCandidates = const [];
   static Uint8List? _lastBeforeScreenshot;
 
+  /// Forgets what the last step found, before the next one looks.
+  ///
+  /// [_lastTargetRect], [_lastMatchCandidates] and [_lastBeforeScreenshot] are
+  /// written by whichever action found something, and [captureFailContext]
+  /// hands them to the `StepResult` as *this* step's evidence. A `ui.*` step
+  /// that throws before it finds anything — a required param missing, a
+  /// framework error, a finder the lint did not catch — used to report the
+  /// **previous** step's ring, the previous step's candidates and the
+  /// previous step's before-frame. The HUD drew it, the JSON report printed
+  /// it and the Cucumber export attached it, all of it about the wrong step.
+  ///
+  /// The driver has no idea where one step ends, so the run loop says:
+  /// `FlowRunnerCubit` calls this before every attempt at a `ui.*` action,
+  /// and so does `ext.fanny.step`.
+  static void beginStep() {
+    _lastTargetRect = null;
+    _lastMatchCandidates = const [];
+    _lastBeforeScreenshot = null;
+    waitProgress.value = null;
+  }
+
+  /// Forgets everything the last *run* left behind.
+  ///
+  /// [beginStep] plus the entered-field pair, which outlives a flow: it makes
+  /// a match whose text equals what was last typed be dropped as "the field
+  /// you just filled, not a result row". Across a Run All that is the field
+  /// typed in flow 3 suppressing a legitimate match in flow 7, for as long as
+  /// that field stays mounted.
+  static void resetRunState() {
+    beginStep();
+    _lastEnteredText = null;
+    _lastEnteredField = null;
+  }
+
   static bool get _shouldStop => isStopRequested?.call() ?? false;
 
   static void _throwIfStopped() {
