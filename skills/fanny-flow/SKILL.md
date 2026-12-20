@@ -92,7 +92,8 @@ read of the source, because it is the running app.
 | `ext.fanny.step` | Try one action before committing to it: `action=ui.tap`, `params={"key":"doneButton"}` as a JSON string. A miss answers with the outline |
 | `ext.fanny.run` | Run it: `flowId`, or a whole `json` catalog it lints first. No file, no restart |
 | `ext.fanny.report` | What happened: `format=json` or `format=failure`. Poll it — `status` is `running` until the run reaches `completed` or `error` |
-| `ext.fanny.close` | Take the HUD down when you are done reading. A **failed** run leaves it up |
+| `ext.fanny.runAll` | Run the whole catalog, or `only=a,b,c`. Poll `ext.fanny.report format=batch`, which stays `running` between two flows and names every failure so far |
+| `ext.fanny.close` | Take the HUD down when you are done reading. A **failed** run leaves it up; a finished batch takes its own down |
 | `ext.fanny.recording` | `action=latest` for the catalog of the last **Record** |
 
 Three rules here are not optional:
@@ -105,9 +106,10 @@ Three rules here are not optional:
   there. Closing archives the run, so `report` still answers afterwards.
 
 - **Ask before anything that changes state.** `ext.fanny.run` refuses a flow
-  marked `mutates` or `excludeFromRunAll` unless `confirm=true`. Do not pass
-  that flag to get past the refusal: ask the person, and say what the flow
-  will do to their data.
+  marked `mutates` or `excludeFromRunAll` unless `confirm=true`, and
+  `ext.fanny.runAll` refuses a set that contains one. Do not pass that flag to
+  get past the refusal: ask the person, and say what the flow will do to their
+  data.
 - **No ping, no loop.** If nothing answers, say so once and work the way the
   rest of this skill describes — write from the source, lint, and tell them
   the finders are unverified. Do not stop to have them install anything.
