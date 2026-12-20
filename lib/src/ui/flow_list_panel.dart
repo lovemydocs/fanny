@@ -380,7 +380,7 @@ class _FlowListPanelState extends State<FlowListPanel> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(
+                  const Icon(
                     Icons.warning_amber_rounded,
                     size: 18,
                     color: FannyPalette.warning,
@@ -591,7 +591,7 @@ class _FlowListPanelState extends State<FlowListPanel> {
                   },
                 ),
         ),
-        Divider(height: 1, color: FannyPalette.line),
+        const Divider(height: 1, color: FannyPalette.line),
         Material(
           color: FannyPalette.paper,
           child: Padding(
@@ -607,7 +607,6 @@ class _FlowListPanelState extends State<FlowListPanel> {
                             ? 'Running...'
                             : 'Run All (${runnable.length})',
                         icon: Icons.playlist_play,
-                        keycap: 'a',
                         onPressed: isRunning || runnable.isEmpty
                             ? null
                             : () => widget.onRunAllFlows(runnable),
@@ -618,7 +617,6 @@ class _FlowListPanelState extends State<FlowListPanel> {
                       text: 'Reset',
                       icon: Icons.refresh,
                       filled: false,
-                      keycap: 'r',
                       onPressed: isRunning || !widget.hasAnyFlowData
                           ? null
                           : widget.onResetAllData,
@@ -651,7 +649,6 @@ class _FlowListPanelState extends State<FlowListPanel> {
                     text: 'Run failed (${failedFlows.length})',
                     icon: Icons.replay,
                     filled: false,
-                    keycap: 'f',
                     onPressed: isRunning
                         ? null
                         : () => widget.onRunFailedFlows!(failedFlows),
@@ -751,7 +748,7 @@ class _DomainChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(FannyTheme.radiusCompact);
+    final radius = BorderRadius.circular(FannyPalette.radiusCompact);
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -877,7 +874,7 @@ class _ResultStat extends StatelessWidget {
     if (onTap == null) return child;
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(FannyTheme.radiusCompact),
+      borderRadius: BorderRadius.circular(FannyPalette.radiusCompact),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
         child: child,
@@ -950,7 +947,7 @@ class _FlowStatusIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return switch (state) {
-      FlowRunnerStateRunning() => SizedBox(
+      FlowRunnerStateRunning() => const SizedBox(
         width: 14,
         height: 14,
         child: CircularProgressIndicator(
@@ -971,7 +968,7 @@ class _FlowStatusIcon extends StatelessWidget {
             : FannyPalette.green,
         size: 14,
       ),
-      FlowRunnerStateError() => Icon(
+      FlowRunnerStateError() => const Icon(
         Icons.close,
         color: FannyPalette.warm,
         size: 14,

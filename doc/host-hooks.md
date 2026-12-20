@@ -22,22 +22,6 @@ UiDriver.controlTest = (widget) => widget is PrimaryButton;
 UiDriver.dialogRouteTest = (route) => route is MyModalRoute;
 UiTextResolver.lookup = (key) => myLocalizations.lookup(key);
 
-FannyTheme.apply(
-  primary: myBrandBlue,
-  ink: myInk,
-  dialogBuilder: (spec) => MyPrimaryDialog(
-    titleText: spec.titleText,
-    bodyText: spec.bodyText,
-    body: spec.body,
-    primaryButtonText: spec.primaryButtonText,
-    secondaryButtonText: spec.secondaryButtonText,
-    onTapPrimaryButton: spec.onTapPrimaryButton,
-    onTapSecondaryButton: spec.onTapSecondaryButton,
-    cancelableDialog: spec.cancelableDialog,
-    maxWidth: spec.maxWidth,
-  ),
-);
-
 UiFlowConfig.configure(
   leaveRunnerShell: (context) async { /* pop Fanny */ },
   reopenFannyFlow: (context) { /* push FlowRunnerPage */ },
@@ -136,10 +120,20 @@ Worth knowing before you point it at production:
   `assets/dev_flows/` holds, which is the reason to keep a smoke flow
   bundled even when the catalog lives on a server.
 
-`dialogBuilder` is used for text confirmations (`bodyText`). Dialogs with a
-custom `body` widget (Run All summary) keep Material `AlertDialog` so rich
-layout works. Without a builder, every Fanny dialog uses that Material style
-tinted with `FannyTheme.primary`.
+## Fanny's own look is not a hook
+
+There is nothing here for colors. Fanny is a tool a tester opens over your
+app, and it looks the same in every app it is opened in: one light chrome,
+fixed. `FannyTheme.apply`, the dark `terminal` preset and the `dialogBuilder`
+hook are gone as of 1.6.0 — a panel that looked different in every app was
+harder to recognise in a screenshot, harder to document and harder to answer
+a question about than one that always looks like itself.
+
+What the host still owns is everything that decides whether a *flow* works:
+the hooks above, the handlers, the localisation, the navigation and the
+catalog. Your dialog still matters to Fanny as a **target** —
+`UiDriver.registerWidgetType` plus `UiDriver.dialogTypeNames` is how
+`ui.confirmDialog` names it — it just no longer renders Fanny's own prompts.
 
 ## The calls a step made
 

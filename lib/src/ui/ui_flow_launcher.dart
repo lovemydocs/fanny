@@ -945,11 +945,11 @@ class _RecordingChipState extends State<_RecordingChip> {
             metaData: UiFlowConfig.hudHitTestToken,
             behavior: HitTestBehavior.opaque,
             child: Material(
-              color: FannyTheme.overlaySurface.withValues(
+              color: FannyPalette.overlaySurface.withValues(
                 alpha: UiFlowConfig.hudOpacity.clamp(0.75, 0.95),
               ),
               elevation: 6,
-              borderRadius: BorderRadius.circular(FannyTheme.radiusCompact),
+              borderRadius: BorderRadius.circular(FannyPalette.radiusCompact),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(4, 4, 8, 4),
                 child: Row(

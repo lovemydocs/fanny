@@ -165,7 +165,7 @@ class StepStatusIcon extends StatelessWidget {
       return SizedBox(
         width: size + 4,
         height: size + 4,
-        child: CircularProgressIndicator(
+        child: const CircularProgressIndicator(
           strokeWidth: 1.5,
           color: FannyPalette.ink,
         ),
@@ -241,7 +241,7 @@ class StepMessageSection extends StatelessWidget {
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: FannyPalette.inset,
-          borderRadius: BorderRadius.circular(FannyTheme.radiusCompact),
+          borderRadius: BorderRadius.circular(FannyPalette.radiusCompact),
           border: Border.all(color: FannyPalette.line),
         ),
         child: Column(
@@ -408,7 +408,7 @@ class StepFailContextSection extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: FannyPalette.inset,
                       borderRadius: BorderRadius.circular(
-                        FannyTheme.radiusCompact,
+                        FannyPalette.radiusCompact,
                       ),
                       border: Border.all(color: FannyPalette.line),
                     ),
@@ -507,7 +507,7 @@ class StepScreenshotFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(FannyTheme.radiusCompact),
+      borderRadius: BorderRadius.circular(FannyPalette.radiusCompact),
       child: LayoutBuilder(
         builder: (context, constraints) {
           return Stack(
@@ -667,7 +667,7 @@ class StepScrollableCodeBlock extends StatelessWidget {
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
                 color: FannyPalette.inset,
-                borderRadius: BorderRadius.circular(FannyTheme.radiusCompact),
+                borderRadius: BorderRadius.circular(FannyPalette.radiusCompact),
                 border: Border.all(color: FannyPalette.line),
               ),
               child: SingleChildScrollView(
@@ -701,7 +701,7 @@ class FlowCopyLink extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = FannyPalette.blue;
+    const color = FannyPalette.blue;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(6),

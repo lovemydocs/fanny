@@ -110,12 +110,12 @@ class FlowStepDetailPanel extends StatelessWidget {
                 IconButton(
                   tooltip: 'Close',
                   onPressed: onClose,
-                  icon: Icon(Icons.close, size: 18, color: FannyPalette.ink),
+                  icon: const Icon(Icons.close, size: 18, color: FannyPalette.ink),
                 ),
               ],
             ),
           ),
-          Divider(height: 1, color: FannyPalette.line),
+          const Divider(height: 1, color: FannyPalette.line),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.symmetric(vertical: 8),

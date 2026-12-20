@@ -43,7 +43,8 @@ app does once:
 - `UiDriver.loaderTest` → steps settle only once `AppLoader` is gone
 - `UiDriver.iconResolver` → `{"icon": "starFilled"}` resolves through `AppIcons`
 - `UiTextResolver.lookup` → `{"l10n": "action.markDone"}` in English or Spanish
-- `FannyTheme.apply(dialogBuilder: …)` → `ui.confirm` / `ui.ask` use `AppDialog`
+- `UiDriver.dialogTypeNames` → `finish_job` names `AppDialog` in
+  `ui.confirmDialog`
 - `FannyAssets.extraCatalog` → host-owned flows with a **Host** chip, or a
   **Remote** one when the catalog comes off a URL:
   `--dart-define=FANNY_CATALOG_URL=https://raw.githubusercontent.com/lovemydocs/fanny/main/example/remote_flows/field_desk_remote.json`

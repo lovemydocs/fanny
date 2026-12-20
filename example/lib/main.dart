@@ -7,7 +7,6 @@ import 'app/app.dart';
 import 'app/app_nav.dart';
 import 'app/app_navigator.dart';
 import 'app/app_state.dart';
-import 'app/app_theme.dart';
 import 'data/host_catalog.dart';
 import 'data/job.dart';
 import 'data/jobs_repository.dart';
@@ -164,20 +163,12 @@ void _registerAppHandlers() {
     return {'status': 'ok', 'locale': code};
   });
 
-  /// Restores app brightness and the Fanny HUD preset in one cleanup step.
+  /// Sets app brightness without tapping, for setup and cleanup steps.
   registry.register('app.setTheme', (params) async {
     final dark = params['dark'] == true || params['dark'] == 'true';
     AppState.darkMode.value = dark;
-    final preset = params['preset']?.toString();
-    if (preset != null) {
-      FannyTheme.setPreset(
-        preset == 'terminal'
-            ? FannyThemePreset.terminal
-            : FannyThemePreset.paper,
-      );
-    }
     await WidgetsBinding.instance.endOfFrame;
-    return {'status': 'ok', 'dark': dark, 'preset': preset ?? 'unchanged'};
+    return {'status': 'ok', 'dark': dark};
   });
 
   /// Jumps to a shell tab without tapping, for setup steps.
@@ -238,24 +229,6 @@ void _registerHostHooks() {
 
   // `{"l10n": "action.markDone"}` resolves in the active locale.
   UiTextResolver.lookup = AppStrings.lookup;
-
-  FannyTheme.apply(
-    primary: AppTheme.brand,
-    ink: const Color(0xFF1A1A1A),
-    paper: Colors.white,
-    green: AppTheme.positive,
-    warm: AppTheme.danger,
-    dialogBuilder: (spec) => AppDialog(
-      title: spec.titleText,
-      message: spec.bodyText,
-      body: spec.body,
-      primaryLabel: spec.primaryButtonText,
-      secondaryLabel: spec.secondaryButtonText,
-      onPrimary: spec.onTapPrimaryButton,
-      onSecondary: spec.onTapSecondaryButton,
-      maxWidth: spec.maxWidth,
-    ),
-  );
 }
 
 /// Walks up from the matched element to the design-system button.

@@ -456,8 +456,8 @@ with a responsive shell, a dashboard, the Open/Done board, job detail,
 scheduling, an inbox and settings. It ships its own design system, so it
 wires every host hook a real app needs — `registerWidgetType` per button
 variant, `buttonTapResolver`, `enabledTest`, `loaderTest`, `iconResolver`,
-`FannyTheme.apply(dialogBuilder:)`, `UiTextResolver.lookup` in English and
-Spanish, and `FannyAssets.extraCatalog` for the **Host** badge.
+`dialogTypeNames` so a flow can name its dialog, `UiTextResolver.lookup` in
+English and Spanish, and `FannyAssets.extraCatalog` for the **Host** badge.
 
 Around 20 flows cover the surface: `repeat`, `retry`, `continueOnFail`,
 `alwaysRun` cleanup, `when.platform` / `when.visible`, `ui.auditScreen`,

@@ -9,7 +9,9 @@ import '../../l10n/app_strings.dart';
 ///
 /// The lab switches are what `audit_overflow`, `flaky_sync`,
 /// `offline_recovery` and `host_smoke` flip before they run, and the
-/// language / theme rows are what `i18n_switch` and `theme_tour` drive.
+/// language and dark-mode rows are what `i18n_switch` and `theme_tour`
+/// drive. Fanny's own chrome is not a setting: it looks the same in every
+/// app, so there is nothing here to switch.
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
 
@@ -60,40 +62,6 @@ class SettingsPage extends StatelessWidget {
                     value: isDark,
                     title: Text(t('settings.darkMode')),
                     onChanged: (value) => AppState.darkMode.value = value,
-                  ),
-                ),
-                const Divider(height: 1),
-                ValueListenableBuilder<FannyThemePreset>(
-                  valueListenable: FannyTheme.presetNotifier,
-                  builder: (context, preset, _) => ListTile(
-                    title: Text(t('settings.fannyPreset')),
-                    subtitle: Text(preset.name),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        AppButton(
-                          key: const ValueKey('presetPaper'),
-                          label: 'Paper',
-                          compact: true,
-                          variant: preset == FannyThemePreset.paper
-                              ? AppButtonVariant.primary
-                              : AppButtonVariant.secondary,
-                          onPressed: () =>
-                              FannyTheme.setPreset(FannyThemePreset.paper),
-                        ),
-                        const SizedBox(width: AppTokens.gapSmall),
-                        AppButton(
-                          key: const ValueKey('presetTerminal'),
-                          label: 'Terminal',
-                          compact: true,
-                          variant: preset == FannyThemePreset.terminal
-                              ? AppButtonVariant.primary
-                              : AppButtonVariant.secondary,
-                          onPressed: () =>
-                              FannyTheme.setPreset(FannyThemePreset.terminal),
-                        ),
-                      ],
-                    ),
                   ),
                 ),
                 const Divider(height: 1),

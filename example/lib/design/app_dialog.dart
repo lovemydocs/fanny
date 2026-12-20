@@ -3,12 +3,13 @@ import 'package:flutter/material.dart';
 import 'app_button.dart';
 import 'app_tokens.dart';
 
-/// Brand dialog used by the app *and* by Fanny.
+/// The app's own dialog, and a target a flow has to be able to name.
 ///
-/// `main.dart` passes a builder to `FannyTheme.apply(dialogBuilder: …)`, so
-/// `ui.confirm` / `ui.ask` and the app's own confirmations look the same.
-/// Flows target it with `dialogType: "AppDialog"` plus
-/// `primaryType: "AppPrimaryButton"`.
+/// `finish_job` drives it with `ui.confirmDialog`, `dialogType: "AppDialog"`
+/// and `primaryType: "AppPrimaryButton"` — which is what
+/// `UiDriver.registerWidgetType` and `UiDriver.dialogTypeNames` in
+/// `main.dart` are for. Fanny's own prompts (`ui.confirm`, `ui.ask`) use
+/// Fanny's dialog, not this one: the tool looks the same in every app.
 class AppDialog extends StatelessWidget {
   const AppDialog({
     super.key,

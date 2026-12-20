@@ -3,10 +3,10 @@
   "flows": [
     {
       "id": "theme_tour",
-      "name": "Dark mode and HUD preset",
+      "name": "Dark mode end to end",
       "layer": "ui",
       "domain": "theme",
-      "description": "Starts from light mode on purpose, taps the real switch to go dark, switches the Fanny HUD to its terminal preset, audits both dark screens, and restores the app default in one cleanup step.",
+      "description": "Starts from light mode on purpose, taps the real switch to go dark, audits the dark settings screen and the dark dashboard for overflow, and restores the app default in one cleanup step. Fanny's own chrome does not change with it: it looks the same in every app.",
       "steps": [
         {
           "id": "reset",
@@ -35,8 +35,7 @@
           "name": "Start from light mode",
           "action": "app.setTheme",
           "params": {
-            "dark": false,
-            "preset": "paper"
+            "dark": false
           }
         },
         {
@@ -48,16 +47,8 @@
           }
         },
         {
-          "id": "hud_terminal",
-          "name": "Switch the HUD to terminal",
-          "action": "ui.tap",
-          "params": {
-            "key": "presetTerminal"
-          }
-        },
-        {
           "id": "audit_dark",
-          "name": "Audit the dark layout",
+          "name": "Audit the dark settings screen",
           "action": "ui.auditScreen",
           "params": {
             "failOnError": true
@@ -103,11 +94,10 @@
         },
         {
           "id": "cleanup",
-          "name": "Restore dark mode and the paper preset",
+          "name": "Restore the app default",
           "action": "app.setTheme",
           "params": {
-            "dark": true,
-            "preset": "paper"
+            "dark": true
           },
           "alwaysRun": true
         }
