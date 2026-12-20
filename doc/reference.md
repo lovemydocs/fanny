@@ -98,8 +98,31 @@ screenshots), **JUnit**, and—when a host export hook is registered—
 | `$today.iso` | The same `YYYY-MM-DD` as bare `$today` |
 | `$vars.field` | Value extracted earlier in the flow |
 | `$steps[0].field` | Extracted field from step index `0` |
-| `$timestamp` | Run timestamp substituted in strings |
+| `$timestamp` | One millisecond stamp, the same for every step in the run |
+| `$params.field` | A value the calling `ui.runFlow` step passed, inside a `hidden` fragment |
 
+Four rules, the same wherever a token is written — a step's `params`, a
+`when` or `repeat` finder, a `require` path, or the `require` and `expect`
+of a fragment:
+
+- **A token ends at the first character that cannot be part of it**, so it
+  can sit inside a longer string: `"user-$vars.id@example.com"` and
+  `"Due $today.day"` both resolve. A dotted word right after one is read as
+  part of the path, so write `$vars.email` and not `$vars.email.com`.
+- **A string that is one token and nothing else keeps the value's type.**
+  `"$vars.count"` is the number `3`; `"ref-$vars.count"` is the string
+  `"ref-3"`.
+- **A path reads inside the value**: `$vars.user.name` and
+  `$steps[0].items[2].id` walk into an extracted Map or List. An `extract`
+  key that itself contains a dot is still read whole first.
+- **A value nothing wrote fails the flow**, naming the token, the step it
+  was written in and what *is* available. A `require` path is the one
+  exception: a missing value makes the rule fail with its own message,
+  because "not there" is what a `require` exists to catch.
+
+A `require` path has to be one whole token — the `require-path-token` lint
+rule below says why. `expect` is the one that takes a plain path into the
+step's own result.
 
 Host handlers you register yourself (`app.*`) take whatever parameters you
 give them; `extract` is what puts their result into `$vars`.
@@ -138,7 +161,7 @@ Twenty rules come from the linter itself
 | `repeat-on-runflow` | error | `repeat` on a `ui.runFlow` step, which does not support it |
 | `unknown-param` | error | `$params.x` that the `ui.runFlow` step calling this fragment never passes |
 | `unknown-var` | error | `$vars.x` that no earlier step extracts |
-| `require-path-token` | error | A `require` path that is not `$vars.x` or `$steps[N].y` — it would be compared as its own text, so `{"path": "status", "contains": "s"}` passes for the wrong reason. `expect` is the one that takes a plain result path |
+| `require-path-token` | error | A `require` path that is not one whole token — it resolves to nothing, and before 1.6.0 it was compared as its own text, so `{"path": "status", "contains": "s"}` passed for the wrong reason. `expect` is the one that takes a plain result path |
 | `unknown-flow-id` | error | `ui.runFlow` into an `id` nothing defines |
 | `runflow-cycle` | error | A fragment already running in this chain calls itself again |
 | `runflow-depth` | error | Nesting deeper than `fannyMaxRunFlowDepth` |

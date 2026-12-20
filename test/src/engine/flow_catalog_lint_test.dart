@@ -288,6 +288,32 @@ void main() {
       );
     });
 
+    test('a require path that is half a token', () {
+      // `$vars.` matches the old startsWith check and resolves to nothing,
+      // so the rule would fail on a value it never read.
+      final issues = _lint({
+        'flows': [
+          {
+            'id': 'demo',
+            'name': 'Demo',
+            'layer': 'ui',
+            'steps': [
+              {
+                'id': 'one',
+                'name': 'One',
+                'action': 'ui.tap',
+                'params': {'key': 'target'},
+                'require': [
+                  {'path': r'$steps[0]', 'notEmpty': true},
+                ],
+              },
+            ],
+          },
+        ],
+      });
+      expect(_rules(issues), contains('require-path-token'));
+    });
+
     test(r'a $vars nothing extracted', () {
       final issues = _lint(
         _flow(
@@ -297,6 +323,48 @@ void main() {
       );
       expect(_rules(issues), {'unknown-var'});
       expect(issues.single.message, contains('title'));
+    });
+
+    test(r'a $vars inside a longer string', () {
+      // The runtime resolves a token in the middle of a sentence, so the
+      // lint has to read it there too or it blesses a broken flow.
+      final issues = _lint(
+        _flow(
+          'ui.enterText',
+          params: const {'key': 'f', 'text': r'Note for $vars.title today'},
+        ),
+      );
+      expect(_rules(issues), {'unknown-var'});
+      expect(issues.single.message, contains('title'));
+    });
+
+    test(r'a nested $vars path names the extract key, not the whole path', () {
+      final issues = FlowCatalogLint.run({
+        'catalog.json': {
+          'flows': [
+            {
+              'id': 'order',
+              'name': 'Order',
+              'steps': [
+                {
+                  'id': 'make',
+                  'name': 'Make',
+                  'action': 'app.suggest',
+                  'params': <String, Object?>{},
+                  'extract': {'user': 'user'},
+                },
+                {
+                  'id': 'use',
+                  'name': 'Use',
+                  'action': 'ui.enterText',
+                  'params': {'key': 'f', 'text': r'$vars.user.name'},
+                },
+              ],
+            },
+          ],
+        },
+      });
+      expect(_rules(issues), isEmpty);
     });
 
     test(r'a $vars used before the step that extracts it', () {

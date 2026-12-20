@@ -89,10 +89,13 @@ void main() {
           ),
         ),
         throwsA(
-          isA<StateError>().having(
+          isA<InterpolationException>().having(
             (e) => e.message,
             'message',
-            contains('missing params.localeKey'),
+            allOf(
+              contains(r'$params.localeKey'),
+              contains('ui.runFlow "run"'),
+            ),
           ),
         ),
       );
