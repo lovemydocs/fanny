@@ -120,6 +120,37 @@ Worth knowing before you point it at production:
   `assets/dev_flows/` holds, which is the reason to keep a smoke flow
   bundled even when the catalog lives on a server.
 
+## Say what your own actions take
+
+An `app.*` handler takes whatever you want, and nothing used to know that:
+the linter could only say "unknown action", `ext.fanny.ping` listed a bare
+name, and a model writing a flow had to guess. Tell it once, at
+registration:
+
+```dart
+FlowHandlerRegistry.instance.register(
+  'app.http',
+  exampleHttp,
+  spec: const FannyActionSpec(
+    description: 'One HTTP request through the host client',
+    requiredParams: {'method', 'path'},
+    optionalParams: {'body'},
+    returns: {'status', 'json'},
+  ),
+);
+```
+
+With it, a step that leaves out `path` is reported as `missing-param` —
+the same rule a `ui.*` step gets, in the HUD's **Paste**, through
+`ext.fanny.*` and in your gate — and `ext.fanny.ping` answers with
+`actionSpecs`, so a tool knows what to pass without reading your source.
+It is entirely optional: a `register` without a spec behaves exactly as it
+always has.
+
+The spec is data, not a handler, which is what lets the Flutter-free linter
+read it. `dart run fanny:fanny_lint` runs outside the app and has no
+registry, so there it stays `--app-actions a,b`.
+
 ## Fanny's own look is not a hook
 
 There is nothing here for colors. Fanny is a tool a tester opens over your

@@ -96,8 +96,9 @@ Rules:
    string ("Note for $vars.name") and reads into it ($vars.user.name).
 7. require runs before the action. expect checks the result (including
    curl / curlCommands from FlowTraffic). Fields: path, equals,
-   notEmpty, min, contains, message. when may use platform (ios,
-   android, web, …) and/or visible / notVisible.
+   notEquals, notEmpty, min, max, oneOf, contains, matches (a regex),
+   message. when may use platform (ios, android, web, …) and/or
+   visible / notVisible.
 8. Do not add a step you cannot name with key, text, or label. Do not
    invent waits: the finder already waits.
 9. If a blank says none, do not invent that kind of step.
@@ -229,8 +230,9 @@ Rules:
    string ("Note for $vars.name") and reads into it ($vars.user.name).
 7. require runs before the action. expect checks the result (including
    curl / curlCommands from FlowTraffic). Fields: path, equals,
-   notEmpty, min, contains, message. when may use platform (ios,
-   android, web, …) and/or visible / notVisible.
+   notEquals, notEmpty, min, max, oneOf, contains, matches (a regex),
+   message. when may use platform (ios, android, web, …) and/or
+   visible / notVisible.
 8. Do not add a step you cannot name with key, text, or label. Do not
    invent waits: the finder already waits.
 9. If a blank says none, do not invent that kind of step.

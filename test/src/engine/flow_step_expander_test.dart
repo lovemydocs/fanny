@@ -10,6 +10,7 @@ void main() {
     Map<String, dynamic> params = const {},
     bool alwaysRun = false,
     String? group,
+    List<FlowStepRequire> expect = const [],
   }) {
     return FlowStep(
       id: id,
@@ -18,6 +19,7 @@ void main() {
       params: params,
       alwaysRun: alwaysRun,
       group: group,
+      expect: expect,
     );
   }
 
@@ -99,6 +101,54 @@ void main() {
           ),
         ),
       );
+    });
+
+    test(r'substitutes $params into the new assertion fields', () {
+      FlowCatalog.replace([
+        FlowDefinition(
+          id: 'child',
+          name: 'Child',
+          hidden: true,
+          steps: [
+            step(
+              id: 'check',
+              action: 'test.noop',
+              params: const {},
+              expect: const [
+                FlowStepRequire(
+                  path: 'status',
+                  oneOf: [r'$params.wanted', 'done'],
+                  matches: r'^$params.wanted$',
+                  notEquals: r'$params.banned',
+                ),
+              ],
+            ),
+          ],
+        ),
+      ]);
+
+      final expanded = FlowStepExpander.expand(
+        FlowDefinition(
+          id: 'parent',
+          name: 'Parent',
+          steps: [
+            step(
+              id: 'run',
+              action: 'ui.runFlow',
+              params: const {
+                'flowId': 'child',
+                'wanted': 'open',
+                'banned': 'archived',
+              },
+            ),
+          ],
+        ),
+      );
+
+      final rule = expanded.steps.single.expect.single;
+      expect(rule.oneOf, ['open', 'done']);
+      expect(rule.matches, r'^open$');
+      expect(rule.notEquals, 'archived');
     });
 
     test('throws on cycle', () {

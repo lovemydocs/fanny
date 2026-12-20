@@ -120,6 +120,90 @@ void main() {
       expect(failure, isNull);
     });
 
+    group('the operators', () {
+      FlowPreconditionFailure? check(FlowStepRequire rule, Object? value) =>
+          FlowPreconditionEvaluator.evaluateOnResult([rule], {'v': value});
+
+      test('notEquals', () {
+        expect(check(const FlowStepRequire(path: 'v', notEquals: 'x'), 'y'),
+            isNull);
+        final failure =
+            check(const FlowStepRequire(path: 'v', notEquals: 'x'), 'x');
+        expect(failure, isNotNull);
+        expect(failure!.message, contains('!='));
+      });
+
+      test('max', () {
+        expect(check(const FlowStepRequire(path: 'v', max: 5), 5), isNull);
+        expect(check(const FlowStepRequire(path: 'v', max: 5), 6), isNotNull);
+        expect(
+          check(const FlowStepRequire(path: 'v', max: 5), 'many'),
+          isNotNull,
+          reason: 'a bound on something that is not a number cannot hold',
+        );
+      });
+
+      test('min and max together bound a range', () {
+        const rule = FlowStepRequire(path: 'v', min: 1, max: 3);
+        expect(check(rule, 2), isNull);
+        expect(check(rule, 0), isNotNull);
+        expect(check(rule, 4), isNotNull);
+      });
+
+      test('oneOf', () {
+        const rule = FlowStepRequire(path: 'v', oneOf: ['open', 'done']);
+        expect(check(rule, 'done'), isNull);
+        final failure = check(rule, 'archived');
+        expect(failure, isNotNull);
+        expect(failure!.message, contains('open, done'));
+      });
+
+      test('matches', () {
+        const rule = FlowStepRequire(path: 'v', matches: r'^job-\d+$');
+        expect(check(rule, 'job-42'), isNull);
+        expect(check(rule, 'job-x'), isNotNull);
+        expect(
+          check(rule, 7),
+          isNotNull,
+          reason: 'a number is matched as its text, and 7 is not job-7',
+        );
+      });
+
+      test('a pattern Dart cannot read fails the rule and says so', () {
+        final failure = check(
+          const FlowStepRequire(
+            path: 'v',
+            matches: '[unclosed',
+            message: 'should not be used',
+          ),
+          'anything',
+        );
+        expect(failure, isNotNull);
+        expect(
+          failure!.message,
+          allOf(
+            contains('[unclosed'),
+            isNot(contains('should not be used')),
+          ),
+          reason: 'a broken pattern is the author\'s problem, not the app\'s, '
+              'so it must not hide behind the rule\'s own message',
+        );
+      });
+
+      test('every operator on one rule has to hold', () {
+        const rule = FlowStepRequire(
+          path: 'v',
+          notEmpty: true,
+          min: 2,
+          max: 9,
+          oneOf: [3, 5, 11],
+          matches: r'^\d$',
+        );
+        expect(check(rule, 5), isNull);
+        expect(check(rule, 11), isNotNull, reason: 'above max, two digits');
+      });
+    });
+
     /// A `require` path is a token. It used to resolve to *itself* when it
     /// was neither `$vars.x` nor `$steps[N].y`, so the rule compared the path
     /// with the path: "status" contains an "s", and the step passed knowing

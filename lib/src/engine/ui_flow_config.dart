@@ -76,6 +76,23 @@ class UiFlowConfig {
   /// saw, the screen outline) is collected synchronously and still arrives.
   static bool captureFailureScreenshots = true;
 
+  /// How long any one step's handler may take before the step is failed.
+  ///
+  /// Null by default: no step has a ceiling unless somebody asks for one.
+  /// A flow sets `timeoutSeconds` on the step that talks to something slow,
+  /// and a host sets this once for every step in the app. A CI gate is the
+  /// obvious place for it — a wedged step there costs a whole run — but
+  /// `fanny_gate --install` does not set it for you.
+  ///
+  /// Measured on the real clock and polled, never with `Future.timeout`: a
+  /// widget test drives a fake clock, where a timer-based budget would fire
+  /// after a few hundred pumps and fail every long step for no reason.
+  ///
+  /// Dart cannot cancel a future. The step stops waiting and is reported
+  /// failed, naming the budget it passed; the handler's work may still land
+  /// afterwards. That is strictly better than a run nobody can read.
+  static Duration? stepTimeout;
+
   /// When true, tap once more if the UI signature did not change.
   static bool retryTapIfNoChange = true;
 

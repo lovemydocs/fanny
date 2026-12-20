@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:fanny/src/cubit/flow_runner_state.dart';
+import 'package:fanny/src/engine/fanny_actions.dart';
 import 'package:fanny/src/engine/flow_traffic.dart';
 import 'package:fanny/src/engine/flow_execution_context.dart';
 import 'package:fanny/src/engine/flow_handler_registry.dart';
@@ -9,6 +11,7 @@ import 'package:fanny/src/engine/flow_parameter_interpolator.dart';
 import 'package:fanny/src/engine/flow_precondition_evaluator.dart';
 import 'package:fanny/src/engine/flow_step_expander.dart';
 import 'package:fanny/src/engine/ui_driver.dart';
+import 'package:fanny/src/engine/ui_flow_config.dart';
 import 'package:fanny/src/models/flow_definition.dart';
 import 'package:fanny/src/models/step_outcome.dart';
 import 'package:fanny/src/models/step_result.dart';
@@ -389,11 +392,14 @@ class FlowRunnerCubit extends ChangeNotifier {
       );
       FlowTraffic.capture.start();
       capturing = true;
-      final rawResult = await _invokeWithRepeat(
-        step: step,
-        handler: handler,
-        resolvedParams: resolvedParams,
-        context: context,
+      final rawResult = await _withDeadline(
+        step,
+        () => _invokeWithRepeat(
+          step: step,
+          handler: handler,
+          resolvedParams: resolvedParams,
+          context: context,
+        ),
       );
       final curlCommands = stopCapture();
       final duration = DateTime.now().difference(startedAt);
@@ -623,6 +629,78 @@ class FlowRunnerCubit extends ChangeNotifier {
       ),
     );
     _emitStepCompleted(flow, index, completed);
+  }
+
+  /// How long [step] may take, or null when nothing set a ceiling.
+  ///
+  /// A step's own `timeoutSeconds` wins over [UiFlowConfig.stepTimeout]; a
+  /// step that waits for a person has no deadline at all.
+  static Duration? deadlineFor(FlowStep step) {
+    if (fannyHumanGatedActions.contains(step.action)) return null;
+    final own = step.timeoutSeconds;
+    if (own != null) {
+      return own <= 0 ? null : Duration(milliseconds: (own * 1000).round());
+    }
+    return UiFlowConfig.stepTimeout;
+  }
+
+  /// Runs [work] and gives up on it after [deadlineFor].
+  ///
+  /// The deadline is read from `DateTime.now()` and polled, never handed to
+  /// `Future.timeout`: a widget test drives a fake clock, so a timer-based
+  /// budget would fire a few hundred pumps into a step that has taken no
+  /// real time at all — and a CI gate reaches that in seconds. The poll is
+  /// awaited in line, so nothing is left pending behind a finished step.
+  ///
+  /// Dart cannot cancel a future, so [work] keeps running after this
+  /// returns. The step is already failed and says what it waited for.
+  static Future<Map<String, dynamic>> _withDeadline(
+    FlowStep step,
+    Future<Map<String, dynamic>> Function() work,
+  ) async {
+    final deadline = deadlineFor(step);
+    if (deadline == null) return work();
+
+    Map<String, dynamic>? value;
+    Object? error;
+    StackTrace? stack;
+    var done = false;
+    unawaited(
+      work().then(
+        (result) {
+          value = result;
+          done = true;
+        },
+        onError: (Object e, StackTrace s) {
+          error = e;
+          stack = s;
+          done = true;
+        },
+      ),
+    );
+
+    final giveUpAt = DateTime.now().add(deadline);
+    while (!done) {
+      if (DateTime.now().isAfter(giveUpAt)) {
+        throw TimeoutException(
+          'Step "${step.id}" (${step.action}) did not return in '
+          '${_describe(deadline)}. Raise it with "timeoutSeconds" on the '
+          'step, or UiFlowConfig.stepTimeout for every step.',
+          deadline,
+        );
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 25));
+    }
+
+    if (error != null) Error.throwWithStackTrace(error!, stack!);
+    return value!;
+  }
+
+  static String _describe(Duration deadline) {
+    final seconds = deadline.inMilliseconds / 1000;
+    return seconds == seconds.roundToDouble()
+        ? '${seconds.round()}s'
+        : '${seconds}s';
   }
 
   Future<Map<String, dynamic>> _invokeWithRepeat({

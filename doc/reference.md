@@ -61,9 +61,23 @@ when `button` is `secondary`).
 
 ## Assertions
 
-`require` runs before the handler; `expect` runs on the step result.
-Both use the same rule shape (`path`, `equals`, `notEmpty`, `min`,
-`contains`, `message`):
+`require` runs before the handler; `expect` runs on the step result. Both
+use the same rule shape: a `path` and one or more of these, all of which
+have to hold.
+
+| Field | Passes when |
+| --- | --- |
+| `equals` | The value equals it |
+| `notEquals` | The value does not equal it |
+| `notEmpty` | The value is not null, `""`, `[]` or `{}` |
+| `min` / `max` | The value is a number within the bound |
+| `oneOf` | The value is one of the listed values |
+| `contains` | The text holds it, or any entry of a list does |
+| `matches` | The value's text matches the regular expression. A pattern Dart cannot read fails the rule and says so; `invalid-regex` catches it first |
+| `message` | Replaces the generated failure text |
+
+A `require` path is one `$vars` or `$steps[N]` token; an `expect` path is a
+plain dotted path into the step's own result.
 
 ```json
 {
@@ -76,6 +90,35 @@ Both use the same rule shape (`path`, `equals`, `notEmpty`, `min`,
   ]
 }
 ```
+
+## Step deadlines
+
+Nothing has one by default. A host handler that never returns wedges the
+flow, the HUD, the batch and the gate, and the report says nothing, because
+no step ever finished. Two ways to put a ceiling on it:
+
+```json
+{ "id": "sync", "name": "Sync", "action": "app.sync", "params": {},
+  "timeoutSeconds": 20 }
+```
+
+```dart
+UiFlowConfig.stepTimeout = const Duration(seconds: 30); // every step
+```
+
+The step's own `timeoutSeconds` wins. `ui.confirm` and `ui.ask` wait for a
+person and never have a deadline — `ui.confirmDialog` is not one of them, it
+drives the app's dialog itself.
+
+The budget is read from the real clock and polled, never handed to
+`Future.timeout`: a widget test drives a fake clock, where a timer-based
+budget fires a few hundred pumps into a step that has taken no real time.
+A CI gate is the obvious place to set one, since a wedged step there costs a
+whole run; `fanny_gate --install` does not set it for you.
+
+Dart cannot cancel a future, so the handler's work may still land after the
+step gave up. The step is reported failed, naming the budget it passed and
+how to raise it.
 
 ## Evidence
 
@@ -143,7 +186,7 @@ bundling](host-hooks.md#flows-from-a-url): they are linted in the same run, so
 a served flow may `ui.runFlow` a bundled one, and they are not expected under
 `flutter: assets:`.
 
-Twenty rules come from the linter itself
+Twenty-one rules come from the linter itself
 ([`FlowCatalogLint.rules`](../lib/src/engine/flow_catalog_lint.dart)):
 
 | Rule | | What it catches |
@@ -161,6 +204,7 @@ Twenty rules come from the linter itself
 | `repeat-on-runflow` | error | `repeat` on a `ui.runFlow` step, which does not support it |
 | `unknown-param` | error | `$params.x` that the `ui.runFlow` step calling this fragment never passes |
 | `unknown-var` | error | `$vars.x` that no earlier step extracts |
+| `invalid-regex` | error | A `matches` pattern Dart cannot parse, so the rule can never pass |
 | `require-path-token` | error | A `require` path that is not one whole token — it resolves to nothing, and before 1.6.0 it was compared as its own text, so `{"path": "status", "contains": "s"}` passed for the wrong reason. `expect` is the one that takes a plain result path |
 | `unknown-flow-id` | error | `ui.runFlow` into an `id` nothing defines |
 | `runflow-cycle` | error | A fragment already running in this chain calls itself again |

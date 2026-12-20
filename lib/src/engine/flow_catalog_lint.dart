@@ -98,6 +98,7 @@ abstract final class FlowCatalogLint {
     'unknown-param': FlowLintSeverity.error,
     'unknown-var': FlowLintSeverity.error,
     'require-path-token': FlowLintSeverity.error,
+    'invalid-regex': FlowLintSeverity.error,
     'unknown-flow-id': FlowLintSeverity.error,
     'runflow-cycle': FlowLintSeverity.error,
     'runflow-depth': FlowLintSeverity.error,
@@ -113,12 +114,18 @@ abstract final class FlowCatalogLint {
   /// any `app.*` is accepted (the host may register anything at run time);
   /// when given, an `app.*` outside it is reported.
   ///
+  /// [hostSpecs] are what those `app.*` actions take, as passed to
+  /// `FlowHandlerRegistry.register`. An action with a spec gets its required
+  /// params checked the same way a `ui.*` action does; one without is
+  /// accepted as it always was.
+  ///
   /// [knownFlowIds] are flows that exist but are not in [catalogsByPath] —
   /// what the app has already loaded when checking a single pasted
   /// catalog. A `ui.runFlow` into one of those is accepted and not walked.
   static List<FlowLintIssue> run(
     Map<String, Object?> catalogsByPath, {
     Set<String> hostActions = const {},
+    Map<String, FannyActionSpec> hostSpecs = const {},
     Set<String> knownFlowIds = const {},
   }) {
     final issues = <FlowLintIssue>[];
@@ -129,7 +136,7 @@ abstract final class FlowCatalogLint {
     });
 
     for (final flow in flows.values) {
-      _checkDefinition(flow, hostActions, issues);
+      _checkDefinition(flow, hostActions, hostSpecs, issues);
     }
 
     // Reachability pass: $vars ordering, $params, cycles and depth all
@@ -274,6 +281,7 @@ abstract final class FlowCatalogLint {
   static void _checkDefinition(
     _Flow flow,
     Set<String> hostActions,
+    Map<String, FannyActionSpec> hostSpecs,
     List<FlowLintIssue> issues,
   ) {
     void add(
@@ -335,7 +343,10 @@ abstract final class FlowCatalogLint {
       }
 
       // Required params.
-      final required = fannyRequiredParams[action] ?? const <String>{};
+      final required =
+          fannyRequiredParams[action] ??
+          hostSpecs[action]?.requiredParams ??
+          const <String>{};
       final emptyOk = fannyEmptyAllowedParams[action] ?? const <String>{};
       for (final name in required) {
         final value = step.params[name];
@@ -500,6 +511,24 @@ abstract final class FlowCatalogLint {
               'the one that takes a plain path into this step\'s result.',
           step.id,
         );
+      }
+
+      // A "matches" Dart cannot parse fails the rule at run time with a
+      // sentence instead of a verdict, so it is worth catching here.
+      for (final rule in step.assertions) {
+        final pattern = rule['matches'];
+        if (pattern is! String) continue;
+        try {
+          RegExp(pattern);
+        } on FormatException catch (e) {
+          add(
+            'invalid-regex',
+            FlowLintSeverity.error,
+            '"matches": "$pattern" is not a regular expression Dart can '
+                'read (${e.message}), so the rule can never pass.',
+            step.id,
+          );
+        }
       }
 
       // $vars must already be extracted by an earlier step.
@@ -671,6 +700,17 @@ final class _Step {
             (rule['path'] as String).isNotEmpty)
           rule['path'] as String,
     ];
+  }
+
+  /// Every `require` and `expect` rule, as written.
+  Iterable<Map<Object?, Object?>> get assertions sync* {
+    for (final key in const ['require', 'expect']) {
+      final rules = raw[key];
+      if (rules is! List) continue;
+      for (final rule in rules) {
+        if (rule is Map<Object?, Object?>) yield rule;
+      }
+    }
   }
 
   /// Values the expander substitutes `$params` in — params plus require and

@@ -55,6 +55,37 @@ void main() {
       expect(body['hasRecording'], isFalse);
     });
 
+    test('says what a host action takes, when its host said so', () async {
+      FlowHandlerRegistry.instance.register(
+        'app.http',
+        (_) async => const {},
+        spec: const FannyActionSpec(
+          description: 'One HTTP request through the host client',
+          requiredParams: {'url'},
+          optionalParams: {'method'},
+          returns: {'statusCode'},
+        ),
+      );
+      FlowHandlerRegistry.instance.register('app.quiet', (_) async => const {});
+
+      final body = await FannyService.handle('ping', const {});
+      final specs = body['actionSpecs'] as Map<String, Object?>;
+
+      expect(specs['app.http'], {
+        'description': 'One HTTP request through the host client',
+        'requiredParams': ['url'],
+        'optionalParams': ['method'],
+        'returns': ['statusCode'],
+      });
+      expect(body['actions'], contains('app.quiet'));
+      expect(
+        specs.containsKey('app.quiet'),
+        isFalse,
+        reason: 'an action registered without a spec has nothing to say, '
+            'and an empty entry would read as "takes no params"',
+      );
+    });
+
     test('answers with or without the ext.fanny. prefix', () async {
       final bare = await FannyService.handle('ping', const {});
 

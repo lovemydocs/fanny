@@ -157,6 +157,23 @@ and throw without one. Mark those flows `excludeFromRunAll`, as the example
 does with `ask_for_note`, or register a handler that answers them before the
 gate runs.
 
+## A step that never returns
+
+A CI run is where a wedged step costs the most: nothing is watching, and the
+job burns its whole budget before a harness timeout kills it without naming
+the step. Nothing has a deadline by default, so set one for the gate:
+
+```dart
+UiFlowConfig.stepTimeout = const Duration(seconds: 30);
+```
+
+A single slow step can ask for more with `timeoutSeconds` in its own JSON.
+`ui.confirm` and `ui.ask` are exempt — they wait for a person — which is
+another reason to keep them out of the gate, as above. The budget is real
+clock, not pumped ticks, so it means the same here as it does on a device.
+`fanny_gate --install` does not set it for you: it is your call what a step
+in your app is allowed to take.
+
 ## Reading a failure
 
 Listen to the cubit and print the trail. Label the steps from the **expanded**

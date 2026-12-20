@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:fanny/src/engine/flow_catalog_lint.dart';
+import 'package:fanny/src/engine/flow_handler_registry.dart';
 import 'package:fanny/src/models/flow_definition.dart';
 
 /// Result of parsing clipboard text as a Fanny flow catalog.
@@ -98,6 +99,7 @@ abstract final class FlowCatalogPaste {
     final issues = FlowCatalogLint.run(
       {'pasted catalog': decoded},
       hostActions: hostActions,
+      hostSpecs: FlowHandlerRegistry.instance.specs,
       knownFlowIds: knownFlowIds,
     ).where((issue) => issue.rule != 'unused-fragment').toList();
 

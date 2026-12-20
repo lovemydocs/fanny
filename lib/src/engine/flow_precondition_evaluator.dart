@@ -77,6 +77,57 @@ class FlowPreconditionEvaluator {
       }
     }
 
+    if (rule.notEquals != null && value == rule.notEquals) {
+      return FlowPreconditionFailure(
+        message:
+            rule.message ??
+            'Expected ${rule.path} != ${rule.notEquals}, got $value',
+        rule: rule,
+      );
+    }
+
+    if (rule.max != null) {
+      final number = _asNum(value);
+      if (number == null || number > rule.max!) {
+        return FlowPreconditionFailure(
+          message:
+              rule.message ??
+              'Expected ${rule.path} <= ${rule.max}, got $value',
+          rule: rule,
+        );
+      }
+    }
+
+    if (rule.oneOf != null && !rule.oneOf!.contains(value)) {
+      return FlowPreconditionFailure(
+        message:
+            rule.message ??
+            'Expected ${rule.path} to be one of '
+                '${rule.oneOf!.join(', ')}, got $value',
+        rule: rule,
+      );
+    }
+
+    if (rule.matches != null) {
+      final pattern = _compile(rule.matches!);
+      if (pattern == null) {
+        return FlowPreconditionFailure(
+          message:
+              '"${rule.matches}" is not a regular expression Dart can read, '
+              'so ${rule.path} could not be checked',
+          rule: rule,
+        );
+      }
+      if (!pattern.hasMatch(value?.toString() ?? '')) {
+        return FlowPreconditionFailure(
+          message:
+              rule.message ??
+              'Expected ${rule.path} to match /${rule.matches}/, got $value',
+          rule: rule,
+        );
+      }
+    }
+
     if (rule.contains != null) {
       final needle = rule.contains!;
       final matched = switch (value) {
@@ -114,6 +165,21 @@ class FlowPreconditionEvaluator {
     path,
     FlowParameterInterpolator.scopeFor(context),
   );
+
+  /// Compiled patterns, so a `matches` in a repeating step is read once.
+  ///
+  /// A pattern Dart cannot parse caches as null and fails the rule with a
+  /// sentence instead of throwing out of the step; `fanny_lint` reports it
+  /// as `invalid-regex` before anything runs.
+  static final Map<String, RegExp?> _compiled = {};
+
+  static RegExp? _compile(String pattern) => _compiled.putIfAbsent(pattern, () {
+    try {
+      return RegExp(pattern);
+    } on FormatException {
+      return null;
+    }
+  });
 
   static bool _isPresent(dynamic value) {
     if (value == null) return false;
