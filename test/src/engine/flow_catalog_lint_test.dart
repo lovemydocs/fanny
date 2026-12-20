@@ -52,6 +52,38 @@ void main() {
       expect(_lint(_flow('app.anything', params: const {})), isEmpty);
     });
 
+    test('require paths that are tokens', () {
+      final issues = _lint({
+        'flows': [
+          {
+            'id': 'demo',
+            'name': 'Demo',
+            'layer': 'ui',
+            'steps': [
+              {
+                'id': 'make',
+                'name': 'Make',
+                'action': 'app.suggest',
+                'params': <String, Object?>{},
+                'extract': {'title': 'title'},
+              },
+              {
+                'id': 'one',
+                'name': 'One',
+                'action': 'ui.tap',
+                'params': {'key': 'target'},
+                'require': [
+                  {'path': r'$vars.title', 'notEmpty': true},
+                  {'path': r'$steps[0].title', 'notEmpty': true},
+                ],
+              },
+            ],
+          },
+        ],
+      });
+      expect(issues, isEmpty);
+    });
+
     test('an empty enterText, which clears the field', () {
       final issues = _lint(
         _flow('ui.enterText', params: const {'key': 'noteField', 'text': ''}),
@@ -222,6 +254,38 @@ void main() {
         },
       });
       expect(_rules(issues), {'runflow-cycle'});
+    });
+
+    /// `require` resolves `$vars` and `$steps` and nothing else, so a plain
+    /// path used to be compared as its own text: "status" contains an "s",
+    /// and the step passed for a reason that had nothing to do with the app.
+    test('a require path that is not a token', () {
+      final issues = _lint({
+        'flows': [
+          {
+            'id': 'demo',
+            'name': 'Demo',
+            'layer': 'ui',
+            'steps': [
+              {
+                'id': 'one',
+                'name': 'One',
+                'action': 'ui.tap',
+                'params': {'key': 'target'},
+                'require': [
+                  {'path': 'status', 'contains': 's'},
+                ],
+              },
+            ],
+          },
+        ],
+      });
+      expect(_rules(issues), {'require-path-token'});
+      expect(
+        issues.single.message,
+        contains(r'"$vars.status"'),
+        reason: 'the message has to say what to write instead',
+      );
     });
 
     test(r'a $vars nothing extracted', () {

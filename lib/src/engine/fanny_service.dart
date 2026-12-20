@@ -254,6 +254,9 @@ abstract final class FannyService {
     }
 
     try {
+      // One action on its own is still a step: it must not report what the
+      // last one found as the candidates it saw.
+      if (action.startsWith('ui.')) UiDriver.beginStep();
       final result = await registry.get(action)(stepParams);
       return {'ok': true, 'action': action, 'result': result};
     } catch (error) {

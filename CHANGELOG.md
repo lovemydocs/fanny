@@ -1,5 +1,10 @@
 ## Unreleased
 
+- **New lint rule `require-path-token`.** A `require` path has to be
+  `$vars.x` or `$steps[N].y`; a plain path was compared as its own text, so
+  `{"path": "status", "contains": "s"}` passed for the wrong reason. The
+  linter now says so, and at run time such a rule fails instead of passing.
+  (`expect` is the one that takes a plain path into the step's result.)
 - **One Fanny, everywhere.** Fanny's own chrome is fixed: the same light
   panel, HUD and dialog in every app it is opened in. **Removed:**
   `FannyTheme` (use `FannyPalette`), its fifteen color overrides and

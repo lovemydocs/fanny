@@ -96,6 +96,7 @@ abstract final class FlowCatalogLint {
     // What only the whole catalog can answer.
     'unknown-param': FlowLintSeverity.error,
     'unknown-var': FlowLintSeverity.error,
+    'require-path-token': FlowLintSeverity.error,
     'unknown-flow-id': FlowLintSeverity.error,
     'runflow-cycle': FlowLintSeverity.error,
     'runflow-depth': FlowLintSeverity.error,
@@ -479,6 +480,27 @@ abstract final class FlowCatalogLint {
         }
       }
 
+      // A require path is a token. The evaluator resolves $vars and $steps
+      // and nothing else, so a plain path used to be compared as its own
+      // text: `{"path": "status", "contains": "s"}` passed because the word
+      // "status" contains an "s".
+      for (final path in step.requirePaths) {
+        if (path.startsWith(r'$vars.') ||
+            path.startsWith(r'$steps[') ||
+            path.startsWith(r'$params.')) {
+          continue;
+        }
+        add(
+          'require-path-token',
+          FlowLintSeverity.error,
+          '"require" resolves \$vars and \$steps paths only, so "$path" '
+              'would be compared as the literal text "$path". Write '
+              '"\$vars.$path" when an earlier step extracts it — "expect" is '
+              'the one that takes a plain path into this step\'s result.',
+          step.id,
+        );
+      }
+
       // $vars must already be extracted by an earlier step.
       for (final name in _referencesIn(step.interpolated, r'$vars')) {
         if (!definedVars.contains(name)) {
@@ -628,6 +650,20 @@ final class _Step {
       if (when is Map) when['visible'],
       if (when is Map) when['notVisible'],
       if (repeat is Map) repeat['whileVisible'],
+    ];
+  }
+
+  /// Non-empty `require[].path` values, which the evaluator resolves as
+  /// tokens (flow_precondition_evaluator.dart:_resolveFromContext).
+  Iterable<String> get requirePaths {
+    final rules = raw['require'];
+    if (rules is! List) return const [];
+    return [
+      for (final rule in rules)
+        if (rule is Map &&
+            rule['path'] is String &&
+            (rule['path'] as String).isNotEmpty)
+          rule['path'] as String,
     ];
   }
 
