@@ -378,7 +378,6 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
       builder: (dialogContext) => FannyDialog(
         titleText: 'Run All summary',
         maxWidth: 560,
-        cancelableDialog: true,
         primaryButtonText: 'Close',
         secondaryButtonText: failuresCopy == null
             ? 'Copy summary'
@@ -527,7 +526,6 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
             'calls already made.',
         primaryButtonText: 'Reset',
         secondaryButtonText: 'Cancel',
-        cancelableDialog: true,
         onTapPrimaryButton: () => Navigator.of(dialogContext).pop(true),
         onTapSecondaryButton: () => Navigator.of(dialogContext).pop(false),
       ),
@@ -694,89 +692,83 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
     }
   }
 
+  /// Fanny's page, in Fanny's own chrome.
+  ///
+  /// The theme is built here rather than read from the host: the page sits
+  /// inside the host's app, and a `Theme.of` would hand it whatever the app
+  /// is painted with — a different Fanny in every app, and an unreadable one
+  /// wherever the app's colors do not suit a dense tool.
+  static final ThemeData _chrome = ThemeData(
+    useMaterial3: true,
+    brightness: FannyPalette.brightness,
+    scaffoldBackgroundColor: FannyPalette.paper,
+    colorScheme: const ColorScheme(
+      brightness: FannyPalette.brightness,
+      primary: FannyPalette.blue,
+      onPrimary: FannyPalette.paper,
+      secondary: FannyPalette.blue,
+      onSecondary: FannyPalette.paper,
+      error: FannyPalette.warm,
+      onError: FannyPalette.paper,
+      surface: FannyPalette.paper,
+      onSurface: FannyPalette.ink,
+    ),
+    dividerColor: FannyPalette.line,
+    appBarTheme: const AppBarTheme(
+      backgroundColor: FannyPalette.paper,
+      foregroundColor: FannyPalette.ink,
+      elevation: 0,
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
-    return FannyThemeBuilder(
-      builder: (context, preset) {
-        final isTerminal = preset == FannyThemePreset.terminal;
-        final onPrimary = isTerminal ? FannyPalette.paper : FannyPalette.paper;
-        final flowTheme = ThemeData(
-          useMaterial3: true,
-          brightness: FannyTheme.brightness,
-          scaffoldBackgroundColor: FannyPalette.paper,
-          colorScheme: ColorScheme(
-            brightness: FannyTheme.brightness,
-            primary: FannyTheme.primary,
-            onPrimary: onPrimary,
-            secondary: FannyTheme.primary,
-            onSecondary: onPrimary,
-            error: FannyPalette.warm,
-            onError: FannyPalette.paper,
-            surface: isTerminal ? FannyPalette.surface : FannyPalette.paper,
-            onSurface: FannyPalette.ink,
-          ),
-          dividerColor: FannyPalette.line,
-          appBarTheme: AppBarTheme(
-            backgroundColor: FannyPalette.paper,
-            foregroundColor: FannyPalette.ink,
-            elevation: 0,
-          ),
-        );
-
-        return Theme(
-          data: flowTheme,
-          child: Scaffold(
-            backgroundColor: FannyPalette.paper,
-            body: FlowRunnerScope(
-              cubit: _ensureCubit(),
-              child: FutureBuilder<List<FlowDefinition>>(
-                future: _loadFlows,
-                builder: (context, snapshot) {
-                  if (snapshot.hasError) {
-                    return Center(
-                      child: Text(
-                        'Failed to load flows: ${snapshot.error}',
-                        style: FannyStyles.bodySmall.copyWith(
-                          color: FannyPalette.warm,
-                        ),
-                      ),
-                    );
+    return Theme(
+      data: _chrome,
+      child: Scaffold(
+        backgroundColor: FannyPalette.paper,
+        body: FlowRunnerScope(
+          cubit: _ensureCubit(),
+          child: FutureBuilder<List<FlowDefinition>>(
+            future: _loadFlows,
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return Center(
+                  child: Text(
+                    'Failed to load flows: ${snapshot.error}',
+                    style: FannyStyles.bodySmall.copyWith(
+                      color: FannyPalette.warm,
+                    ),
+                  ),
+                );
+              }
+              if (!snapshot.hasData) {
+                return const Center(
+                  child: SizedBox(
+                    width: 28,
+                    height: 28,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: FannyPalette.blue,
+                    ),
+                  ),
+                );
+              }
+              _adoptLoadedFlows(snapshot.data!);
+              final flows = _flows ?? snapshot.data!;
+              return LayoutBuilder(
+                builder: (context, constraints) {
+                  final isNarrow = constraints.maxWidth < _narrowBreakpoint;
+                  if (isNarrow) {
+                    return _buildNarrowBody(context, flows);
                   }
-                  if (!snapshot.hasData) {
-                    return Center(
-                      child: SizedBox(
-                        width: isTerminal ? double.infinity : 28,
-                        height: isTerminal ? 2 : 28,
-                        child: isTerminal
-                            ? LinearProgressIndicator(
-                                minHeight: 2,
-                                color: FannyPalette.blue,
-                                backgroundColor: FannyPalette.line,
-                              )
-                            : CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: FannyPalette.blue,
-                              ),
-                      ),
-                    );
-                  }
-                  _adoptLoadedFlows(snapshot.data!);
-                  final flows = _flows ?? snapshot.data!;
-                  return LayoutBuilder(
-                    builder: (context, constraints) {
-                      final isNarrow = constraints.maxWidth < _narrowBreakpoint;
-                      if (isNarrow) {
-                        return _buildNarrowBody(context, flows);
-                      }
-                      return _buildWideBody(context, flows);
-                    },
-                  );
+                  return _buildWideBody(context, flows);
                 },
-              ),
-            ),
+              );
+            },
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 
@@ -902,12 +894,12 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
           child: Column(
             children: [
               _buildListHeader(),
-              Divider(height: 1, color: FannyPalette.line),
+              const Divider(height: 1, color: FannyPalette.line),
               Expanded(child: _buildFlowList(context, flows)),
             ],
           ),
         ),
-        VerticalDivider(width: 1, thickness: 1, color: FannyPalette.line),
+        const VerticalDivider(width: 1, thickness: 1, color: FannyPalette.line),
         Expanded(
           child: _selectedFlow == null
               ? _EmptySelection(flowCount: flows.where((f) => !f.hidden).length)
@@ -940,7 +932,7 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
     return Column(
       children: [
         _buildListHeader(),
-        Divider(height: 1, color: FannyPalette.line),
+        const Divider(height: 1, color: FannyPalette.line),
         Expanded(child: _buildFlowList(context, flows)),
       ],
     );
@@ -1296,7 +1288,7 @@ class _RunAllSummaryBody extends StatelessWidget {
             children: [
               TextSpan(
                 text: '$passed',
-                style: TextStyle(
+                style: const TextStyle(
                   color: FannyPalette.green,
                   fontWeight: FontWeight.w600,
                 ),
@@ -1351,7 +1343,7 @@ class _RunAllSummaryBody extends StatelessWidget {
 ///
 /// Lives in the dialog body rather than as a dialog button: [FannyDialog]
 /// offers only primary and secondary slots, and hosts can replace the whole
-/// dialog via [FannyTheme.dialogBuilder], so a new button field would be
+/// dialog, so a new button field would be
 /// dropped by every host builder already out there.
 class _CucumberExportAction extends StatefulWidget {
   const _CucumberExportAction({required this.results});
@@ -1398,7 +1390,7 @@ class _CucumberExportActionState extends State<_CucumberExportAction> {
       alignment: Alignment.centerLeft,
       child: TextButton.icon(
         onPressed: _exporting ? null : _export,
-        icon: Icon(Icons.science, size: 16, color: FannyPalette.blue),
+        icon: const Icon(Icons.science, size: 16, color: FannyPalette.blue),
         label: Text(
           _exporting ? 'Exporting…' : 'Export Cucumber',
           style: FannyStyles.bodySmall.copyWith(color: FannyPalette.blue),

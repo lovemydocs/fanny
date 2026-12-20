@@ -1,5 +1,13 @@
 ## Unreleased
 
+- **One Fanny, everywhere.** Fanny's own chrome is fixed: the same light
+  panel, HUD and dialog in every app it is opened in. **Removed:**
+  `FannyTheme` (use `FannyPalette`), its fifteen color overrides and
+  `apply()`, the dark `terminal` preset with `setPreset` / `presetNotifier` /
+  `FannyThemeBuilder`, and the `dialogBuilder` hook with `FannyDialogSpec` —
+  a host calling any of them will not compile. Your dialog still matters to a
+  flow as a *target*: register it with `UiDriver.registerWidgetType` and add
+  it to `UiDriver.dialogTypeNames`, which is what `ui.confirmDialog` names.
 - **Run the whole catalog from outside the app.** `ext.fanny.runAll` starts
   the same set the HUD's **Run All** button runs, or the ids you name with
   `only=a,b,c`, and `ext.fanny.report` with `format=batch` says how far in it

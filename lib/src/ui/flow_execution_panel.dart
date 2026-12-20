@@ -218,7 +218,7 @@ class _FlowExecutionPanelState extends State<FlowExecutionPanel> {
           onBack: widget.compact ? widget.onBack : null,
           source: widget.source,
         ),
-        Divider(height: 1, color: FannyPalette.line),
+        const Divider(height: 1, color: FannyPalette.line),
         Expanded(
           child: widget.compact
               ? FlowStepList(
@@ -240,7 +240,7 @@ class _FlowExecutionPanelState extends State<FlowExecutionPanel> {
                       ),
                     ),
                     if (showDetail) ...[
-                      VerticalDivider(
+                      const VerticalDivider(
                         width: 1,
                         thickness: 1,
                         color: FannyPalette.line,
@@ -262,7 +262,7 @@ class _FlowExecutionPanelState extends State<FlowExecutionPanel> {
                   ],
                 ),
         ),
-        Divider(height: 1, color: FannyPalette.line),
+        const Divider(height: 1, color: FannyPalette.line),
         _Footer(
           state: widget.state,
           flowName: widget.flow.name,
@@ -351,7 +351,7 @@ class _Header extends StatelessWidget {
             IconButton(
               tooltip: 'Back to flows',
               onPressed: onBack,
-              icon: Icon(Icons.arrow_back, size: 18, color: FannyPalette.ink),
+              icon: const Icon(Icons.arrow_back, size: 18, color: FannyPalette.ink),
             ),
           Expanded(
             child: Column(
@@ -489,14 +489,12 @@ class _Header extends StatelessWidget {
               text: runAllTotal != null ? 'Stop all' : 'Stop',
               icon: Icons.stop_outlined,
               filled: false,
-              keycap: 's',
               onPressed: onStop,
             )
           else
             FannyAction(
               text: 'Run',
               icon: Icons.play_arrow_outlined,
-              keycap: 'r',
               onPressed: onRun,
             ),
         ],
@@ -513,7 +511,7 @@ class _HeaderWriteBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(FannyTheme.radiusCompact),
+        borderRadius: BorderRadius.circular(FannyPalette.radiusCompact),
         border: Border.all(color: FannyPalette.line),
       ),
       child: Text(

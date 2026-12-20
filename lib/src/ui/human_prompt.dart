@@ -48,7 +48,6 @@ abstract final class HumanPrompt {
         bodyText: message,
         primaryButtonText: (yes == null || yes.isEmpty) ? 'Yes' : yes,
         secondaryButtonText: (no == null || no.isEmpty) ? 'No' : no,
-        cancelableDialog: true,
         onTapPrimaryButton: () => Navigator.of(dialogContext).pop(true),
         onTapSecondaryButton: () => Navigator.of(dialogContext).pop(false),
       ),
@@ -148,16 +147,16 @@ class _AskDialogState extends State<_AskDialog> {
               hintText: widget.hint,
               isDense: true,
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(FannyTheme.radiusCompact),
-                borderSide: BorderSide(color: FannyPalette.line),
+                borderRadius: BorderRadius.circular(FannyPalette.radiusCompact),
+                borderSide: const BorderSide(color: FannyPalette.line),
               ),
               enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(FannyTheme.radiusCompact),
-                borderSide: BorderSide(color: FannyPalette.line),
+                borderRadius: BorderRadius.circular(FannyPalette.radiusCompact),
+                borderSide: const BorderSide(color: FannyPalette.line),
               ),
               focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(FannyTheme.radiusCompact),
-                borderSide: BorderSide(color: FannyPalette.blue),
+                borderRadius: BorderRadius.circular(FannyPalette.radiusCompact),
+                borderSide: const BorderSide(color: FannyPalette.blue),
               ),
             ),
           ),
@@ -165,7 +164,6 @@ class _AskDialogState extends State<_AskDialog> {
       ),
       primaryButtonText: 'Continue',
       secondaryButtonText: 'Cancel',
-      cancelableDialog: true,
       onTapPrimaryButton: _submit,
       onTapSecondaryButton: () => Navigator.of(context).pop(),
     );

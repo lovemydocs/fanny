@@ -362,7 +362,6 @@ class _HudChipState extends State<_HudChip> {
   bool _collapsedByPause = false;
   bool _rerunning = false;
 
-
   void _onPauseChanged() {
     if (!mounted) return;
     final paused = UiDriver.isPaused.value;
@@ -430,102 +429,91 @@ class _HudChipState extends State<_HudChip> {
     final stepProgress = _stepProgress(state, displayFlow);
     final statusIcon = _statusIcon(state);
 
-    return FannyThemeBuilder(
-      builder: (context, preset) {
-        final surface = FannyPalette.overlaySurface.withValues(
-          alpha: widget.surfaceAlpha,
-        );
-        final fg = FannyPalette.overlayForeground;
-        final radius = FannyTheme.radius;
-        final border = Border.all(color: fg.withValues(alpha: 0.18));
+    final surface = FannyPalette.overlaySurface.withValues(
+      alpha: widget.surfaceAlpha,
+    );
+    const fg = FannyPalette.overlayForeground;
+    const radius = FannyPalette.radius;
+    final border = Border.all(color: fg.withValues(alpha: 0.18));
 
-        return SizedBox(
-          width: width,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (_expanded) ...[
-                if (hasBatchIssues) ...[
-                  _BatchIssuesPanel(
-                    issues: widget.batchIssues,
-                    maxHeight: _issuesMaxHeight,
-                    width: width,
-                  ),
-                  const SizedBox(height: 6),
-                ],
-                _StepsPanel(
-                  flow: displayFlow,
-                  state: state,
-                  maxHeight: widget.panelMaxHeight,
-                  width: width,
-                  surfaceAlpha: widget.surfaceAlpha,
-                ),
-                const SizedBox(height: 6),
-              ],
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: surface,
-                  borderRadius: BorderRadius.circular(radius),
-                  border: border,
-                  boxShadow: [
-                    BoxShadow(
-                      color: FannyPalette.ink.withValues(alpha: 0.16),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(radius),
-                  child: _HudBar(
-                    flowName: displayFlow.name,
-                    foreground: fg,
-                    expanded: _expanded,
-                    onToggle: _toggleExpanded,
-                    onDragDelta: widget.onDragDelta,
-                    state: state,
-                    isRunning: isRunning,
-                    isFinished: isFinished,
-                    isError: state is FlowRunnerStateError,
-                    stopSignal: widget.stopSignal,
-                    statusIcon: statusIcon,
-                    batchBadge: batchBadge,
-                    batchTally: batchTally,
-                    hasBatchIssues: hasBatchIssues,
-                    detailLine: _detailLine,
-                    stepProgress: stepProgress,
-                    onStop: widget.onStop,
-                    onClose: widget.onClose,
-                    onOpenFannyFlow: widget.onOpenFannyFlow,
-                    onRerun: widget.onRerun == null || _rerunning
-                        ? null
-                        : _handleRerun,
-                    onPause: () => widget.cubit.pauseUi(),
-                    onResume: () => widget.cubit.resumeUi(),
-                    onRetryStep: () => widget.cubit.retryFailedStep(),
-                    onContinue: () => widget.cubit.continueAfterFailure(),
-                    canCopyFailure:
-                        FlowFailureReport.forRun(displayFlow, state) != null,
-                    onCopyFailure: () {
-                      final report = FlowFailureReport.forRun(
-                        displayFlow,
-                        state,
-                      );
-                      if (report == null) return;
-                      copyStepClipboard(
-                        context,
-                        report,
-                        'Failure report copied',
-                      );
-                    },
-                  ),
-                ),
+    return SizedBox(
+      width: width,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_expanded) ...[
+            if (hasBatchIssues) ...[
+              _BatchIssuesPanel(
+                issues: widget.batchIssues,
+                maxHeight: _issuesMaxHeight,
+                width: width,
               ),
+              const SizedBox(height: 6),
             ],
+            _StepsPanel(
+              flow: displayFlow,
+              state: state,
+              maxHeight: widget.panelMaxHeight,
+              width: width,
+              surfaceAlpha: widget.surfaceAlpha,
+            ),
+            const SizedBox(height: 6),
+          ],
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: surface,
+              borderRadius: BorderRadius.circular(radius),
+              border: border,
+              boxShadow: [
+                BoxShadow(
+                  color: FannyPalette.ink.withValues(alpha: 0.16),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(radius),
+              child: _HudBar(
+                flowName: displayFlow.name,
+                foreground: fg,
+                expanded: _expanded,
+                onToggle: _toggleExpanded,
+                onDragDelta: widget.onDragDelta,
+                state: state,
+                isRunning: isRunning,
+                isFinished: isFinished,
+                isError: state is FlowRunnerStateError,
+                stopSignal: widget.stopSignal,
+                statusIcon: statusIcon,
+                batchBadge: batchBadge,
+                batchTally: batchTally,
+                hasBatchIssues: hasBatchIssues,
+                detailLine: _detailLine,
+                stepProgress: stepProgress,
+                onStop: widget.onStop,
+                onClose: widget.onClose,
+                onOpenFannyFlow: widget.onOpenFannyFlow,
+                onRerun: widget.onRerun == null || _rerunning
+                    ? null
+                    : _handleRerun,
+                onPause: () => widget.cubit.pauseUi(),
+                onResume: () => widget.cubit.resumeUi(),
+                onRetryStep: () => widget.cubit.retryFailedStep(),
+                onContinue: () => widget.cubit.continueAfterFailure(),
+                canCopyFailure:
+                    FlowFailureReport.forRun(displayFlow, state) != null,
+                onCopyFailure: () {
+                  final report = FlowFailureReport.forRun(displayFlow, state);
+                  if (report == null) return;
+                  copyStepClipboard(context, report, 'Failure report copied');
+                },
+              ),
+            ),
           ),
-        );
-      },
+        ],
+      ),
     );
   }
 
@@ -1025,11 +1013,11 @@ class _BatchIssuesPanel extends StatelessWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: FannyPalette.paper.withValues(alpha: 0.96),
-            borderRadius: BorderRadius.circular(FannyTheme.radius),
+            borderRadius: BorderRadius.circular(FannyPalette.radius),
             border: Border.all(color: FannyPalette.line),
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(FannyTheme.radius),
+            borderRadius: BorderRadius.circular(FannyPalette.radius),
             child: ListView.builder(
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
               shrinkWrap: true,
@@ -1040,7 +1028,7 @@ class _BatchIssuesPanel extends StatelessWidget {
                     padding: const EdgeInsets.only(bottom: 8),
                     child: Row(
                       children: [
-                        Icon(
+                        const Icon(
                           Icons.error_outline,
                           size: 16,
                           color: FannyPalette.warm,
@@ -1138,11 +1126,11 @@ class _BatchBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = FannyPalette.overlayForeground;
+    const fg = FannyPalette.overlayForeground;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: fg.withValues(alpha: 0.16),
-        borderRadius: BorderRadius.circular(FannyTheme.radius),
+        borderRadius: BorderRadius.circular(FannyPalette.radius),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -1359,7 +1347,7 @@ class _HudIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final side = size < 1 ? 1.0 : size;
-    final fg = FannyPalette.overlayForeground;
+    const fg = FannyPalette.overlayForeground;
     return IconButton(
       tooltip: tooltip,
       padding: EdgeInsets.zero,
@@ -1402,11 +1390,11 @@ class _StepsPanel extends StatelessWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: FannyPalette.paper.withValues(alpha: surfaceAlpha),
-            borderRadius: BorderRadius.circular(FannyTheme.radius),
+            borderRadius: BorderRadius.circular(FannyPalette.radius),
             border: Border.all(color: FannyPalette.line),
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(FannyTheme.radius),
+            borderRadius: BorderRadius.circular(FannyPalette.radius),
             child: FlowStepList(
               flow: flow,
               state: state,
@@ -1541,7 +1529,7 @@ class _UiFlowHighlightOverlayState extends State<UiFlowHighlightOverlay>
                           width: 1.5,
                         ),
                         borderRadius: BorderRadius.circular(
-                          FannyTheme.radiusCompact,
+                          FannyPalette.radiusCompact,
                         ),
                         color: FannyPalette.blue.withValues(alpha: 0.06),
                       ),

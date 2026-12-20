@@ -100,5 +100,8 @@ releases later.
 - **It cannot tell you a hook works.** Only a run can. The one thing worse
   than a missing hook is one that returns true for the wrong widget, since
   it makes Fanny confident about the wrong thing.
-- **It does not cover theming.** `FannyTheme.apply` and `dialogBuilder`
-  change how Fanny's own HUD looks, not what it can drive.
+- **There is nothing to theme.** Fanny's chrome is fixed and looks the same
+  in every app; `FannyTheme.apply` and `dialogBuilder` were removed in 1.6.0.
+  The app's own dialog still matters as a *target* — register it as a widget
+  type and add it to `UiDriver.dialogTypeNames` so `ui.confirmDialog` can
+  name it.

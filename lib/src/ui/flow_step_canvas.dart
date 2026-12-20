@@ -396,8 +396,8 @@ class _StatusLegend extends StatelessWidget {
 
     return Material(
       color: FannyPalette.paper,
-      elevation: FannyTheme.useElevation ? 1 : 0,
-      borderRadius: BorderRadius.circular(FannyTheme.radius),
+      elevation: FannyPalette.useElevation ? 1 : 0,
+      borderRadius: BorderRadius.circular(FannyPalette.radius),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         child: scrollable
@@ -453,17 +453,17 @@ class _FitAllButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: FannyPalette.paper,
-      elevation: FannyTheme.useElevation ? 1 : 0,
-      borderRadius: BorderRadius.circular(FannyTheme.radius),
+      elevation: FannyPalette.useElevation ? 1 : 0,
+      borderRadius: BorderRadius.circular(FannyPalette.radius),
       child: InkWell(
         onTap: onPressed,
-        borderRadius: BorderRadius.circular(FannyTheme.radius),
+        borderRadius: BorderRadius.circular(FannyPalette.radius),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.fit_screen, size: 16, color: FannyPalette.blue),
+              const Icon(Icons.fit_screen, size: 16, color: FannyPalette.blue),
               const SizedBox(width: 6),
               Text(
                 'Fit all',
@@ -508,8 +508,8 @@ class _FlowMinimap extends StatelessWidget {
       message: 'Jump to step',
       child: Material(
         color: FannyPalette.paper.withValues(alpha: 0.94),
-        elevation: FannyTheme.useElevation ? 2 : 0,
-        borderRadius: BorderRadius.circular(FannyTheme.radius),
+        elevation: FannyPalette.useElevation ? 2 : 0,
+        borderRadius: BorderRadius.circular(FannyPalette.radius),
         clipBehavior: Clip.antiAlias,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -775,16 +775,16 @@ class _StepNode extends StatelessWidget {
 
     return Material(
       color: background,
-      elevation: selected && FannyTheme.useElevation ? 1 : 0,
-      borderRadius: BorderRadius.circular(FannyTheme.radiusCompact),
+      elevation: selected && FannyPalette.useElevation ? 1 : 0,
+      borderRadius: BorderRadius.circular(FannyPalette.radiusCompact),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(FannyTheme.radiusCompact),
+        borderRadius: BorderRadius.circular(FannyPalette.radiusCompact),
         child: Container(
           width: 300,
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(FannyTheme.radiusCompact),
+            borderRadius: BorderRadius.circular(FannyPalette.radiusCompact),
             border: Border.all(color: borderColor, width: selected ? 2 : 1),
           ),
           child: Column(

@@ -85,7 +85,6 @@ abstract final class AppStrings {
     'settings.language': 'Language',
     'settings.appearance': 'Appearance',
     'settings.darkMode': 'Dark mode',
-    'settings.fannyPreset': 'Fanny HUD preset',
     'settings.pace': 'Flow pace',
     'settings.lab': 'Automation lab',
     'settings.labHint': 'Switches the example flows toggle on purpose.',
@@ -174,7 +173,6 @@ abstract final class AppStrings {
     'settings.language': 'Idioma',
     'settings.appearance': 'Apariencia',
     'settings.darkMode': 'Modo oscuro',
-    'settings.fannyPreset': 'Preset del HUD',
     'settings.pace': 'Ritmo de los flujos',
     'settings.lab': 'Laboratorio',
     'settings.labHint':
