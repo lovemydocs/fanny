@@ -325,6 +325,15 @@ restart.
 closes: the agent reads the live screen, starts the flow, reads the failure
 and fixes it without a person in the middle.
 
+### Connect an AI agent over MCP
+
+[`fanny_mcp`](https://github.com/lovemydocs/fanny/tree/main/packages/fanny_mcp)
+is the companion package that exposes that surface as an MCP server, so
+Copilot, Cursor, Claude Code or any other MCP client can explore the app, run
+a step, run a flow and read its report. It runs as a separate executable:
+read-only by default, limited to loopback, and nothing from it ships in your
+app. Its README walks through eight use cases on the example app.
+
 ## In your pipeline
 
 The flows you wrote for the HUD gate a build as they are. `FlowRunnerCubit` is
