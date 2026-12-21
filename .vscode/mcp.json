@@ -1,0 +1,15 @@
+{
+  "servers": {
+    "fanny": {
+      "type": "stdio",
+      "command": "dart",
+      "args": [
+        "run",
+        "bin/fanny_mcp.dart",
+        "--vm-service-uri-file",
+        "${workspaceFolder}/example/.fanny-vm-uri"
+      ],
+      "cwd": "${workspaceFolder}/packages/fanny_mcp"
+    }
+  }
+}

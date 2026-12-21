@@ -33,6 +33,9 @@
   <a href="https://flutter.dev">
     <img src="https://img.shields.io/badge/Flutter-%3E%3D3.32.0-02569B?logo=flutter" alt="Flutter SDK" />
   </a>
+  <a href="https://github.com/lovemydocs/fanny/tree/main/packages/fanny_mcp">
+    <img src="https://img.shields.io/badge/MCP-fanny__mcp-6E56CF" alt="MCP server: fanny_mcp" />
+  </a>
   <a href="https://opensource.org/licenses/MIT">
     <img src="https://img.shields.io/badge/license-MIT-green.svg" alt="license" />
   </a>
@@ -48,6 +51,14 @@
 <p align="center">
   <img src="https://raw.githubusercontent.com/lovemydocs/fanny/main/doc/fanny_demo.gif?v=1.6.0" alt="Fanny demo" />
 </p>
+
+> [!TIP]
+> **Let your AI agent explore the live app.** With
+> [`fanny_mcp`](https://github.com/lovemydocs/fanny/tree/main/packages/fanny_mcp),
+> Copilot, Cursor or Claude Code can read the screen over MCP. The bridge is
+> read-only by default; add `--allow-mutations` to let it tap and run flows.
+> Nothing extra ships in your app.
+> [How it works](#drive-the-app-from-an-ai-agent-mcp).
 
 > We run Fanny in production on our own Flutter apps — iOS, Android and Web,
 > 30 countries, several languages. We wrote it because every other route we
@@ -73,7 +84,13 @@ run the catalog on the build they already have, from a menu inside the app.
   ships [four skills](https://github.com/lovemydocs/fanny/blob/main/doc/skills.md) for the agent in your editor, and a
   [prompt](https://github.com/lovemydocs/fanny/blob/main/doc/ai-flow-prompt.md) for any chat model you already pay for.
   You can also record one by tapping through the app.
-  [All three routes](#write-a-flow-with-ai).
+  [All the routes](#write-a-flow-with-ai).
+- **Or hand the running app to an AI agent.** The
+  [`fanny_mcp`](https://github.com/lovemydocs/fanny/tree/main/packages/fanny_mcp)
+  companion lets Copilot, Cursor or Claude Code explore the live screen, tap,
+  run a flow and read its report over MCP. It is read-only until you allow
+  more, and works over loopback only.
+  [Drive the app from an AI agent](#drive-the-app-from-an-ai-agent-mcp).
 - **It finds *your* components, not just Material ones.** Host hooks teach it
   your buttons, dialogs and loaders, so a flow reads like your app.
 - **Evidence a developer can act on**: the step that failed, what was on
@@ -87,6 +104,7 @@ run the catalog on the build they already have, from a menu inside the app.
 
 **This page** — [Why Fanny](#why-fanny) · [Install](#install) ·
 [Quick start](#quick-start) · [**Write a flow with AI**](#write-a-flow-with-ai) ·
+[**AI agent over MCP**](#drive-the-app-from-an-ai-agent-mcp) ·
 [In your pipeline](#in-your-pipeline) · [Documentation](#documentation) ·
 [What it does not do](#what-it-does-not-do) ·
 [Example](#example) · [Versioning and support](#versioning-and-support)
@@ -274,18 +292,18 @@ This is the part people tend to like most, so it is worth being concrete:
 **you do not have to write the JSON yourself.** Describe the journey in
 plain words and let a model turn it into a flow Fanny can run.
 
-There are three routes. None of them asks you to integrate anything into
-your app, and they differ only in how much the model can see:
+There are four routes. None of them asks you to integrate anything beyond one
+call in your app, and they differ only in how much the model can see:
 
-|  | [Agent in your editor](https://github.com/lovemydocs/fanny/blob/main/doc/skills.md) | [Any chat model](https://github.com/lovemydocs/fanny/blob/main/doc/ai-flow-prompt.md) | [Agent + running app](https://github.com/lovemydocs/fanny/blob/main/doc/service-extensions.md) |
-| --- | --- | --- | --- |
-| Setup | one command, once | none | the one command, plus one call in your app |
-| Who fills the blanks | the skill, from your code | you, by hand | the skill, from your code **and** the live screen |
-| Missing `ValueKey` | offers to add it | you add it | offers to add it |
-| Checked before you restart | yes, by the linter | you check it | by the linter **and** by running the flow |
-| Sees the app on screen | no — you paste the outline | no — you paste the outline | yes, `ext.fanny.outline` |
-| Fixes its own failures | you paste the report back | you paste the report back | reads `ext.fanny.report` itself |
-| Works with | Claude Code, Cursor, Copilot, Codex, … | Claude, ChatGPT, Gemini, Grok, Copilot, local | any agent that can reach the Dart VM Service |
+|  | [Agent in your editor](https://github.com/lovemydocs/fanny/blob/main/doc/skills.md) | [Any chat model](https://github.com/lovemydocs/fanny/blob/main/doc/ai-flow-prompt.md) | [Agent + running app](https://github.com/lovemydocs/fanny/blob/main/doc/service-extensions.md) | [Agent over MCP (`fanny_mcp`)](https://github.com/lovemydocs/fanny/tree/main/packages/fanny_mcp) |
+| --- | --- | --- | --- | --- |
+| Setup | one command, once | none | the one command, plus one call in your app | that one call, plus an `mcp.json` entry |
+| Who fills the blanks | the skill, from your code | you, by hand | the skill, from your code **and** the live screen | the agent, from the live screen (and your code, with the skills) |
+| Missing `ValueKey` | offers to add it | you add it | offers to add it | names it from the exact finder error |
+| Checked before you restart | yes, by the linter | you check it | by the linter **and** by running the flow | by running the flow inline, then the linter |
+| Sees the app on screen | no — you paste the outline | no — you paste the outline | yes, `ext.fanny.outline` | yes, one compact line per widget |
+| Fixes its own failures | you paste the report back | you paste the report back | reads `ext.fanny.report` itself | reads the report and its `selectorRepair` patch |
+| Works with | Claude Code, Cursor, Copilot, Codex, … | Claude, ChatGPT, Gemini, Grok, Copilot, local | any agent that can reach the Dart VM Service | any MCP client: Copilot, Cursor, Claude Code, Windsurf, … |
 
 Why any of them beats recording a session: a recording only knows what your
 finger touched. A model can use a `ValueKey` straight from your code, call
@@ -316,7 +334,8 @@ end, including a step that misses and gets fixed.
 
 **With no agent at all**, paste [one prompt](https://github.com/lovemydocs/fanny/blob/main/doc/ai-flow-prompt.md) into the
 chat you already have open, with the screen outline under it. Nothing to
-integrate: no plugin, no API key, no MCP server, no "AI mode" in the package.
+integrate: no plugin, no API key, no "AI mode" in the package, and this route
+needs no MCP server either.
 `dart run fanny:fanny_context` fills the prompt's blanks from your source, and
 `dart run fanny:fanny_lint assets/dev_flows` checks the reply before you
 restart.
@@ -324,6 +343,90 @@ restart.
 **With the [service surface](https://github.com/lovemydocs/fanny/blob/main/doc/service-extensions.md) registered**, the loop
 closes: the agent reads the live screen, starts the flow, reads the failure
 and fixes it without a person in the middle.
+
+### Connect an AI agent over MCP
+
+Prefer a standard MCP client to wiring the VM Service by hand? See
+[Drive the app from an AI agent](#drive-the-app-from-an-ai-agent-mcp).
+
+## Drive the app from an AI agent (MCP)
+
+[**`fanny_mcp`**](https://github.com/lovemydocs/fanny/tree/main/packages/fanny_mcp)
+is Fanny's companion package. It turns the
+[service surface](https://github.com/lovemydocs/fanny/blob/main/doc/service-extensions.md)
+into a standard [MCP](https://modelcontextprotocol.io) server, so Copilot,
+Cursor, Claude Code or any MCP client can work on the app you already have
+running, the same way your QA team does. It runs as a **separate executable**:
+Fanny keeps its zero-dependency footprint, and nothing from `fanny_mcp` ships
+in your build.
+
+**What an agent can do with it**
+
+- **See the screen.** `fanny_outline` returns one compact line per widget,
+  such as `type=AppButton text="Sign in" key=signInButton`, instead of raw
+  JSON, so it costs far fewer tokens.
+- **Act, and wait for the UI to settle.** `fanny_step` runs one `ui.*` action
+  and returns a *stable* snapshot of the screen that follows, so the agent does
+  not guess when an animation or navigation has finished.
+- **Write a flow and prove it.** `fanny_run` runs the JSON the agent just drafted
+  inline, and `fanny_report` says which step passed. Only a flow that ran
+  green reaches `assets/dev_flows/`.
+- **Fix a broken flow.** A failed step keeps its exact finder error (`exists=0`
+  vs. ambiguous) and the deterministic
+  [`selectorRepair`](https://github.com/lovemydocs/fanny/blob/main/doc/reference.md)
+  patch, so the agent repairs the selector instead of guessing.
+- **Check a release.** It can run the **Run All** catalog, capture screenshots
+  with `fanny_shot`, and start or stop a recording.
+
+**Try it in three steps**
+
+1. Register the surface next to your other Fanny wiring with
+   `registerFannyServiceExtensions();`.
+2. Run the app and write its VM Service URI to a file the bridge rereads on
+   every restart:
+   `flutter run --vmservice-out-file=.fanny-vm-uri`. Add `.fanny-vm-uri` to
+   your `.gitignore`, because it holds the local VM Service token.
+3. Use Dart **3.8 or newer**. From the repository root, resolve the bridge's
+   dependencies once with `cd packages/fanny_mcp && dart pub get`. Then
+   register the server with your agent. For Copilot in VS Code, put this in
+   `.vscode/mcp.json`:
+
+   ```json
+   {
+     "servers": {
+       "fanny": {
+         "type": "stdio",
+         "command": "dart",
+         "args": [
+           "run",
+           "bin/fanny_mcp.dart",
+           "--vm-service-uri-file",
+           "${workspaceFolder}/example/.fanny-vm-uri"
+         ],
+         "cwd": "${workspaceFolder}/packages/fanny_mcp"
+       }
+     }
+   }
+   ```
+
+   Then ask: *"Use `fanny_ping` and tell me which actions and flows the app has."*
+
+**Safe by default.** The bridge starts **read-only**: it can inspect, but it
+cannot tap, type or run flows until you add `--allow-mutations`. `fanny_ping`
+tells the agent which mode it is in and how to change it. It only connects to
+a loopback VM Service, it opens no port, and it sends nothing to the cloud.
+
+The [`fanny_mcp` README](https://github.com/lovemydocs/fanny/tree/main/packages/fanny_mcp)
+has the setup for Cursor, Claude Code and other clients, every tool and
+option, troubleshooting, and **eight recipes on the example app**:
+- [Write and validate a flow](https://github.com/lovemydocs/fanny/blob/main/packages/fanny_mcp/README.md#3-write-a-new-flow-and-validate-it)
+- explore the app
+- sign in by prompt
+- diagnose a failure
+- Run All
+- record and polish a flow
+- review screenshots
+- read-only mode
 
 ## In your pipeline
 
@@ -420,6 +523,7 @@ a real browser. What neither route gives you is platform channels: see
 | [Host hooks](https://github.com/lovemydocs/fanny/blob/main/doc/host-hooks.md) | Your design system: widget types, dialogs, loaders, translations, a host catalog, the HTTP interceptor |
 | [Cucumber reports](https://github.com/lovemydocs/fanny/blob/main/doc/reports.md) | Export a run with failure screenshots and the calls each step made, and read it as HTML |
 | [Let a tool drive the build](https://github.com/lovemydocs/fanny/blob/main/doc/service-extensions.md) | The `ext.fanny.*` methods an agent drives |
+| [`fanny_mcp`](https://github.com/lovemydocs/fanny/tree/main/packages/fanny_mcp) | The MCP companion: agent setup, tools, safety, and eight recipes on the example app |
 | [Run your flows in CI](https://github.com/lovemydocs/fanny/blob/main/doc/ci-gate.md) | Driving the catalog from `flutter test`, and what a gate does not cover |
 
 ## What it does not do
