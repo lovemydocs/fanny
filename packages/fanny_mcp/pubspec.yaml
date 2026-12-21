@@ -1,8 +1,14 @@
 name: fanny_mcp
-description: MCP server for driving Fanny through the Dart VM Service.
+description: An MCP stdio server that lets AI agents inspect and interact with live Flutter apps through Fanny's Dart VM Service extensions.
 version: 0.1.0
-repository: https://github.com/lovemydocs/fanny
+homepage: https://github.com/lovemydocs/fanny/tree/main/packages/fanny_mcp
+repository: https://github.com/lovemydocs/fanny/tree/main/packages/fanny_mcp
 issue_tracker: https://github.com/lovemydocs/fanny/issues
+topics:
+  - mcp
+  - flutter
+  - testing
+  - ai
 
 environment:
   sdk: ">=3.8.0 <4.0.0"
