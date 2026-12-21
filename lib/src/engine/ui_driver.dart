@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:fanny/src/engine/flow_token_resolver.dart';
+import 'package:fanny/src/engine/selector_repair.dart';
 import 'package:fanny/src/engine/ui_flow_config.dart';
 import 'package:fanny/src/engine/ui_text_resolver.dart';
 
@@ -24,6 +26,17 @@ class UiFlowStopped implements Exception {
   String toString() => 'Stopped by user';
 }
 
+/// A finder that timed out after finding no live elements.
+class UiFinderNotFound extends TimeoutException {
+  UiFinderNotFound({
+    required this.params,
+    required String message,
+    required Duration duration,
+  }) : super(message, duration);
+
+  final Map<String, dynamic> params;
+}
+
 /// PNG + visible keys/texts captured when a UI step fails.
 class UiFailContext {
   const UiFailContext({
@@ -34,6 +47,7 @@ class UiFailContext {
     this.visibleKeys = const [],
     this.visibleTexts = const [],
     this.screenLines = const [],
+    this.selectorRepair,
   });
 
   final Uint8List? screenshot;
@@ -45,6 +59,7 @@ class UiFailContext {
 
   /// One finder-ready line per on-screen control ([screenOutlineLines]).
   final List<String> screenLines;
+  final SelectorRepair? selectorRepair;
 }
 
 /// Framework asserts captured during a UI action (not swallowed by retries).
@@ -332,11 +347,19 @@ class UiDriver {
   }
 
   /// Snapshot of the live frame and exists-level ValueKeys (UI failures).
-  static Future<UiFailContext> captureFailContext() async {
+  static Future<UiFailContext> captureFailContext({
+    Map<String, dynamic>? finder,
+    Map<String, dynamic>? originalParams,
+    String? action,
+  }) async {
     waitProgress.value = null;
     final keys = _collectVisibleKeys();
     final texts = _collectVisibleTexts();
-    final outline = screenOutlineLines();
+    final evidence = _screenFailureEvidence(
+      finder: finder,
+      originalParams: originalParams,
+      action: action,
+    );
     final png = UiFlowConfig.captureFailureScreenshots
         ? await _capturePng()
         : null;
@@ -349,8 +372,128 @@ class UiDriver {
       matchCandidates: List<Map<String, dynamic>>.from(_lastMatchCandidates),
       visibleKeys: keys,
       visibleTexts: texts,
-      screenLines: outline,
+      screenLines: evidence.lines,
+      selectorRepair: evidence.repair,
     );
+  }
+
+  static ({List<String> lines, SelectorRepair? repair}) _screenFailureEvidence({
+    Map<String, dynamic>? finder,
+    Map<String, dynamic>? originalParams,
+    String? action,
+  }) {
+    final literal = finder != null && originalParams != null
+        ? _repairableField(finder, originalParams, action)
+        : null;
+    if (literal == null || finder == null) {
+      return (lines: screenOutlineLines(), repair: null);
+    }
+    final type = finder['type'] as String?;
+    final icon = finder['icon'] as String?;
+    final candidates = <Map<String, dynamic>>[];
+    final lines = _screenOutlineLines(onScreen: (element) {
+      final widget = element.widget;
+      final key = widget.key;
+      if (key is! ValueKey<String> ||
+          key.value.isEmpty ||
+          (type != null && !_matchesType(widget, type)) ||
+          (icon != null && !_matchesIcon(widget, icon)) ||
+          !_isOnStage(element) ||
+          !_isVisible(element) ||
+          (widget is ButtonStyleButton && !widget.enabled) ||
+          (widget is IconButton && widget.onPressed == null)) {
+        return;
+      }
+      final text = _outlineTextUnder(element);
+      final label = _semanticsLabelOf(widget);
+      candidates.add({
+        'key': key.value,
+        if (text != null) 'text': text,
+        if (label != null) 'label': label,
+        if (type != null) 'sameType': true,
+        if (icon != null) 'sameIcon': true,
+      });
+    });
+    final repair = SelectorRepair.suggest(
+      finder: literal,
+      previousValue: finder[literal] as String,
+      candidates: candidates,
+    );
+    return (
+      lines: lines,
+      repair: repair != null && _matchesRepair(finder, repair) ? repair : null,
+    );
+  }
+
+  static String? _repairableField(
+    Map<String, dynamic> finder,
+    Map<String, dynamic> original,
+    String? action,
+  ) {
+    if (action != 'ui.tap' && action != 'ui.readText' && action != 'ui.waitFor') {
+      return null;
+    }
+    const supportedParams = {
+      'key',
+      'text',
+      'label',
+      'type',
+      'icon',
+      'timeoutSeconds',
+      'exactText',
+      'ignoreCase',
+      'visible',
+      'enabled',
+      'unique',
+    };
+    if (finder.keys.any((key) => !supportedParams.contains(key))) return null;
+    // Don't turn a post-interpolation value into a literal in the source.
+    if (!mapEquals(finder, original) ||
+        original.values.any(
+          (value) => value is String && FlowTokenResolver.pattern.hasMatch(value),
+        )) {
+      return null;
+    }
+
+    final selectors = ['key', 'text', 'label']
+        .where(
+          (key) => finder[key] is String && (finder[key] as String).isNotEmpty,
+        )
+        .toList();
+    return selectors.length == 1 ? selectors.single : null;
+  }
+
+  static bool _matchesRepair(Map<String, dynamic> finder, SelectorRepair repair) {
+    if (FlowTokenResolver.pattern.hasMatch(repair.replacement)) return false;
+    final candidateRoots = _findAll({'key': repair.candidateKey});
+    final proposedMatches = _findAll({
+      ...finder,
+      repair.finder: repair.replacement,
+    });
+    if (candidateRoots.length != 1 || proposedMatches.length != 1) return false;
+    final match = proposedMatches.single;
+    if (!_isOnStage(match) ||
+        !_isVisible(match) ||
+        (finder['enabled'] == true && !_isActionablyEnabled(match)) ||
+        (finder['text'] != null &&
+            _dropdownMenuIsOpen() &&
+            !_isInsideDropdownMenu(match))) {
+      return false;
+    }
+    var matchBelongsToCandidate = identical(
+      candidateRoots.single,
+      proposedMatches.single,
+    );
+    if (!matchBelongsToCandidate) {
+      _visitAncestors(proposedMatches.single, (ancestor) {
+        if (identical(ancestor, candidateRoots.single)) {
+          matchBelongsToCandidate = true;
+          return false;
+        }
+        return true;
+      });
+    }
+    return matchBelongsToCandidate;
   }
 
   /// Plain-text screen map for the AI prompt / clipboard (no coordinates).
@@ -366,12 +509,15 @@ class UiDriver {
   }
 
   /// Same rows as [screenOutline], without the empty-screen notice.
-  static List<String> screenOutlineLines() {
+  static List<String> screenOutlineLines() => _screenOutlineLines();
+
+  static List<String> _screenOutlineLines({void Function(Element)? onScreen}) {
     final lines = <String>[];
     var overflow = 0;
     void visitor(Element element) {
       if (_isFannyHudMeta(element.widget)) return;
       if (_isOnScreen(element)) {
+        onScreen?.call(element);
         final line = _outlineLineFor(element);
         if (line != null) {
           if (lines.length >= _maxScreenOutlineLines) {
@@ -555,7 +701,7 @@ class UiDriver {
       // Exist → scroll into view → prefer visible. Waiting for visible first
       // A direct tap resolver runs before a synthetic pointer.
       // so a covered hit (e.g. parent ColoredBox) is still actionable.
-      final existsWait = await _waitForElement(params, requireVisible: false);
+      final existsWait = await _waitForElement(params, diagnoseMissing: true);
       var element = existsWait.element;
       await _ensureVisible(element);
       await _settleUi();
@@ -802,6 +948,7 @@ class UiDriver {
       final wait = await _waitForElement(
         params,
         requireVisible: requireVisible,
+        diagnoseMissing: true,
       );
       return {
         'status': 'ok',
@@ -923,7 +1070,7 @@ class UiDriver {
     Map<String, dynamic> rawParams,
   ) async {
     final params = UiTextResolver.resolveParams(rawParams);
-    final wait = await _waitForElement(params);
+    final wait = await _waitForElement(params, diagnoseMissing: true);
     final element = wait.element;
     await _highlight(element, params: params);
     try {
@@ -1363,11 +1510,13 @@ class UiDriver {
   static Future<_WaitResult> _waitForElement(
     Map<String, dynamic> params, {
     bool requireVisible = false,
+    bool diagnoseMissing = false,
   }) async {
     final timeout = _timeoutFrom(params);
     final deadline = DateTime.now().add(timeout);
     final target = _describeMatch(params);
     var misses = 0;
+    var sawMatches = false;
     Element? lastExistsCandidate;
     try {
       while (true) {
@@ -1380,6 +1529,7 @@ class UiDriver {
         );
         final needEnabled = params['enabled'] == true;
         final existsMatches = _findAll(params);
+        sawMatches = sawMatches || existsMatches.isNotEmpty;
         final index = _indexFrom(params);
         final inMenu = existsMatches.where(_isInsideDropdownMenu).toList();
         // The closed button paints the same label as the open menu.
@@ -1413,20 +1563,25 @@ class UiDriver {
         }
         if (DateTime.now().isAfter(deadline)) {
           final rejected = existsPool.where((e) => !_isVisible(e)).toList();
-          throw TimeoutException(
-            _timeoutMessage(
-              params: params,
-              timeout: timeout,
-              index: index,
-              existsCount: existsPool.length,
-              visibleCount: visiblePool.length,
-              requireVisible: requireVisible,
-              nearMiss: lastExistsCandidate,
-              rejected: rejected,
-              needEnabled: needEnabled,
-            ),
-            timeout,
+          final message = _timeoutMessage(
+            params: params,
+            timeout: timeout,
+            index: index,
+            existsCount: existsPool.length,
+            visibleCount: visiblePool.length,
+            requireVisible: requireVisible,
+            nearMiss: lastExistsCandidate,
+            rejected: rejected,
+            needEnabled: needEnabled,
           );
+          if (diagnoseMissing && !sawMatches && !waitForMenuItem) {
+            throw UiFinderNotFound(
+              params: Map.unmodifiable(Map<String, dynamic>.from(params)),
+              message: message,
+              duration: timeout,
+            );
+          }
+          throw TimeoutException(message, timeout);
         }
         misses++;
         // Scroll only the list that owns an exists-but-not-visible candidate.

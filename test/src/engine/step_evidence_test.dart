@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:fanny/fanny.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -39,6 +41,33 @@ Future<void> _drive(
     'the flow never finished in ${budget.inSeconds}s; it is still '
     '${cubit.state.runtimeType}',
   );
+}
+
+void _applyPatch(Map<String, dynamic> catalog, List<dynamic> patch) {
+  for (final operation in patch.cast<Map<String, dynamic>>()) {
+    final segments = (operation['path'] as String).split('/').skip(1).toList();
+    final parent =
+        segments
+                .take(segments.length - 1)
+                .fold<dynamic>(
+                  catalog,
+                  (node, key) =>
+                      node is List ? node[int.parse(key)] : node[key],
+                )
+            as Map<String, dynamic>;
+    final key = segments.last;
+    switch (operation['op']) {
+      case 'test':
+        if (parent[key] != operation['value']) {
+          throw StateError('Test failed at ${operation['path']}');
+        }
+      case 'replace':
+        if (!parent.containsKey(key)) throw StateError('Missing key: $key');
+        parent[key] = operation['value'];
+      default:
+        throw UnsupportedError('${operation['op']}');
+    }
+  }
 }
 
 void main() {
@@ -107,6 +136,7 @@ void main() {
 
     final failed = steps.last;
     expect(failed.outcome, StepOutcome.failed);
+    expect(failed.selectorRepair, isNull);
     expect(
       failed.targetRect,
       isNull,
@@ -123,6 +153,156 @@ void main() {
       reason: 'the step that did find something still reports it',
     );
   });
+
+  testWidgets(
+    'a missing key reports an asset patch that can fix the failed flow',
+    (tester) async {
+      var taps = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: ElevatedButton(
+                key: const ValueKey('saveButton'),
+                onPressed: () => taps++,
+                child: const Text('Save'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      const asset = 'assets/flows/checkout.json';
+      const json = '''
+        {"flows":[null,{"id":"checkout","name":"Checkout","layer":"ui",
+          "steps":[{"id":"save","name":"Save changes","action":"ui.tap",
+                    "params":{"key":"saveBtn","timeoutSeconds":0}}]}]}
+      ''';
+      final load = await FlowCatalogLoader.readCatalogs([
+        asset,
+      ], (_) async => json);
+      final flow = load.flows.single;
+      FlowCatalog.replace(load.flows);
+
+      final cubit = FlowRunnerCubit();
+      addTearDown(cubit.close);
+      await _drive(tester, cubit, flow);
+
+      final state = cubit.state as FlowRunnerStateError;
+      final result = state.completedSteps.single;
+      expect(result.outcome, StepOutcome.failed);
+      expect(taps, 0, reason: 'Auto-heal must never retry the action');
+
+      FlowRunArchive.record(state);
+      addTearDown(FlowRunArchive.clear);
+      final body = await FannyService.handle('report', const {});
+      expect(body['ok'], isTrue);
+      final report = jsonDecode(body['report']! as String) as Map;
+      final step = (report['steps'] as List).single as Map;
+      expect(
+        step['selectorRepair'],
+        isA<Map>(),
+        reason:
+            '${step['error']}\n${result.screenLines}\n${result.visibleKeys}',
+      );
+      final repair = step['selectorRepair'] as Map;
+      expect(repair['target'], asset);
+      expect(repair['replacement'], 'saveButton');
+      expect(repair['patch'], [
+        {'op': 'test', 'path': '/flows/1/id', 'value': 'checkout'},
+        {'op': 'test', 'path': '/flows/1/steps/0/id', 'value': 'save'},
+        {'op': 'test', 'path': '/flows/1/steps/0/action', 'value': 'ui.tap'},
+        {
+          'op': 'test',
+          'path': '/flows/1/steps/0/params/key',
+          'value': 'saveBtn',
+        },
+        {
+          'op': 'replace',
+          'path': '/flows/1/steps/0/params/key',
+          'value': 'saveButton',
+        },
+      ]);
+      expect(FlowFailureReport.forRun(state.flow, state), contains(asset));
+      final copied = flow.copyWith(steps: [flow.steps.single.copyWith()]);
+      final copiedReport = jsonDecode(FlowRunReport.forRun(copied, state)!);
+      final copiedRepair = copiedReport['steps'][0]['selectorRepair'] as Map;
+      expect(copiedRepair['replacement'], 'saveButton');
+      expect(copiedRepair.containsKey('patch'), isFalse);
+
+      final patch = repair['patch'] as List<dynamic>;
+      final stale =
+          jsonDecode(json.replaceFirst('saveBtn', 'otherKey'))
+              as Map<String, dynamic>;
+      expect(() => _applyPatch(stale, patch), throwsStateError);
+      final catalog = jsonDecode(json) as Map<String, dynamic>;
+      _applyPatch(catalog, patch);
+      final fixed = FlowDefinitionJson.fromJson(catalog['flows'][1]);
+      final fixedCubit = FlowRunnerCubit();
+      addTearDown(fixedCubit.close);
+      await _drive(tester, fixedCubit, fixed);
+      expect(fixedCubit.state, isA<FlowRunnerStateFlowCompleted>());
+      expect(taps, 1);
+    },
+  );
+
+  for (final (name, candidate) in [
+    (
+      'duplicate',
+      const Row(
+        children: [
+          Padding(
+            padding: EdgeInsets.all(8),
+            child: Text('Save', key: ValueKey('saveButton')),
+          ),
+          Padding(
+            padding: EdgeInsets.all(8),
+            child: Text('Save', key: ValueKey('saveButton')),
+          ),
+        ],
+      ),
+    ),
+    (
+      'hidden',
+      const Offstage(child: Text('Save', key: ValueKey('saveButton'))),
+    ),
+    (
+      'disabled',
+      const ElevatedButton(
+        key: ValueKey('saveButton'),
+        onPressed: null,
+        child: Text('Save'),
+      ),
+    ),
+  ]) {
+    testWidgets('a $name replacement does not produce a repair', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: Center(child: candidate)),
+        ),
+      );
+      const flow = FlowDefinition(
+        id: 'checkout',
+        name: 'Checkout',
+        layer: FlowLayer.ui,
+        steps: [
+          FlowStep(
+            id: 'save',
+            name: 'Save changes',
+            action: 'ui.waitFor',
+            params: {'key': 'saveBtn', 'timeoutSeconds': 0},
+          ),
+        ],
+      );
+      final cubit = FlowRunnerCubit();
+      addTearDown(cubit.close);
+      await _drive(tester, cubit, flow);
+      final state = cubit.state as FlowRunnerStateError;
+      expect(state.completedSteps.single.selectorRepair, isNull);
+    });
+  }
 
   /// `_withoutLastEnteredField` drops a match whose text is what was just
   /// typed, so a waiter keeps polling for a result row instead of matching

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:fanny/src/engine/selector_repair.dart';
 import 'package:fanny/src/models/step_outcome.dart';
 
 final class StepResult {
@@ -31,6 +32,7 @@ final class StepResult {
 
     /// Finder-ready screen outline lines when a UI step failed.
     this.screenLines = const [],
+    this.selectorRepair,
   });
 
   final Map<String, dynamic> rawResult;
@@ -47,6 +49,7 @@ final class StepResult {
   final List<String> visibleKeys;
   final List<String> visibleTexts;
   final List<String> screenLines;
+  final SelectorRepair? selectorRepair;
 
   StepResult copyWith({
     Map<String, dynamic>? rawResult,
@@ -63,6 +66,7 @@ final class StepResult {
     List<String>? visibleKeys,
     List<String>? visibleTexts,
     List<String>? screenLines,
+    Object? selectorRepair = _unset,
   }) {
     return StepResult(
       rawResult: rawResult ?? this.rawResult,
@@ -89,6 +93,9 @@ final class StepResult {
       visibleKeys: visibleKeys ?? this.visibleKeys,
       visibleTexts: visibleTexts ?? this.visibleTexts,
       screenLines: screenLines ?? this.screenLines,
+      selectorRepair: identical(selectorRepair, _unset)
+          ? this.selectorRepair
+          : selectorRepair as SelectorRepair?,
     );
   }
 
@@ -109,7 +116,8 @@ final class StepResult {
             listEquals(other.matchCandidates, matchCandidates) &&
             listEquals(other.visibleKeys, visibleKeys) &&
             listEquals(other.visibleTexts, visibleTexts) &&
-            listEquals(other.screenLines, screenLines);
+            listEquals(other.screenLines, screenLines) &&
+            other.selectorRepair == selectorRepair;
   }
 
   @override
@@ -128,6 +136,7 @@ final class StepResult {
     Object.hashAll(visibleKeys),
     Object.hashAll(visibleTexts),
     Object.hashAll(screenLines),
+    selectorRepair,
   );
 }
 

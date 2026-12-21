@@ -129,6 +129,15 @@ In Fanny flow, the execution header provides **JSON** (run summary, no
 screenshots), **JUnit**, and—when a host export hook is registered—
 **Cucumber**.
 
+When a literal `ui.tap`, `ui.readText`, or `ui.waitFor` finder times out with
+no matches, the JSON report may include a deterministic `selectorRepair` based
+on visible, uniquely keyed widgets and similar key/text/label strings. Fanny
+does not retry the action. A supplied type or icon narrows the candidates.
+It includes an RFC 6902 `patch` and asset `target` only when the failed step
+maps unambiguously to its original asset JSON and the replacement selector
+resolves uniquely to the candidate; each patch is guarded by `test` operations.
+Ambiguous or weak matches are omitted.
+
 
 ## Parameter interpolation
 

@@ -1,3 +1,8 @@
+## Unreleased
+
+- Missing `ui.tap`, `ui.readText`, and `ui.waitFor` targets can report a
+  selector suggestion and guarded JSON Patch without retrying the action.
+
 ## 1.6.0
 
 - **A step can say how long it may take.** `"timeoutSeconds": 20` on a step,
