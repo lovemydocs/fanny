@@ -41,6 +41,11 @@ the `isolateId` from `getVM`. Service extensions are per isolate, so that id
 is not optional. `FannyService.handle` is also public and transport-free, for
 a host that wants to reach the same surface another way.
 
+For a domain-specific MCP server with compact screen responses and a
+read-only-by-default mode, see the companion
+[`fanny_mcp` package](../packages/fanny_mcp/README.md). It connects to this
+same VM Service surface and does not add dependencies to Fanny's core.
+
 Two things worth knowing before you wire it:
 
 - **It is a separate call, not a flag.** Adding a remote-control surface to an

@@ -23,6 +23,12 @@ jobs:
           cache: true
       - name: Install dependencies
         run: flutter pub get
+      - name: Analyze and test the MCP companion
+        working-directory: packages/fanny_mcp
+        run: |
+          dart pub get
+          dart analyze
+          dart test
       - name: Analyze
         run: flutter analyze --no-fatal-infos
       - name: Run tests
