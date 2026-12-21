@@ -1,4 +1,5 @@
 import 'package:fanny/fanny.dart';
+import 'package:fanny/src/engine/flow_source_location.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// The loader the runner page and `ext.fanny.*` share.
@@ -55,6 +56,27 @@ void main() {
     // the host half is all there is to read — which is the half that answers
     // "is this one in the build or not?".
     expect(load.sourceById['host_only'], 'Remote');
+  });
+
+  testWidgets('asset locations retain JSON array indexes for guarded patches', (
+    tester,
+  ) async {
+    final load = await FlowCatalogLoader.readCatalogs(
+      ['assets/flows.json'],
+      (_) async => '''
+        {"flows":[
+          {"id":"first","name":"First","layer":"ui","steps":[]},
+          {"id":"checkout","name":"Checkout","layer":"ui","steps":[
+            {"id":"start","name":"Start","action":"ui.back","params":{}},
+            {"id":"save","name":"Save","action":"ui.tap","params":{"key":"old"}}
+          ]}
+        ]}
+      ''',
+    );
+
+    final location = FlowSourceLocation.of(load.flows.last.steps.last)!;
+    expect(location.assetPath, 'assets/flows.json');
+    expect(location.pointer, '/flows/1/steps/1');
   });
 
   testWidgets('a host loader that throws keeps the assets and says why', (

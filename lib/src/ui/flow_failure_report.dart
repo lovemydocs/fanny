@@ -5,6 +5,7 @@ import 'package:fanny/src/models/flow_definition.dart';
 import 'package:fanny/src/models/step_outcome.dart';
 import 'package:fanny/src/models/step_result.dart';
 import 'package:fanny/src/ui/step_presentation.dart';
+import 'package:fanny/src/ui/flow_run_report.dart';
 
 /// Plain-text failure report for pasting into a chat.
 abstract final class FlowFailureReport {
@@ -96,6 +97,13 @@ abstract final class FlowFailureReport {
           ..writeln(
             const JsonEncoder.withIndent('  ').convert(result.resolvedParams),
           );
+      }
+      final repair = FlowRunReport.repairPayload(flow, step, result);
+      if (repair != null) {
+        buffer
+          ..writeln()
+          ..writeln('Selector repair:')
+          ..writeln(const JsonEncoder.withIndent('  ').convert(repair));
       }
       if (result.matchCandidates.isNotEmpty) {
         buffer

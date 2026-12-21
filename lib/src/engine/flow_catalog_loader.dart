@@ -7,6 +7,7 @@ import 'package:fanny/src/engine/fanny_assets.dart';
 import 'package:fanny/src/engine/flow_catalog.dart';
 import 'package:fanny/src/engine/flow_catalog_paste.dart';
 import 'package:fanny/src/engine/flow_handler_registry.dart';
+import 'package:fanny/src/engine/flow_source_location.dart';
 import 'package:fanny/src/models/flow_definition.dart';
 
 /// What one [FlowCatalogLoader.load] produced.
@@ -108,6 +109,7 @@ abstract final class FlowCatalogLoader {
   ) async {
     final flows = <FlowDefinition>[];
     final sources = <String, String>{};
+    final assetEntries = <({FlowDefinition flow, String asset, int index})>[];
     final skipped = <String>[];
 
     for (final key in keys) {
@@ -123,19 +125,32 @@ abstract final class FlowCatalogLoader {
           skipped.add('$key has no "flows" array');
           continue;
         }
-        for (final entry in raw) {
+        for (var flowIndex = 0; flowIndex < raw.length; flowIndex++) {
+          final entry = raw[flowIndex];
           try {
             final flow = FlowDefinitionJson.fromJson(
               Map<String, dynamic>.from(entry as Map),
             );
             flows.add(flow);
             sources[flow.id] = key;
+            assetEntries.add((flow: flow, asset: key, index: flowIndex));
           } catch (error) {
             skipped.add('a flow in $key could not be read: $error');
           }
         }
       } catch (error) {
         skipped.add('$key could not be read: $error');
+      }
+    }
+
+    final seen = <String>{};
+    final duplicateIds = {
+      for (final flow in flows)
+        if (!seen.add(flow.id)) flow.id,
+    };
+    for (final entry in assetEntries) {
+      if (!duplicateIds.contains(entry.flow.id)) {
+        FlowSourceLocation.attach(entry.flow, entry.asset, entry.index);
       }
     }
 

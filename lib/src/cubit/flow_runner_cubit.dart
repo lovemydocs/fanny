@@ -497,7 +497,11 @@ class FlowRunnerCubit extends ChangeNotifier {
         );
       }
       final errorMessage = _extractErrorMessage(e);
-      final failContext = await _captureUiFailContext(step.action);
+      final failContext = await _captureUiFailContext(
+        step.action,
+        finder: e is UiFinderNotFound ? e.params : null,
+        originalParams: step.params,
+      );
       _storeResult(
         context: context,
         completed: completed,
@@ -517,6 +521,7 @@ class FlowRunnerCubit extends ChangeNotifier {
           visibleKeys: failContext.visibleKeys,
           visibleTexts: failContext.visibleTexts,
           screenLines: failContext.screenLines,
+          selectorRepair: failContext.selectorRepair,
         ),
       );
       return _haltOrContinue(
@@ -757,11 +762,19 @@ class FlowRunnerCubit extends ChangeNotifier {
     return {...last, 'iterations': iterations};
   }
 
-  static Future<UiFailContext> _captureUiFailContext(String action) async {
+  static Future<UiFailContext> _captureUiFailContext(
+    String action, {
+    Map<String, dynamic>? finder,
+    Map<String, dynamic>? originalParams,
+  }) async {
     if (!action.startsWith('ui.')) {
       return const UiFailContext();
     }
-    return UiDriver.captureFailContext();
+    return UiDriver.captureFailContext(
+      finder: finder,
+      originalParams: originalParams,
+      action: action,
+    );
   }
 
   static Future<UiStepSnapshot> _captureUiStepSnapshot(String action) async {
