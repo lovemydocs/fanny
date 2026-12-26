@@ -779,7 +779,7 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
       child: SafeArea(
         bottom: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 4, 8, 4),
+          padding: const EdgeInsets.fromLTRB(4, 4, 2, 4),
           child: ListenableBuilder(
             listenable: cubit,
             builder: (context, _) {
@@ -789,71 +789,116 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
                   UiFlowConfig.leaveRunnerShell != null ||
                   Navigator.canPop(context);
               final canUseHost = hasHost && _canUseHostScreen(cubit);
-              return Row(
-                children: [
-                  Expanded(
-                    child: Row(
-                      children: [
-                        if (hasHost) ...[
-                          Flexible(
-                            child: Tooltip(
-                              message: 'Back to app',
-                              excludeFromSemantics: true,
-                              child: TextButton.icon(
-                                onPressed: canUseHost
-                                    ? () => _useHostScreen(copyOutline: false)
-                                    : null,
-                                style: TextButton.styleFrom(
-                                  foregroundColor: FannyPalette.blue,
-                                  disabledForegroundColor: FannyPalette.muted,
-                                  textStyle: FannyStyles.captionStrong,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                  ),
-                                ),
-                                icon: const Icon(Icons.chevron_left, size: 16),
-                                label: const Text(
-                                  'Back to app',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
+              return LayoutBuilder(
+                builder: (context, constraints) {
+                  // Sidebar is 360; full mobile list is wider. Compact when
+                  // "Back to app" + Fanny + Record would not fit.
+                  final compact = constraints.maxWidth < 420;
+                  return Row(
+                    children: [
+                      if (hasHost)
+                        TextButton.icon(
+                          onPressed: canUseHost
+                              ? () =>
+                                    _useHostScreen(copyOutline: false)
+                              : null,
+                          style: TextButton.styleFrom(
+                            foregroundColor: FannyPalette.blue,
+                            disabledForegroundColor: FannyPalette.muted,
+                            textStyle: FannyStyles.captionStrong,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 2,
+                            ),
+                            minimumSize: const Size(40, 40),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          icon: const Icon(Icons.chevron_left, size: 18),
+                          label: Text(
+                            compact ? 'App' : 'Back to app',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      Flexible(
+                        child: Padding(
+                          padding: EdgeInsets.only(left: hasHost ? 2 : 8),
+                          child: Text(
+                            'Fanny',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: FannyStyles.title.copyWith(
+                              color: FannyPalette.ink,
                             ),
                           ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: canRecord ? _startRecording : null,
+                        style: TextButton.styleFrom(
+                          foregroundColor: canRecord
+                              ? FannyPalette.warm
+                              : FannyPalette.muted,
+                          disabledForegroundColor: FannyPalette.muted,
+                          textStyle: FannyStyles.captionStrong,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                          ),
+                          minimumSize: const Size(40, 40),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.fiber_manual_record,
+                              size: 12,
+                              color: canRecord
+                                  ? FannyPalette.warm
+                                  : FannyPalette.muted,
+                            ),
+                            const SizedBox(width: 4),
+                            const Text('Record'),
+                          ],
+                        ),
+                      ),
+                      PopupMenuButton<_HeaderAction>(
+                        tooltip: 'More actions',
+                        enabled: canUseHost || canPaste,
+                        offset: const Offset(0, 40),
+                        padding: EdgeInsets.zero,
+                        onSelected: (action) {
+                          switch (action) {
+                            case _HeaderAction.copyOutline:
+                              _useHostScreen(copyOutline: true);
+                            case _HeaderAction.paste:
+                              _pasteCatalog();
+                          }
+                        },
+                        itemBuilder: (context) => [
+                          PopupMenuItem(
+                            value: _HeaderAction.copyOutline,
+                            enabled: canUseHost,
+                            child: const Text('Copy screen outline'),
+                          ),
+                          PopupMenuItem(
+                            value: _HeaderAction.paste,
+                            enabled: canPaste,
+                            child: const Text('Paste'),
+                          ),
                         ],
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Copy screen outline',
-                    onPressed: canUseHost
-                        ? () => _useHostScreen(copyOutline: true)
-                        : null,
-                    icon: Icon(
-                      Icons.screenshot_monitor_outlined,
-                      size: 18,
-                      color: canUseHost ? FannyPalette.ink : FannyPalette.muted,
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Paste',
-                    onPressed: canPaste ? _pasteCatalog : null,
-                    icon: Icon(
-                      Icons.content_paste_outlined,
-                      size: 18,
-                      color: canPaste ? FannyPalette.ink : FannyPalette.muted,
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Record',
-                    onPressed: canRecord ? _startRecording : null,
-                    icon: Icon(
-                      Icons.fiber_manual_record,
-                      size: 16,
-                      color: canRecord ? FannyPalette.warm : FannyPalette.muted,
-                    ),
-                  ),
-                ],
+                        icon: Icon(
+                          Icons.more_horiz,
+                          size: 20,
+                          color: (canUseHost || canPaste)
+                              ? FannyPalette.ink
+                              : FannyPalette.muted,
+                        ),
+                      ),
+                    ],
+                  );
+                },
               );
             },
           ),
@@ -1031,6 +1076,8 @@ class _EmptySelection extends StatelessWidget {
     );
   }
 }
+
+enum _HeaderAction { copyOutline, paste }
 
 enum _SummaryKind { passed, failed, blocked, stopped }
 
