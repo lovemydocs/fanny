@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/app_state.dart';
+import '../../app/app_theme.dart';
 import '../../data/job.dart';
 import '../../data/jobs_repository.dart';
 import '../../design/design.dart';
@@ -29,6 +30,17 @@ class _JobDetailPageState extends State<JobDetailPage> {
   final _checked = <int>{};
   bool _completed = false;
   String? _ordered;
+
+  static const _photoThumbs = <(IconData, String)>[
+    (Icons.thermostat_outlined, 'Gauge'),
+    (Icons.plumbing_outlined, 'Valve'),
+    (Icons.electrical_services_outlined, 'Panel'),
+    (Icons.handyman_outlined, 'Seal'),
+    (Icons.water_drop_outlined, 'Pressure'),
+    (Icons.construction_outlined, 'Bracket'),
+    (Icons.grid_view_outlined, 'Filter'),
+    (Icons.verified_outlined, 'Sign-off'),
+  ];
 
   @override
   void initState() {
@@ -169,24 +181,39 @@ class _JobDetailPageState extends State<JobDetailPage> {
             ),
           ),
           const SizedBox(height: AppTokens.gap),
-          _tabs(context),
+          AppSegmented(
+            labels: [
+              t('job.overview'),
+              t('job.parts'),
+              t('job.history'),
+            ],
+            keys: const ['tabOverview', 'tabParts', 'tabHistory'],
+            selectedIndex: _tab,
+            onChanged: (index) => setState(() => _tab = index),
+          ),
           const SizedBox(height: AppTokens.gap),
-          switch (_tab) {
-            1 => _parts(detail),
-            2 => _history(detail),
-            _ => _overview(detail),
-          },
+          AnimatedSwitcher(
+            duration: AppTokens.motion,
+            child: KeyedSubtree(
+              key: ValueKey(_tab),
+              child: switch (_tab) {
+                1 => _parts(detail),
+                2 => _history(detail),
+                _ => _overview(detail),
+              },
+            ),
+          ),
           const SizedBox(height: AppTokens.gap),
           AppSectionTitle(t('job.photos')),
           SizedBox(
-            height: 74,
+            height: 88,
             child: ListView.separated(
               key: const ValueKey('photoStrip'),
               scrollDirection: Axis.horizontal,
-              itemCount: 8,
+              itemCount: _photoThumbs.length,
               separatorBuilder: (_, __) =>
                   const SizedBox(width: AppTokens.gapSmall),
-              itemBuilder: (context, index) => _photo(context, index + 1),
+              itemBuilder: (context, index) => _photo(context, index),
             ),
           ),
         ],
@@ -194,36 +221,18 @@ class _JobDetailPageState extends State<JobDetailPage> {
     );
   }
 
-  Widget _tabs(BuildContext context) {
-    const keys = ['tabOverview', 'tabParts', 'tabHistory'];
-    const labels = ['job.overview', 'job.parts', 'job.history'];
-    return Row(
-      children: [
-        for (var i = 0; i < keys.length; i++) ...[
-          AppButton(
-            key: ValueKey(keys[i]),
-            label: t(labels[i]),
-            compact: true,
-            variant: _tab == i
-                ? AppButtonVariant.primary
-                : AppButtonVariant.secondary,
-            onPressed: () => setState(() => _tab = i),
-          ),
-          if (i != keys.length - 1) const SizedBox(width: AppTokens.gapSmall),
-        ],
-      ],
-    );
-  }
-
   Widget _overview(JobDetail detail) {
     final total = detail.checklist.length;
     final allChecked = _checked.length == total;
+    final palette = AppPalette.of(context);
     return AppCard(
       title: t('job.checklist'),
       trailing: Text(
         '${_checked.length} / $total',
         key: const ValueKey('checklistProgress'),
-        style: Theme.of(context).textTheme.bodySmall,
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+          fontFeatures: AppTokens.tabular,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -234,24 +243,33 @@ class _JobDetailPageState extends State<JobDetailPage> {
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Row(
                 children: [
-                  Icon(
-                    _checked.contains(i)
-                        ? Icons.check_circle
-                        : Icons.radio_button_unchecked,
-                    size: 18,
-                    color: _checked.contains(i)
-                        ? const Color(0xFF15803D)
-                        : Theme.of(context).colorScheme.onSurfaceVariant,
+                  AnimatedSwitcher(
+                    duration: AppTokens.motion,
+                    child: Icon(
+                      _checked.contains(i)
+                          ? Icons.check_circle
+                          : Icons.radio_button_unchecked,
+                      key: ValueKey(_checked.contains(i)),
+                      size: 18,
+                      color: _checked.contains(i)
+                          ? palette.success
+                          : Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Text(
-                      detail.checklist[i],
-                      key: ValueKey('checkItem_$i'),
+                    child: AnimatedDefaultTextStyle(
+                      duration: AppTokens.motion,
                       style: TextStyle(
+                        fontSize: 15,
+                        color: Theme.of(context).colorScheme.onSurface,
                         decoration: _checked.contains(i)
                             ? TextDecoration.lineThrough
-                            : null,
+                            : TextDecoration.none,
+                      ),
+                      child: Text(
+                        detail.checklist[i],
+                        key: ValueKey('checkItem_$i'),
                       ),
                     ),
                   ),
@@ -289,8 +307,8 @@ class _JobDetailPageState extends State<JobDetailPage> {
             Text(
               t('job.completed'),
               key: const ValueKey('jobStatus'),
-              style: const TextStyle(
-                color: Color(0xFF15803D),
+              style: TextStyle(
+                color: palette.success,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -373,17 +391,39 @@ class _JobDetailPageState extends State<JobDetailPage> {
 
   Widget _photo(BuildContext context, int index) {
     final scheme = Theme.of(context).colorScheme;
+    final palette = AppPalette.of(context);
+    final (icon, label) = _photoThumbs[index];
     return Container(
-      width: 96,
+      width: 104,
       decoration: BoxDecoration(
-        color: scheme.primary.withValues(alpha: 0.08),
+        color: palette.elevated,
         borderRadius: AppTokens.borderSmall,
-        border: Border.all(color: scheme.outlineVariant),
       ),
-      alignment: Alignment.center,
-      child: Text(
-        'Photo $index',
-        style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 22, color: scheme.primary),
+          const SizedBox(height: 6),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: scheme.onSurface,
+            ),
+          ),
+          Text(
+            'Step ${index + 1}',
+            style: TextStyle(
+              fontSize: 10,
+              fontFamily: 'monospace',
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ],
       ),
     );
   }

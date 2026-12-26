@@ -29,16 +29,14 @@ class InboxPage extends StatelessWidget {
                       children: [
                         Text(
                           t('inbox.title'),
-                          style: theme.textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
+                          style: theme.textTheme.titleLarge,
                         ),
                         const SizedBox(width: AppTokens.gapSmall),
                         Text(
                           '${messages.length}',
                           key: const ValueKey('inboxCount'),
                           style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
+                            fontFeatures: AppTokens.tabular,
                           ),
                         ),
                       ],
@@ -58,19 +56,23 @@ class InboxPage extends StatelessWidget {
               ),
               const SizedBox(height: AppTokens.gap),
               Expanded(
-                child: AppCard(
-                  padding: EdgeInsets.zero,
-                  child: messages.isEmpty
-                      ? KeyedSubtree(
-                          key: const ValueKey('inboxEmpty'),
-                          child: AppEmptyState(
-                            title: t('inbox.empty'),
-                            message: t('inbox.emptyHint'),
-                          ),
-                        )
-                      : ListView.separated(
+                child: messages.isEmpty
+                    ? KeyedSubtree(
+                        key: const ValueKey('inboxEmpty'),
+                        child: AppEmptyState(
+                          title: t('inbox.empty'),
+                          message: t('inbox.emptyHint'),
+                          iconName: 'inbox',
+                        ),
+                      )
+                    : AppCard(
+                        padding: EdgeInsets.zero,
+                        child: ListView.separated(
                           itemCount: messages.length,
-                          separatorBuilder: (_, __) => const Divider(height: 1),
+                          separatorBuilder: (_, __) => Divider(
+                            height: 1,
+                            color: theme.colorScheme.outlineVariant,
+                          ),
                           itemBuilder: (context, index) {
                             final message = messages[index];
                             return Dismissible(
@@ -86,7 +88,7 @@ class InboxPage extends StatelessWidget {
                                 label: 'inboxMessage',
                                 container: true,
                                 child: Material(
-                                  color: theme.colorScheme.surface,
+                                  color: Colors.transparent,
                                   child: Padding(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 14,
@@ -97,8 +99,8 @@ class InboxPage extends StatelessWidget {
                                         Icon(
                                           AppIcons.byName('inbox'),
                                           size: 18,
-                                          color:
-                                              theme.colorScheme.onSurfaceVariant,
+                                          color: theme
+                                              .colorScheme.onSurfaceVariant,
                                         ),
                                         const SizedBox(width: 12),
                                         Expanded(
@@ -109,8 +111,7 @@ class InboxPage extends StatelessWidget {
                                               Text(
                                                 message.title,
                                                 style: theme
-                                                    .textTheme
-                                                    .bodyMedium
+                                                    .textTheme.bodyMedium
                                                     ?.copyWith(
                                                       fontWeight:
                                                           FontWeight.w600,
@@ -118,12 +119,8 @@ class InboxPage extends StatelessWidget {
                                               ),
                                               Text(
                                                 message.body,
-                                                style: theme.textTheme.bodySmall
-                                                    ?.copyWith(
-                                                      color: theme
-                                                          .colorScheme
-                                                          .onSurfaceVariant,
-                                                    ),
+                                                style:
+                                                    theme.textTheme.bodySmall,
                                               ),
                                             ],
                                           ),
@@ -148,7 +145,7 @@ class InboxPage extends StatelessWidget {
                             );
                           },
                         ),
-                ),
+                      ),
               ),
             ],
           ),

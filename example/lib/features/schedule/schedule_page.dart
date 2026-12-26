@@ -85,15 +85,10 @@ class _SchedulePageState extends State<SchedulePage> {
                 final selected = _dateController.text.trim() == iso;
                 return Material(
                   color: selected
-                      ? theme.colorScheme.primary.withValues(alpha: 0.10)
-                      : theme.colorScheme.surface,
+                      ? theme.colorScheme.primary.withValues(alpha: 0.14)
+                      : theme.colorScheme.surfaceContainerHighest,
                   shape: RoundedRectangleBorder(
                     borderRadius: AppTokens.borderSmall,
-                    side: BorderSide(
-                      color: selected
-                          ? theme.colorScheme.primary
-                          : theme.colorScheme.outlineVariant,
-                    ),
                   ),
                   child: InkWell(
                     key: ValueKey('day_$index'),
@@ -112,8 +107,11 @@ class _SchedulePageState extends State<SchedulePage> {
                           Text(
                             _weekday(date),
                             style: theme.textTheme.labelSmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                              fontWeight: FontWeight.w700,
+                              color: selected
+                                  ? theme.colorScheme.primary
+                                  : theme.colorScheme.onSurfaceVariant,
+                              fontWeight: FontWeight.w600,
+                              fontFamily: 'monospace',
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -122,6 +120,7 @@ class _SchedulePageState extends State<SchedulePage> {
                             iso,
                             style: theme.textTheme.bodySmall?.copyWith(
                               fontWeight: FontWeight.w600,
+                              fontFamily: 'monospace',
                             ),
                           ),
                         ],
@@ -219,7 +218,7 @@ class _SchedulePageState extends State<SchedulePage> {
   }
 
   static String _weekday(DateTime date) {
-    const names = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+    const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     return names[date.weekday - 1];
   }
 }

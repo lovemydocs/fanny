@@ -47,9 +47,9 @@ class AppButton extends StatelessWidget {
         scheme.primary,
       ),
       AppButtonVariant.secondary => (
-        scheme.surface,
+        scheme.surfaceContainerHighest,
         scheme.onSurface,
-        scheme.outlineVariant,
+        Colors.transparent,
       ),
       AppButtonVariant.ghost => (
         Colors.transparent,
@@ -75,7 +75,9 @@ class AppButton extends StatelessWidget {
             child: Container(
               decoration: BoxDecoration(
                 borderRadius: AppTokens.borderSmall,
-                border: Border.all(color: border),
+                border: border == Colors.transparent
+                    ? null
+                    : Border.all(color: border),
               ),
               padding: EdgeInsets.symmetric(
                 horizontal: compact ? 12 : 18,

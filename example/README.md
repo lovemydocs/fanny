@@ -72,7 +72,7 @@ app does once:
 | `check_in_guest` | site | navigate, `longPress`, `readText`, `ui.back`, `waitUntilGone` |
 | `login_missing` / `login_wrong` | auth | error paths |
 | `sign_in` | auth | hidden fragment: credentials → shell → Board tab |
-| `load_catalog` / `http_session` | network | DummyJSON + JSONPlaceholder with cURL on each step |
+| `load_catalog` / `http_session` | network | DummyJSON products + JSONPlaceholder with cURL on each step |
 | `host_smoke` | general | only exists in the host catalog (Settings → Host catalog) |
 
 **Run All** skips `ask_for_note` (needs typing) and `audit_overflow` (fails on

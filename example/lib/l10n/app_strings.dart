@@ -22,7 +22,12 @@ abstract final class AppStrings {
     'nav.settings': 'Settings',
     'action.runAutomations': 'Run automations',
     'action.runAutomationsShort': 'Automations',
-    'hint.automations': 'No sign-in needed — the flows sign in for you.',
+    'action.launchDemo': 'Launch demo · Finish job',
+    'hint.automations':
+        'Starts the flow runner — try Finish job, then a deliberate failure.',
+    'login.fannyLine':
+        'Fanny drives this app end to end: taps, drags, dialogs, HTTP and audits.',
+    'login.signInHint': 'Or sign in to explore the board yourself.',
     'action.signIn': 'Sign in',
     'action.signOut': 'Sign out',
     'action.markDone': 'Mark done',
@@ -56,6 +61,8 @@ abstract final class AppStrings {
     'dashboard.syncing': 'Syncing…',
     'dashboard.syncFailed': 'Sync failed',
     'dashboard.week': 'This week',
+    'dashboard.onTrack': 'On track',
+    'dashboard.needsAttention': 'Needs attention',
     'board.open': 'Open',
     'board.done': 'Done',
     'board.empty': 'No open jobs',
@@ -76,7 +83,8 @@ abstract final class AppStrings {
     'schedule.none': 'No visit booked yet',
     'inbox.title': 'Inbox',
     'inbox.empty': 'Inbox zero',
-    'inbox.emptyHint': 'Swipe a message away or archive them all.',
+    'inbox.emptyHint':
+        'Nothing waiting. Swipe a row or archive all — inbox_triage does the same with repeat.whileVisible.',
     'inbox.pending': 'pending',
     'site.title': 'Site',
     'site.noContacts': 'No contacts',
@@ -87,15 +95,22 @@ abstract final class AppStrings {
     'settings.darkMode': 'Dark mode',
     'settings.pace': 'Flow pace',
     'settings.lab': 'Automation lab',
-    'settings.labHint': 'Switches the example flows toggle on purpose.',
+    'settings.labIntro':
+        'Failure and edge-case switches the demo flows flip on purpose.',
+    'settings.labHint':
+        'Leave these off unless a flow asks — each one is a scenario, not a preference.',
     'settings.brokenLayout': 'Broken layout',
-    'settings.brokenLayoutHint': 'Overflows this screen for ui.auditScreen.',
+    'settings.brokenLayoutHint':
+        'Forces a RenderFlex overflow so ui.auditScreen can catch it.',
     'settings.flakySync': 'Flaky sync',
-    'settings.flakySyncHint': 'app.flakySync fails twice, then succeeds.',
+    'settings.flakySyncHint':
+        'app.flakySync fails twice, then succeeds — retry reports flaky.',
     'settings.offline': 'Simulate offline',
-    'settings.offlineHint': 'Job detail and sync fail until you turn it off.',
+    'settings.offlineHint':
+        'Job detail and sync throw until you clear the switch.',
     'settings.hostCatalog': 'Host catalog',
-    'settings.hostCatalogHint': 'Adds host flows with a Host badge.',
+    'settings.hostCatalogHint':
+        'Injects host-owned flows (Host badge) beside the bundled catalog.',
     'common.loading': 'Loading…',
     'common.signedInAs': 'Signed in as',
   };
@@ -110,7 +125,12 @@ abstract final class AppStrings {
     'nav.settings': 'Ajustes',
     'action.runAutomations': 'Ejecutar automatizaciones',
     'action.runAutomationsShort': 'Automatizar',
-    'hint.automations': 'No hace falta entrar — los flujos entran por ti.',
+    'action.launchDemo': 'Lanzar demo · Finish job',
+    'hint.automations':
+        'Abre el runner — prueba Finish job y luego un fallo a propósito.',
+    'login.fannyLine':
+        'Fanny conduce esta app de punta a punta: toques, arrastres, diálogos, HTTP y auditorías.',
+    'login.signInHint': 'O entra para explorar el tablero tú mismo.',
     'action.signIn': 'Entrar',
     'action.signOut': 'Salir',
     'action.markDone': 'Marcar hecho',
@@ -144,6 +164,8 @@ abstract final class AppStrings {
     'dashboard.syncing': 'Sincronizando…',
     'dashboard.syncFailed': 'Fallo al sincronizar',
     'dashboard.week': 'Esta semana',
+    'dashboard.onTrack': 'Al día',
+    'dashboard.needsAttention': 'Requiere atención',
     'board.open': 'Abiertos',
     'board.done': 'Hechos',
     'board.empty': 'Sin trabajos abiertos',
@@ -164,7 +186,8 @@ abstract final class AppStrings {
     'schedule.none': 'Aún no hay visita reservada',
     'inbox.title': 'Bandeja',
     'inbox.empty': 'Bandeja a cero',
-    'inbox.emptyHint': 'Desliza un mensaje o archívalos todos.',
+    'inbox.emptyHint':
+        'Nada pendiente. Desliza una fila o archiva todo — inbox_triage hace lo mismo con repeat.whileVisible.',
     'inbox.pending': 'pendientes',
     'site.title': 'Sitio',
     'site.noContacts': 'Sin contactos',
@@ -175,16 +198,22 @@ abstract final class AppStrings {
     'settings.darkMode': 'Modo oscuro',
     'settings.pace': 'Ritmo de los flujos',
     'settings.lab': 'Laboratorio',
+    'settings.labIntro':
+        'Interruptores de fallos y casos límite que los flujos del demo activan a propósito.',
     'settings.labHint':
-        'Interruptores que los flujos del ejemplo usan a propósito.',
+        'Déjalos apagados salvo que un flujo lo pida — cada uno es un escenario, no una preferencia.',
     'settings.brokenLayout': 'Layout roto',
-    'settings.brokenLayoutHint': 'Provoca overflow para ui.auditScreen.',
+    'settings.brokenLayoutHint':
+        'Fuerza un overflow de RenderFlex para que ui.auditScreen lo detecte.',
     'settings.flakySync': 'Sync inestable',
-    'settings.flakySyncHint': 'app.flakySync falla dos veces y luego funciona.',
+    'settings.flakySyncHint':
+        'app.flakySync falla dos veces y luego funciona — retry lo marca flaky.',
     'settings.offline': 'Simular sin conexión',
-    'settings.offlineHint': 'El detalle y el sync fallan hasta desactivarlo.',
+    'settings.offlineHint':
+        'El detalle y el sync fallan hasta que apagues el interruptor.',
     'settings.hostCatalog': 'Catálogo del host',
-    'settings.hostCatalogHint': 'Añade flujos del host con el badge Host.',
+    'settings.hostCatalogHint':
+        'Inyecta flujos del host (badge Host) junto al catálogo embebido.',
     'common.loading': 'Cargando…',
     'common.signedInAs': 'Sesión de',
   };

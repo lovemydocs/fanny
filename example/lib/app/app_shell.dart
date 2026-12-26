@@ -77,24 +77,34 @@ class AppShell extends StatelessWidget {
             ),
             alignment: Alignment.center,
             child: Text(
-              'F',
+              'Fd',
               style: TextStyle(
                 color: scheme.onPrimary,
                 fontWeight: FontWeight.w800,
-                fontSize: 13,
+                fontSize: 11,
+                fontFamily: 'monospace',
               ),
             ),
           ),
           const SizedBox(width: 10),
-          Text(t('app.title')),
+          Flexible(
+            child: Text(
+              t('app.title'),
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ),
           if (wide) ...[
             const SizedBox(width: 10),
-            Text(
-              t('app.subtitle'),
-              style: TextStyle(
-                color: scheme.onSurfaceVariant,
-                fontSize: 12,
-                fontWeight: FontWeight.w400,
+            Flexible(
+              child: Text(
+                t('app.subtitle'),
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: scheme.onSurfaceVariant,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w400,
+                ),
               ),
             ),
           ],
@@ -102,7 +112,7 @@ class AppShell extends StatelessWidget {
       ),
       actions: [
         Padding(
-          padding: const EdgeInsets.only(right: 12),
+          padding: const EdgeInsets.only(right: 8),
           child: AppButton(
             key: const ValueKey('flowsButton'),
             label: wide

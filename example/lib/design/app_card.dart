@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../app/app_theme.dart';
 import 'app_tokens.dart';
 
-/// Bordered surface used for every panel in the example.
+/// Soft elevated surface used for panels. Borders are reserved for accent.
 class AppCard extends StatelessWidget {
   const AppCard({
     super.key,
@@ -25,6 +26,7 @@ class AppCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final palette = AppPalette.of(context);
     final heading = title;
     final content = Padding(
       padding: padding,
@@ -38,10 +40,7 @@ class AppCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     heading,
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: scheme.onSurface,
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: theme.textTheme.titleSmall,
                   ),
                 ),
                 if (trailing != null) trailing!,
@@ -55,22 +54,22 @@ class AppCard extends StatelessWidget {
     );
 
     return Material(
-      color: scheme.surface,
+      color: accented
+          ? scheme.primary.withValues(alpha: 0.08)
+          : palette.elevated,
       shape: RoundedRectangleBorder(
         borderRadius: AppTokens.border,
-        side: BorderSide(
-          color: accented ? scheme.primary : scheme.outlineVariant,
-        ),
+        side: accented
+            ? BorderSide(color: scheme.primary.withValues(alpha: 0.35))
+            : BorderSide.none,
       ),
       clipBehavior: Clip.antiAlias,
-      child: onTap == null
-          ? content
-          : InkWell(onTap: onTap, child: content),
+      child: onTap == null ? content : InkWell(onTap: onTap, child: content),
     );
   }
 }
 
-/// Small section heading used above groups of cards.
+/// Section heading used above groups of content. Normal case, not ALL-CAPS.
 class AppSectionTitle extends StatelessWidget {
   const AppSectionTitle(this.label, {super.key, this.trailing});
 
@@ -85,14 +84,7 @@ class AppSectionTitle extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Text(
-              label.toUpperCase(),
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-                letterSpacing: 0.8,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
+            child: Text(label, style: theme.textTheme.titleSmall),
           ),
           if (trailing != null) trailing!,
         ],

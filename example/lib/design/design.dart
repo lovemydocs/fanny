@@ -6,4 +6,5 @@ export 'app_empty_state.dart';
 export 'app_field.dart';
 export 'app_loader.dart';
 export 'app_metric_tile.dart';
+export 'app_segmented.dart';
 export 'app_tokens.dart';

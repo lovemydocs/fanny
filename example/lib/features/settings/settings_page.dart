@@ -64,7 +64,7 @@ class SettingsPage extends StatelessWidget {
                     onChanged: (value) => AppState.darkMode.value = value,
                   ),
                 ),
-                const Divider(height: 1),
+                Divider(height: 1, color: theme.colorScheme.outlineVariant),
                 ValueListenableBuilder<UiFlowPace>(
                   valueListenable: UiFlowConfig.pace,
                   builder: (context, pace, _) => ListTile(
@@ -103,6 +103,11 @@ class SettingsPage extends StatelessWidget {
           ),
           const SizedBox(height: AppTokens.gap),
           AppSectionTitle(t('settings.lab')),
+          Text(
+            t('settings.labIntro'),
+            style: theme.textTheme.bodySmall?.copyWith(height: 1.4),
+          ),
+          const SizedBox(height: AppTokens.gapSmall),
           AppCard(
             padding: EdgeInsets.zero,
             child: Column(
@@ -113,21 +118,21 @@ class SettingsPage extends StatelessWidget {
                   hint: t('settings.brokenLayoutHint'),
                   notifier: AppState.labBrokenLayout,
                 ),
-                const Divider(height: 1),
+                Divider(height: 1, color: theme.colorScheme.outlineVariant),
                 _LabSwitch(
                   switchKey: 'flakySyncSwitch',
                   title: t('settings.flakySync'),
                   hint: t('settings.flakySyncHint'),
                   notifier: AppState.labFlakySync,
                 ),
-                const Divider(height: 1),
+                Divider(height: 1, color: theme.colorScheme.outlineVariant),
                 _LabSwitch(
                   switchKey: 'offlineSwitch',
                   title: t('settings.offline'),
                   hint: t('settings.offlineHint'),
                   notifier: AppState.labOffline,
                 ),
-                const Divider(height: 1),
+                Divider(height: 1, color: theme.colorScheme.outlineVariant),
                 _LabSwitch(
                   switchKey: 'hostCatalogSwitch',
                   title: t('settings.hostCatalog'),
@@ -140,9 +145,7 @@ class SettingsPage extends StatelessWidget {
           const SizedBox(height: AppTokens.gapSmall),
           Text(
             t('settings.labHint'),
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+            style: theme.textTheme.bodySmall,
           ),
           const _BrokenLayoutBlock(),
           const SizedBox(height: AppTokens.gap),
@@ -239,7 +242,6 @@ class _BrokenLayoutBlockState extends State<_BrokenLayoutBlock> {
               decoration: BoxDecoration(
                 color: scheme.error.withValues(alpha: 0.08),
                 borderRadius: AppTokens.borderSmall,
-                border: Border.all(color: scheme.error.withValues(alpha: 0.4)),
               ),
               child: Text(
                 'Overflowing card ${i + 1}',
