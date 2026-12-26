@@ -248,6 +248,8 @@ void _registerHostHooks() {
 
   // `{"l10n": "action.markDone"}` resolves in the active locale.
   UiTextResolver.lookup = AppStrings.lookup;
+  // Finder inspector can offer l10n candidates for on-screen text.
+  UiTextResolver.keyForText = AppStrings.keyForText;
 }
 
 /// Walks up from the matched element to the design-system button.

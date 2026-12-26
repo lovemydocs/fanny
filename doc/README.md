@@ -13,6 +13,7 @@ install it, and a first flow in five steps. Everything else lives here.
 | [Write a flow with an AI model](ai-flow-prompt.md) | The prompt to paste into any chat, how to fill its blanks with `fanny_context`, and what to check before you save |
 | [Worked examples](ai-flow-examples.md) | Four journeys end to end, including a step that misses and gets fixed |
 | [Record a flow](recording.md) | Tapping through the app instead of describing it, and handing the recording to a model |
+| [Finder inspector](finder-inspector.md) | Loupe in the HUD: tap a widget, read ranked finders, copy `ui.tap` / `ui.waitFor` / `ui.readText` |
 
 ## Writing and running steps
 

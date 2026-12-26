@@ -302,6 +302,23 @@ class UiDriver {
     return matches.isEmpty ? null : matches.first;
   }
 
+  /// How many currently visible widgets match [params].
+  ///
+  /// Uses the same resolver as live steps ([UiTextResolver] + `_findAll`),
+  /// then keeps only visible matches — the count the finder inspector shows.
+  static int countVisibleMatches(Map<String, dynamic> params) {
+    final resolved = UiTextResolver.resolveParams(params);
+    return _findAll(resolved).where(_isVisible).length;
+  }
+
+  /// Registered `type` finder name for [widget], or null.
+  static String? registeredTypeName(Widget widget) {
+    return _registeredTypeName(widget);
+  }
+
+  /// Global paint rect of [element], or null when not laid out.
+  static Rect? globalRectOf(Element element) => _globalRectOf(element);
+
   /// Texts under the first match, or empty when nothing matches.
   static List<String> textsUnder(Map<String, dynamic> params) {
     final match = firstMatch(params);

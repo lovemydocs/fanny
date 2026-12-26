@@ -8,6 +8,12 @@ class UiTextResolver {
   /// Host-provided key lookup. Receives the raw `l10n` value.
   static String Function(String key)? lookup;
 
+  /// Optional reverse of [lookup]: visible string → translation key.
+  ///
+  /// When set, the finder inspector can offer `{"l10n": "..."}` candidates
+  /// for on-screen text. Unknown strings return null.
+  static String? Function(String text)? keyForText;
+
   /// Copies [params] resolving `l10n` into `text` when present.
   ///
   /// `l10n` wins over an existing `text`. Unknown keys throw.
@@ -40,5 +46,14 @@ class UiTextResolver {
       );
     }
     return resolve(key);
+  }
+
+  /// Reverse of [resolveKey] when [keyForText] is registered.
+  static String? reverseLookup(String text) {
+    final reverse = keyForText;
+    if (reverse == null) return null;
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return null;
+    return reverse(trimmed);
   }
 }
