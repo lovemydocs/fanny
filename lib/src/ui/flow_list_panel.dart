@@ -35,6 +35,12 @@ class FlowListPanel extends StatefulWidget {
   final bool hasAnyFlowData;
   final bool isExportingCucumber;
 
+  /// Case-insensitive query from the runner header search field.
+  final String searchQuery;
+
+  /// Clears the header search when the empty-state action is used.
+  final VoidCallback? onClearSearch;
+
   const FlowListPanel({
     super.key,
     required this.flows,
@@ -52,6 +58,8 @@ class FlowListPanel extends StatefulWidget {
     required this.isRunningAllFlows,
     required this.hasAnyFlowData,
     this.isExportingCucumber = false,
+    this.searchQuery = '',
+    this.onClearSearch,
   });
 
   @override
@@ -183,14 +191,16 @@ class _FlowListPanelState extends State<FlowListPanel> {
     (FlowLayer.ui, 'UI'),
   ];
 
-  /// Flows matching every active filter except [ignoreDomain] / [ignoreLayer].
-  /// Used so chip badges reflect the other axes (e.g. UI selected → domain
-  /// chips show how many UI flows each domain has).
+  /// Flows matching every active filter except [ignoreDomain] / [ignoreLayer]
+  /// / [ignoreOutcome]. Used so chip badges reflect the other axes
+  /// (e.g. UI selected → domain chips show how many UI flows each domain has).
   List<FlowDefinition> _flowsForChipCounts({
     bool ignoreDomain = false,
     bool ignoreLayer = false,
+    bool ignoreOutcome = false,
   }) {
     return _visibleFlows.where((flow) {
+      if (!_matchesSearch(flow)) return false;
       final domainOk =
           ignoreDomain ||
           _selectedDomain == _allDomain ||
@@ -200,7 +210,9 @@ class _FlowListPanelState extends State<FlowListPanel> {
           _selectedLayer == _allLayer ||
           flow.layer == _selectedLayer;
       final outcomeOk =
-          _outcomeFilter == null || _matchesOutcome(flow, _outcomeFilter!);
+          ignoreOutcome ||
+          _outcomeFilter == null ||
+          _matchesOutcome(flow, _outcomeFilter!);
       return domainOk && layerOk && outcomeOk;
     }).toList();
   }
@@ -219,6 +231,7 @@ class _FlowListPanelState extends State<FlowListPanel> {
 
   List<FlowDefinition> get _domainFlows {
     return _visibleFlows.where((flow) {
+      if (!_matchesSearch(flow)) return false;
       final domainOk =
           _selectedDomain == _allDomain || flow.domain == _selectedDomain;
       final layerOk =
@@ -233,12 +246,54 @@ class _FlowListPanelState extends State<FlowListPanel> {
     return _domainFlows.where((flow) => _matchesOutcome(flow, filter)).toList();
   }
 
-  /// Unfiltered catalog still skips Manual flows. Any domain/layer/outcome
-  /// filter means the user chose that set, so Run All includes Manual too.
-  bool get _filtersNarrowed =>
+  bool get _hasActiveSearch => widget.searchQuery.trim().isNotEmpty;
+
+  bool get _hasActiveFilters =>
+      _hasActiveSearch ||
       _selectedDomain != _allDomain ||
       _selectedLayer != _allLayer ||
       _outcomeFilter != null;
+
+  /// Unfiltered catalog still skips Manual flows. Any domain/layer/outcome
+  /// filter means the user chose that set, so Run All includes Manual too.
+  bool get _filtersNarrowed =>
+      _hasActiveSearch ||
+      _selectedDomain != _allDomain ||
+      _selectedLayer != _allLayer ||
+      _outcomeFilter != null;
+
+  bool _matchesSearch(FlowDefinition flow) {
+    final query = widget.searchQuery.trim().toLowerCase();
+    if (query.isEmpty) return true;
+    if (flow.name.toLowerCase().contains(query)) return true;
+    if (flow.id.toLowerCase().contains(query)) return true;
+    if (flow.domain.toLowerCase().contains(query)) return true;
+    if (flow.description.toLowerCase().contains(query)) return true;
+    for (final tag in _searchTags(flow)) {
+      if (tag.toLowerCase().contains(query)) return true;
+    }
+    return false;
+  }
+
+  List<String> _searchTags(FlowDefinition flow) {
+    return [
+      if (flow.layer == FlowLayer.ui) 'UI',
+      if (flow.layer == FlowLayer.mw) 'Network',
+      if (flow.mutates) 'Write',
+      if (flow.excludeFromRunAll) 'Manual',
+      if (widget.pastedFlowIds.contains(flow.id)) 'Pasted',
+      if (widget.hostFlowIds.contains(flow.id)) widget.hostFlowLabel,
+    ];
+  }
+
+  void _clearSearchAndFilters() {
+    _applyFilters(() {
+      _selectedDomain = _allDomain;
+      _selectedLayer = _allLayer;
+      _outcomeFilter = null;
+    });
+    widget.onClearSearch?.call();
+  }
 
   bool _defaultIncluded(FlowDefinition flow) {
     if (_filtersNarrowed) return true;
@@ -276,17 +331,51 @@ class _FlowListPanelState extends State<FlowListPanel> {
   bool _matchesOutcome(FlowDefinition flow, _OutcomeFilter filter) {
     final state = widget.flowStatesById[flow.id];
     return switch (filter) {
-      _OutcomeFilter.failed => state is FlowRunnerStateError,
-      _OutcomeFilter.blocked =>
-        state is FlowRunnerStateFlowCompleted &&
-            state.completedSteps.any((s) => s.outcome == StepOutcome.blocked),
+      _OutcomeFilter.passed => _isPassed(state),
+      _OutcomeFilter.failed => _isFailed(state),
+      _OutcomeFilter.notRun => _isNotRun(state),
     };
   }
 
-  void _toggleOutcome(_OutcomeFilter filter) {
-    _applyFilters(() {
-      _outcomeFilter = _outcomeFilter == filter ? null : filter;
-    });
+  bool _isPassed(FlowRunnerState? state) {
+    if (state is! FlowRunnerStateFlowCompleted) return false;
+    final steps = state.completedSteps;
+    if (steps.any((s) => s.errorMessage == 'Stopped by user')) return false;
+    if (steps.any((s) => s.outcome == StepOutcome.blocked)) return false;
+    return true;
+  }
+
+  bool _isFailed(FlowRunnerState? state) {
+    if (state is FlowRunnerStateError) return true;
+    if (state is FlowRunnerStateFlowCompleted) {
+      return state.completedSteps.any(
+        (s) => s.outcome == StepOutcome.blocked,
+      );
+    }
+    return false;
+  }
+
+  bool _isNotRun(FlowRunnerState? state) =>
+      state == null || state is FlowRunnerStateIdle;
+
+  void _selectOutcome(_OutcomeFilter? filter) {
+    _applyFilters(() => _outcomeFilter = filter);
+  }
+
+  Duration? _totalRunDuration(FlowRunnerState? state) {
+    final steps = switch (state) {
+      FlowRunnerStateFlowCompleted(:final completedSteps) => completedSteps,
+      FlowRunnerStateError(:final completedSteps) => completedSteps,
+      _ => null,
+    };
+    if (steps == null || steps.isEmpty) return null;
+    var elapsedMs = 0;
+    for (final step in steps) {
+      final d = step.duration;
+      if (d != null) elapsedMs += d.inMilliseconds;
+    }
+    if (elapsedMs <= 0) return null;
+    return Duration(milliseconds: elapsedMs);
   }
 
   List<_ListEntry> get _listEntries {
@@ -330,40 +419,34 @@ class _FlowListPanelState extends State<FlowListPanel> {
     }
   }
 
-  (int passed, int failed, int blocked) _counts(
+  (int passed, int failed, int notRun) _outcomeCounts(
     List<FlowDefinition> visibleFlows,
   ) {
     var passed = 0;
     var failed = 0;
-    var blocked = 0;
+    var notRun = 0;
     for (final flow in visibleFlows) {
       final state = widget.flowStatesById[flow.id];
-      if (state is FlowRunnerStateError) {
+      if (_isPassed(state)) {
+        passed++;
+      } else if (_isFailed(state)) {
         failed++;
-        continue;
-      }
-      if (state is FlowRunnerStateFlowCompleted) {
-        final steps = state.completedSteps;
-        if (steps.any((s) => s.outcome == StepOutcome.blocked)) {
-          blocked++;
-        } else if (steps.any((s) => s.errorMessage == 'Stopped by user')) {
-          continue;
-        } else {
-          passed++;
-        }
+      } else if (_isNotRun(state)) {
+        notRun++;
       }
     }
-    return (passed, failed, blocked);
+    return (passed, failed, notRun);
   }
 
   @override
   Widget build(BuildContext context) {
+    final colors = FannyPalette.of(context);
     if (_visibleFlows.isEmpty) {
       return Center(
         child: Text(
           'No flows found.\nAdd .json files to assets/dev_flows/.',
           textAlign: TextAlign.center,
-          style: FannyStyles.bodySmall.copyWith(color: FannyPalette.muted),
+          style: FannyStyles.bodySmall.copyWith(color: colors.muted),
         ),
       );
     }
@@ -373,7 +456,12 @@ class _FlowListPanelState extends State<FlowListPanel> {
         state is FlowRunnerStateRunning || widget.isRunningAllFlows;
     final domainFlows = _domainFlows;
     final filtered = _filteredFlows;
-    final (passed, failed, blocked) = _counts(domainFlows);
+    final searchPool = _flowsForChipCounts(
+      ignoreDomain: true,
+      ignoreLayer: true,
+      ignoreOutcome: true,
+    );
+    final (passed, failed, notRun) = _outcomeCounts(searchPool);
     final runnable = _runAllFlows;
     final failedFlows = _failedFlows;
     final exportable = filtered
@@ -384,7 +472,8 @@ class _FlowListPanelState extends State<FlowListPanel> {
         .toList(growable: false);
     final domains = _availableDomains;
     final entries = _listEntries;
-    final hasRunResults = passed > 0 || failed > 0 || blocked > 0;
+    final showFilters =
+        domains.length > 1 || _hasMultipleLayers || _visibleFlows.isNotEmpty;
     final manualInView = domainFlows
         .where((flow) => flow.excludeFromRunAll)
         .length;
@@ -395,23 +484,23 @@ class _FlowListPanelState extends State<FlowListPanel> {
       children: [
         if (unknownActions.isNotEmpty)
           Material(
-            color: FannyPalette.warning.withValues(alpha: 0.18),
+            color: colors.warning.withValues(alpha: 0.18),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.warning_amber_rounded,
                     size: 18,
-                    color: FannyPalette.warning,
+                    color: colors.warning,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       'Unknown actions: ${unknownActions.join(', ')}',
                       style: FannyStyles.bodySmall.copyWith(
-                        color: FannyPalette.ink,
+                        color: colors.ink,
                         fontSize: 12,
                         height: 1.35,
                       ),
@@ -421,7 +510,7 @@ class _FlowListPanelState extends State<FlowListPanel> {
               ),
             ),
           ),
-        if (domains.length > 1 || _hasMultipleLayers || hasRunResults)
+        if (showFilters)
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
             child: LayoutBuilder(
@@ -466,23 +555,14 @@ class _FlowListPanelState extends State<FlowListPanel> {
                                 _applyFilters(() => _selectedLayer = id),
                       )
                     : null;
-                final results = hasRunResults
-                    ? _ResultSummary(
-                        passed: passed,
-                        failed: failed,
-                        blocked: blocked,
-                        failedSelected:
-                            _outcomeFilter == _OutcomeFilter.failed,
-                        blockedSelected:
-                            _outcomeFilter == _OutcomeFilter.blocked,
-                        onFailedTap: isRunning || failed == 0
-                            ? null
-                            : () => _toggleOutcome(_OutcomeFilter.failed),
-                        onBlockedTap: isRunning || blocked == 0
-                            ? null
-                            : () => _toggleOutcome(_OutcomeFilter.blocked),
-                      )
-                    : null;
+                final results = _OutcomeFilterBar(
+                  total: searchPool.length,
+                  passed: passed,
+                  failed: failed,
+                  notRun: notRun,
+                  selected: _outcomeFilter,
+                  onSelected: isRunning ? null : _selectOutcome,
+                );
 
                 if (wideFilters &&
                     domainRail != null &&
@@ -497,10 +577,8 @@ class _FlowListPanelState extends State<FlowListPanel> {
                           layerControl,
                         ],
                       ),
-                      if (results != null) ...[
-                        const SizedBox(height: 8),
-                        results,
-                      ],
+                      const SizedBox(height: 8),
+                      results,
                     ],
                   );
                 }
@@ -513,27 +591,20 @@ class _FlowListPanelState extends State<FlowListPanel> {
                       if (domainRail != null) const SizedBox(height: 8),
                       layerControl,
                     ],
-                    if (results != null) ...[
-                      if (domainRail != null || layerControl != null)
-                        const SizedBox(height: 8),
-                      results,
-                    ],
+                    if (domainRail != null || layerControl != null)
+                      const SizedBox(height: 8),
+                    results,
                   ],
                 );
               },
             ),
           ),
-        if (domains.length > 1 || _hasMultipleLayers || hasRunResults)
-          const Divider(height: 1),
+        if (showFilters) Divider(height: 1, color: colors.line),
         Expanded(
           child: filtered.isEmpty
-              ? Center(
-                  child: Text(
-                    'No flows match the current filters.',
-                    style: FannyStyles.bodySmall.copyWith(
-                      color: FannyPalette.muted,
-                    ),
-                  ),
+              ? _EmptyFilterState(
+                  hasActiveFilters: _hasActiveFilters,
+                  onClear: _hasActiveFilters ? _clearSearchAndFilters : null,
                 )
               : ListView.builder(
                   controller: _scrollController,
@@ -550,15 +621,17 @@ class _FlowListPanelState extends State<FlowListPanel> {
                     final flow = entry.flow!;
                     final isSelected = flow.id == widget.selectedFlow?.id;
                     final included = _isIncluded(flow);
+                    final flowState = widget.flowStatesById[flow.id];
+                    final duration = _totalRunDuration(flowState);
                     return Ink(
                       decoration: BoxDecoration(
                         color: isSelected
-                            ? FannyPalette.blue.withValues(alpha: 0.06)
+                            ? colors.blue.withValues(alpha: 0.06)
                             : Colors.transparent,
                         border: Border(
                           left: BorderSide(
                             color: isSelected
-                                ? FannyPalette.blue
+                                ? colors.blue
                                 : Colors.transparent,
                             width: 2,
                           ),
@@ -577,7 +650,7 @@ class _FlowListPanelState extends State<FlowListPanel> {
                           materialTapTargetSize:
                               MaterialTapTargetSize.shrinkWrap,
                           visualDensity: VisualDensity.compact,
-                          activeColor: FannyPalette.blue,
+                          activeColor: colors.blue,
                           onChanged: isRunning
                               ? null
                               : (_) => _toggleIncluded(flow),
@@ -587,7 +660,7 @@ class _FlowListPanelState extends State<FlowListPanel> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: FannyStyles.proseSmall.copyWith(
-                            color: FannyPalette.ink,
+                            color: colors.ink,
                             fontWeight: isSelected
                                 ? FontWeight.w600
                                 : FontWeight.w500,
@@ -599,7 +672,10 @@ class _FlowListPanelState extends State<FlowListPanel> {
                               '${flow.steps.length} '
                               '${flow.steps.length == 1 ? 'step' : 'steps'}',
                               style: FannyStyles.caption.copyWith(
-                                color: FannyPalette.muted,
+                                color: colors.muted,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
                               ),
                             ),
                             if (flow.layer == FlowLayer.ui) ...[
@@ -648,14 +724,24 @@ class _FlowListPanelState extends State<FlowListPanel> {
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            _FlowStatusIcon(
-                              state: widget.flowStatesById[flow.id],
-                            ),
+                            if (duration != null) ...[
+                              Text(
+                                FannyPalette.formatCompactDuration(duration),
+                                style: FannyStyles.caption.copyWith(
+                                  color: colors.muted,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                            ],
+                            _FlowStatusIcon(state: flowState),
                             const SizedBox(width: 2),
                             Icon(
                               Icons.chevron_right,
                               size: 18,
-                              color: FannyPalette.muted.withValues(alpha: 0.7),
+                              color: colors.muted.withValues(alpha: 0.7),
                             ),
                           ],
                         ),
@@ -665,9 +751,9 @@ class _FlowListPanelState extends State<FlowListPanel> {
                   },
                 ),
         ),
-        const Divider(height: 1, color: FannyPalette.line),
+        Divider(height: 1, color: colors.line),
         Material(
-          color: FannyPalette.paper,
+          color: colors.paper,
           child: SafeArea(
             top: false,
             child: Padding(
@@ -730,7 +816,7 @@ class _FlowListPanelState extends State<FlowListPanel> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: FannyStyles.caption.copyWith(
-                      color: FannyPalette.muted,
+                      color: colors.muted,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
@@ -779,6 +865,7 @@ class _DomainHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = FannyPalette.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
       child: Column(
@@ -789,7 +876,7 @@ class _DomainHeader extends StatelessWidget {
               Text(
                 label.toUpperCase(),
                 style: FannyStyles.captionStrong.copyWith(
-                  color: FannyPalette.mutedStrong,
+                  color: colors.mutedStrong,
                   letterSpacing: 0.6,
                   fontSize: 11,
                 ),
@@ -798,15 +885,55 @@ class _DomainHeader extends StatelessWidget {
               Text(
                 '$count',
                 style: FannyStyles.caption.copyWith(
-                  color: FannyPalette.muted,
+                  color: colors.muted,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             ],
           ),
           const SizedBox(height: 6),
-          const Divider(height: 1, thickness: 1, color: FannyPalette.line),
+          Divider(height: 1, thickness: 1, color: colors.line),
         ],
+      ),
+    );
+  }
+}
+
+class _EmptyFilterState extends StatelessWidget {
+  final bool hasActiveFilters;
+  final VoidCallback? onClear;
+
+  const _EmptyFilterState({
+    required this.hasActiveFilters,
+    required this.onClear,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = FannyPalette.of(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              hasActiveFilters
+                  ? 'No flows match search or filters.'
+                  : 'No flows match the current filters.',
+              textAlign: TextAlign.center,
+              style: FannyStyles.bodySmall.copyWith(color: colors.muted),
+            ),
+            if (onClear != null) ...[
+              const SizedBox(height: 12),
+              TextButton(
+                onPressed: onClear,
+                style: TextButton.styleFrom(foregroundColor: colors.blue),
+                child: const Text('Clear search & filters'),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -827,14 +954,15 @@ class _DomainChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = FannyPalette.of(context);
     final radius = BorderRadius.circular(20);
     return Material(
       color: selected
-          ? FannyPalette.blue.withValues(alpha: 0.08)
-          : FannyPalette.paper,
+          ? colors.blue.withValues(alpha: 0.08)
+          : colors.paper,
       shape: StadiumBorder(
         side: BorderSide(
-          color: selected ? FannyPalette.blue : FannyPalette.line,
+          color: selected ? colors.blue : colors.line,
         ),
       ),
       child: InkWell(
@@ -850,7 +978,7 @@ class _DomainChip extends StatelessWidget {
                 Text(
                   label,
                   style: FannyStyles.captionStrong.copyWith(
-                    color: selected ? FannyPalette.blue : FannyPalette.ink,
+                    color: selected ? colors.blue : colors.ink,
                   ),
                 ),
                 const SizedBox(width: 6),
@@ -861,16 +989,14 @@ class _DomainChip extends StatelessWidget {
                   ),
                   decoration: BoxDecoration(
                     color: selected
-                        ? FannyPalette.blue.withValues(alpha: 0.12)
-                        : FannyPalette.inset,
+                        ? colors.blue.withValues(alpha: 0.12)
+                        : colors.inset,
                     borderRadius: radius,
                   ),
                   child: Text(
                     '$count',
                     style: FannyStyles.caption.copyWith(
-                      color: selected
-                          ? FannyPalette.blue
-                          : FannyPalette.mutedStrong,
+                      color: selected ? colors.blue : colors.mutedStrong,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
@@ -899,18 +1025,19 @@ class _LayerSegmentedControl extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = FannyPalette.of(context);
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: FannyPalette.inset,
+        color: colors.inset,
         borderRadius: BorderRadius.circular(FannyPalette.radius),
-        border: Border.all(color: FannyPalette.line),
+        border: Border.all(color: colors.line),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           for (var i = 0; i < layers.length; i++) ...[
             if (i > 0)
-              Container(width: 1, height: 24, color: FannyPalette.line),
+              Container(width: 1, height: 24, color: colors.line),
             _LayerSegment(
               label: layers[i].$2,
               count: countFor(layers[i].$1),
@@ -941,8 +1068,9 @@ class _LayerSegment extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = FannyPalette.of(context);
     return Material(
-      color: selected ? FannyPalette.paper : Colors.transparent,
+      color: selected ? colors.paper : Colors.transparent,
       borderRadius: BorderRadius.circular(FannyPalette.radiusCompact),
       child: InkWell(
         onTap: onTap,
@@ -957,13 +1085,13 @@ class _LayerSegment extends StatelessWidget {
                 Text(
                   label,
                   style: FannyStyles.captionStrong.copyWith(
-                    color: selected ? FannyPalette.blue : FannyPalette.ink,
+                    color: selected ? colors.blue : colors.ink,
                   ),
                 ),
                 Text(
                   '$count',
                   style: FannyStyles.caption.copyWith(
-                    color: FannyPalette.muted,
+                    color: colors.muted,
                     fontSize: 10,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
@@ -1037,108 +1165,110 @@ class _MoreActionsButton extends StatelessWidget {
             child: Text(runFailedLabel!),
           ),
       ],
-      child: Material(
-        color: FannyPalette.paper,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(FannyPalette.radiusCompact),
-          side: const BorderSide(color: FannyPalette.line),
-        ),
-        child: const SizedBox(
-          width: 44,
-          height: 40,
-          child: Icon(Icons.more_horiz, size: 20, color: FannyPalette.ink),
-        ),
+      child: Builder(
+        builder: (context) {
+          final colors = FannyPalette.of(context);
+          return Material(
+            color: colors.paper,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(FannyPalette.radiusCompact),
+              side: BorderSide(color: colors.line),
+            ),
+            child: SizedBox(
+              width: 44,
+              height: 40,
+              child: Icon(Icons.more_horiz, size: 20, color: colors.ink),
+            ),
+          );
+        },
       ),
     );
   }
 }
 
-enum _OutcomeFilter { failed, blocked }
+enum _OutcomeFilter { passed, failed, notRun }
 
-class _ResultSummary extends StatelessWidget {
+class _OutcomeFilterBar extends StatelessWidget {
+  final int total;
   final int passed;
   final int failed;
-  final int blocked;
-  final bool failedSelected;
-  final bool blockedSelected;
-  final VoidCallback? onFailedTap;
-  final VoidCallback? onBlockedTap;
+  final int notRun;
+  final _OutcomeFilter? selected;
+  final ValueChanged<_OutcomeFilter?>? onSelected;
 
-  const _ResultSummary({
+  const _OutcomeFilterBar({
+    required this.total,
     required this.passed,
     required this.failed,
-    required this.blocked,
-    required this.failedSelected,
-    required this.blockedSelected,
-    required this.onFailedTap,
-    required this.onBlockedTap,
+    required this.notRun,
+    required this.selected,
+    required this.onSelected,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
-      child: Wrap(
-        spacing: 12,
-        runSpacing: 4,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          _ResultStat(
-            count: passed,
-            label: 'passed',
-            color: FannyPalette.green,
-          ),
-          _ResultStat(
-            count: failed,
-            label: 'failed',
-            color: FannyPalette.warm,
-            selected: failedSelected,
-            onTap: onFailedTap,
-          ),
-          _ResultStat(
-            count: blocked,
-            label: 'blocked',
-            color: FannyPalette.mutedStrong,
-            selected: blockedSelected,
-            onTap: onBlockedTap,
-          ),
-        ],
+    final colors = FannyPalette.of(context);
+    final chips = <(String label, int count, _OutcomeFilter? filter, Color color)>[
+      ('All', total, null, colors.mutedStrong),
+      ('Passed', passed, _OutcomeFilter.passed, colors.green),
+      ('Failed', failed, _OutcomeFilter.failed, colors.warm),
+      ('Not run', notRun, _OutcomeFilter.notRun, colors.muted),
+    ];
+
+    return SizedBox(
+      height: 36,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: chips.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (context, index) {
+          final (label, count, filter, color) = chips[index];
+          final isSelected = selected == filter;
+          final enabled = onSelected != null && (filter == null || count > 0);
+          return _OutcomeChip(
+            label: label,
+            count: count,
+            color: color,
+            selected: isSelected,
+            onTap: !enabled
+                ? null
+                : () => onSelected!(isSelected && filter != null ? null : filter),
+          );
+        },
       ),
     );
   }
 }
 
-class _ResultStat extends StatelessWidget {
-  const _ResultStat({
-    required this.count,
-    required this.label,
-    required this.color,
-    this.selected = false,
-    this.onTap,
-  });
-
-  final int count;
+class _OutcomeChip extends StatelessWidget {
   final String label;
+  final int count;
   final Color color;
   final bool selected;
   final VoidCallback? onTap;
 
+  const _OutcomeChip({
+    required this.label,
+    required this.count,
+    required this.color,
+    required this.selected,
+    required this.onTap,
+  });
+
   @override
   Widget build(BuildContext context) {
-    final interactive = onTap != null;
+    final colors = FannyPalette.of(context);
     final radius = BorderRadius.circular(20);
     final child = Container(
       constraints: const BoxConstraints(minHeight: 32),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: selected
-            ? color.withValues(alpha: 0.10)
-            : (interactive ? FannyPalette.paper : FannyPalette.inset),
+            ? color.withValues(alpha: 0.12)
+            : colors.paper,
         borderRadius: radius,
         border: Border.all(
-          color: selected
-              ? color
-              : (interactive ? FannyPalette.line : FannyPalette.line),
+          color: selected ? color : colors.line,
           width: selected ? 1.5 : 1,
         ),
       ),
@@ -1152,23 +1282,25 @@ class _ResultStat extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           Text(
-            '$count',
+            label,
             style: FannyStyles.captionStrong.copyWith(
-              color: color,
-              fontFeatures: const [FontFeature.tabularFigures()],
+              color: selected ? colors.ink : colors.mutedStrong,
             ),
           ),
           const SizedBox(width: 4),
           Text(
-            label,
+            '$count',
             style: FannyStyles.caption.copyWith(
-              color: selected ? FannyPalette.ink : FannyPalette.mutedStrong,
+              color: color,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
         ],
       ),
     );
-    if (!interactive) return child;
+    if (onTap == null) {
+      return Opacity(opacity: 0.55, child: child);
+    }
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -1194,24 +1326,25 @@ class _SourceChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = FannyPalette.of(context);
     return Tooltip(
       message: tooltip,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
         decoration: BoxDecoration(
-          color: FannyPalette.infoSoft,
+          color: colors.infoSoft,
           borderRadius: BorderRadius.circular(4),
-          border: Border.all(color: FannyPalette.info),
+          border: Border.all(color: colors.info),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 11, color: FannyPalette.info),
+            Icon(icon, size: 11, color: colors.info),
             const SizedBox(width: 3),
             Text(
               label,
               style: FannyStyles.caption.copyWith(
-                color: FannyPalette.info,
+                color: colors.info,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -1229,18 +1362,19 @@ class _MetaLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = FannyPalette.of(context);
     final (Color fill, Color ink, BorderSide? side) = switch (label) {
       'Manual' => (
-        FannyPalette.paper,
-        FannyPalette.mutedStrong,
-        const BorderSide(color: FannyPalette.line),
+        colors.paper,
+        colors.mutedStrong,
+        BorderSide(color: colors.line),
       ),
       'Write' => (
-        FannyPalette.warningSoft,
-        FannyPalette.mutedStrong,
-        BorderSide(color: FannyPalette.warning.withValues(alpha: 0.45)),
+        colors.warningSoft,
+        colors.mutedStrong,
+        BorderSide(color: colors.warning.withValues(alpha: 0.45)),
       ),
-      _ => (FannyPalette.inset, FannyPalette.mutedStrong, null),
+      _ => (colors.inset, colors.mutedStrong, null),
     };
 
     return Container(
@@ -1269,24 +1403,25 @@ class _FlowStatusIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = FannyPalette.of(context);
     final (IconData icon, Color iconColor, Color fill) = switch (state) {
       FlowRunnerStateRunning() => (
         Icons.hourglass_empty,
-        FannyPalette.ink,
-        FannyPalette.inset,
+        colors.ink,
+        colors.inset,
       ),
       FlowRunnerStateFlowCompleted(completedSteps: final steps) =>
         steps.any((s) => s.errorMessage == 'Stopped by user')
-            ? (Icons.remove, FannyPalette.muted, FannyPalette.inset)
+            ? (Icons.remove, colors.muted, colors.inset)
             : steps.any((s) => s.outcome == StepOutcome.blocked)
-            ? (Icons.close, FannyPalette.warm, FannyPalette.dangerSoft)
-            : (Icons.check, FannyPalette.green, FannyPalette.successSoft),
+            ? (Icons.close, colors.warm, colors.dangerSoft)
+            : (Icons.check, colors.green, colors.successSoft),
       FlowRunnerStateError() => (
         Icons.close,
-        FannyPalette.warm,
-        FannyPalette.dangerSoft,
+        colors.warm,
+        colors.dangerSoft,
       ),
-      _ => (Icons.remove, FannyPalette.muted, FannyPalette.inset),
+      _ => (Icons.remove, colors.muted, colors.inset),
     };
 
     if (state is FlowRunnerStateRunning) {
@@ -1294,16 +1429,16 @@ class _FlowStatusIcon extends StatelessWidget {
         width: 28,
         height: 28,
         alignment: Alignment.center,
-        decoration: const BoxDecoration(
-          color: FannyPalette.inset,
+        decoration: BoxDecoration(
+          color: colors.inset,
           shape: BoxShape.circle,
         ),
-        child: const SizedBox(
+        child: SizedBox(
           width: 14,
           height: 14,
           child: CircularProgressIndicator(
             strokeWidth: 1.5,
-            color: FannyPalette.ink,
+            color: colors.ink,
           ),
         ),
       );

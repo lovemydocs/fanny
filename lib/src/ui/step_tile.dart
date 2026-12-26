@@ -21,6 +21,7 @@ class StepTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = FannyPalette.of(context);
     final result = StepPresentation.resolveResult(
       stepIndex: stepIndex,
       state: state,
@@ -30,7 +31,7 @@ class StepTile extends StatelessWidget {
       state: state,
       result: result,
     );
-    final titleColor = StepPresentation.titleColor(status);
+    final titleColor = StepPresentation.titleColor(status, colors: colors);
     final reason = result?.errorMessage?.trim();
     final hasReason = reason != null && reason.isNotEmpty;
     final canRerun =
@@ -60,7 +61,7 @@ class StepTile extends StatelessWidget {
           if (result?.duration != null)
             Text(
               StepPresentation.formatDuration(result!.duration!),
-              style: FannyStyles.bodySmall.copyWith(color: FannyPalette.muted),
+              style: FannyStyles.bodySmall.copyWith(color: colors.muted),
             ),
         ],
       ),

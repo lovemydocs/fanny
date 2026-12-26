@@ -1,75 +1,187 @@
 import 'package:flutter/material.dart';
 
-/// Fanny's own look — the only one it has.
+/// Resolved Fanny colors for one brightness.
 ///
-/// Fanny is a tool a tester opens *over* someone else's app, so it looks the
-/// same in every app it is dropped into: one light chrome, fixed. Until 1.6.0
+/// Fanny keeps two fixed looks — light and dark — chosen from the host
+/// platform brightness, not from fifteen host-overridable tokens. Call
+/// [FannyPalette.of] from widgets so chrome stays isolated from broken
+/// host [ThemeData] while still tracking system light/dark.
+@immutable
+final class FannyColors {
+  const FannyColors({
+    required this.brightness,
+    required this.ink,
+    required this.paper,
+    required this.blue,
+    required this.warm,
+    required this.warmSoft,
+    required this.green,
+    required this.successSoft,
+    required this.dangerSoft,
+    required this.warningSoft,
+    required this.highlight,
+    required this.lemon,
+    required this.line,
+    required this.muted,
+    required this.mutedStrong,
+    required this.warning,
+    required this.info,
+    required this.infoSoft,
+    required this.surface,
+    required this.inset,
+    required this.overlaySurface,
+    required this.overlayForeground,
+  });
+
+  final Brightness brightness;
+  final Color ink;
+  final Color paper;
+  final Color blue;
+  final Color warm;
+  final Color warmSoft;
+  final Color green;
+  final Color successSoft;
+  final Color dangerSoft;
+  final Color warningSoft;
+  final Color highlight;
+  final Color lemon;
+  final Color line;
+  final Color muted;
+  final Color mutedStrong;
+  final Color warning;
+  final Color info;
+  final Color infoSoft;
+  final Color surface;
+  final Color inset;
+  final Color overlaySurface;
+  final Color overlayForeground;
+
+  static const light = FannyColors(
+    brightness: Brightness.light,
+    ink: Color(0xFF1A1A1A),
+    paper: Color(0xFFFFFFFF),
+    blue: Color(0xFF334155),
+    warm: Color(0xFFB91C1C),
+    warmSoft: Color(0xFFF5F5F5),
+    green: Color(0xFF15803D),
+    successSoft: Color(0xFFEAF5EE),
+    dangerSoft: Color(0xFFFBEAEA),
+    warningSoft: Color(0xFFF8F1E7),
+    highlight: Color(0xFF2563EB),
+    lemon: Color(0xFFF5F5F5),
+    line: Color(0xFFE5E5E5),
+    muted: Color(0xFF737373),
+    mutedStrong: Color(0xFF525252),
+    warning: Color(0xFF737373),
+    info: Color(0xFF737373),
+    infoSoft: Color(0xFFF5F5F5),
+    surface: Color(0xFFFFFFFF),
+    inset: Color(0xFFF5F5F5),
+    overlaySurface: Color(0xFF1A1A1A),
+    overlayForeground: Color(0xFFFFFFFF),
+  );
+
+  /// Slate-dark surfaces, hairline borders, legible secondary text, and
+  /// balanced semantic soft fills — same roles as [light], higher contrast.
+  static const dark = FannyColors(
+    brightness: Brightness.dark,
+    ink: Color(0xFFF5F5F5),
+    paper: Color(0xFF171717),
+    blue: Color(0xFFE5E5E5),
+    warm: Color(0xFFF87171),
+    warmSoft: Color(0xFF262626),
+    green: Color(0xFF4ADE80),
+    successSoft: Color(0xFF14301F),
+    dangerSoft: Color(0xFF3A1717),
+    warningSoft: Color(0xFF3A2E1A),
+    highlight: Color(0xFF60A5FA),
+    lemon: Color(0xFF262626),
+    line: Color(0xFF333333),
+    muted: Color(0xFFA3A3A3),
+    mutedStrong: Color(0xFFD4D4D4),
+    warning: Color(0xFFA3A3A3),
+    info: Color(0xFFA3A3A3),
+    infoSoft: Color(0xFF262626),
+    surface: Color(0xFF171717),
+    inset: Color(0xFF262626),
+    overlaySurface: Color(0xFF1A1A1A),
+    overlayForeground: Color(0xFFFFFFFF),
+  );
+
+  static FannyColors forBrightness(Brightness brightness) =>
+      brightness == Brightness.dark ? dark : light;
+}
+
+/// Fanny's own look — light and dark, never the host's theme.
+///
+/// Fanny is a tool a tester opens *over* someone else's app. Until 1.6.0
 /// there was a `FannyTheme` beside this: fifteen colors a host could
 /// override, a dark `terminal` preset switchable at run time, and a hook for
-/// the host's own dialog. All of it is gone. A panel that looked different in
-/// every app was harder to recognise in a screenshot, harder to document and
-/// harder to answer a question about than one that always looks like itself —
-/// and two names for one palette (`FannyTheme` and `FannyPalette`) meant
-/// every widget had to pick one.
+/// the host's own dialog. Host overrides are gone. Two fixed palettes remain
+/// so Fanny still looks like itself in every app, while tracking platform
+/// brightness via [of] / [chromeOf].
+///
+/// The static color constants match the light palette and stay for callers
+/// that do not have a [BuildContext]. Prefer [of] inside widgets.
 ///
 /// The host still owns everything that matters to a *flow*: finders,
 /// handlers, localisation, navigation and the catalog. See `doc/host-hooks.md`.
 abstract final class FannyPalette {
-  /// Text and icons.
+  /// Text and icons (light). Prefer [FannyColors.ink] from [of].
   static const ink = Color(0xFF1A1A1A);
 
-  /// The page behind everything.
+  /// The page behind everything (light).
   static const paper = Color(0xFFFFFFFF);
 
-  /// Primary actions and the selected state.
+  /// Primary actions and the selected state (light).
   static const blue = Color(0xFF334155);
 
-  /// Failure.
+  /// Failure (light).
   static const warm = Color(0xFFB91C1C);
 
-  /// The tint behind a failure.
+  /// The tint behind a failure (light).
   static const warmSoft = Color(0xFFF5F5F5);
 
-  /// Success.
+  /// Success (light).
   static const green = Color(0xFF15803D);
 
-  /// Soft fill behind a success status badge.
+  /// Soft fill behind a success status badge (light).
   static const successSoft = Color(0xFFEAF5EE);
 
-  /// Soft fill behind a failure status badge.
+  /// Soft fill behind a failure status badge (light).
   static const dangerSoft = Color(0xFFFBEAEA);
 
-  /// Soft fill for write / mutating flow tags.
+  /// Soft fill for write / mutating flow tags (light).
   static const warningSoft = Color(0xFFF8F1E7);
 
   /// High-contrast live target ring (reads on dark and light hosts).
   static const highlight = Color(0xFF2563EB);
 
-  /// The tint behind a highlight.
+  /// The tint behind a highlight (light).
   static const lemon = Color(0xFFF5F5F5);
 
-  /// Borders and dividers.
+  /// Borders and dividers (light).
   static const line = Color(0xFFE5E5E5);
 
-  /// Secondary text.
+  /// Secondary text (light).
   static const muted = Color(0xFF737373);
 
-  /// Secondary text that still has to be read.
+  /// Secondary text that still has to be read (light).
   static const mutedStrong = Color(0xFF525252);
 
-  /// Something worth saying, short of a failure.
+  /// Something worth saying, short of a failure (light).
   static const warning = Color(0xFF737373);
 
-  /// Information, and the origin chip.
+  /// Information, and the origin chip (light).
   static const info = Color(0xFF737373);
 
-  /// The tint behind information.
+  /// The tint behind information (light).
   static const infoSoft = Color(0xFFF5F5F5);
 
-  /// Panels and cards.
+  /// Panels and cards (light).
   static const surface = Color(0xFFFFFFFF);
 
-  /// Recessed rows: params, curl, logs.
+  /// Recessed rows: params, curl, logs (light).
   static const inset = Color(0xFFF5F5F5);
 
   /// The HUD bar, which sits over the app rather than in a page of its own.
@@ -94,33 +206,69 @@ abstract final class FannyPalette {
 
   static const String monoFontFamily = 'monospace';
 
-  /// Always light: there is no dark Fanny.
+  /// Light by default; widgets should use [of] for the active brightness.
   static const brightness = Brightness.light;
 
-  /// Fanny's own Material chrome — used by [FlowRunnerPage] and the floating
-  /// HUD / recorder so host [ThemeData] never leaks into Fanny widgets.
-  static ThemeData get chrome => ThemeData(
-        useMaterial3: true,
-        brightness: brightness,
-        scaffoldBackgroundColor: paper,
-        colorScheme: const ColorScheme(
-          brightness: brightness,
-          primary: blue,
-          onPrimary: paper,
-          secondary: blue,
-          onSecondary: paper,
-          error: warm,
-          onError: paper,
-          surface: paper,
-          onSurface: ink,
-        ),
-        dividerColor: line,
-        appBarTheme: const AppBarTheme(
-          backgroundColor: paper,
-          foregroundColor: ink,
-          elevation: 0,
-        ),
-      );
+  /// Colors for the host platform brightness.
+  static FannyColors of(BuildContext context) =>
+      forBrightness(MediaQuery.platformBrightnessOf(context));
+
+  static FannyColors forBrightness(Brightness brightness) =>
+      FannyColors.forBrightness(brightness);
+
+  /// Fanny's Material chrome for the current platform brightness.
+  static ThemeData chromeOf(BuildContext context) =>
+      chromeFor(MediaQuery.platformBrightnessOf(context));
+
+  /// Fanny's Material chrome for an explicit brightness.
+  static ThemeData chromeFor(Brightness brightness) {
+    final colors = forBrightness(brightness);
+    return ThemeData(
+      useMaterial3: true,
+      brightness: colors.brightness,
+      scaffoldBackgroundColor: colors.paper,
+      colorScheme: ColorScheme(
+        brightness: colors.brightness,
+        primary: colors.blue,
+        onPrimary: colors.paper,
+        secondary: colors.blue,
+        onSecondary: colors.paper,
+        error: colors.warm,
+        onError: colors.paper,
+        surface: colors.paper,
+        onSurface: colors.ink,
+      ),
+      dividerColor: colors.line,
+      appBarTheme: AppBarTheme(
+        backgroundColor: colors.paper,
+        foregroundColor: colors.ink,
+        elevation: 0,
+      ),
+    );
+  }
+
+  /// Light chrome — kept for API compatibility. Prefer [chromeOf].
+  static ThemeData get chrome => chromeFor(Brightness.light);
+
+  /// Compact run duration for list rows: `420ms`, `1.4s`, `1m 12s`.
+  static String formatCompactDuration(Duration duration) {
+    final ms = duration.inMilliseconds;
+    if (ms < 1000) return '${ms}ms';
+    if (duration.inMinutes < 1) {
+      final seconds = ms / 1000;
+      final label = seconds >= 10
+          ? seconds.toStringAsFixed(0)
+          : seconds.toStringAsFixed(1);
+      // Trim trailing .0 from whole seconds under 10 (e.g. 1.0 → 1).
+      final trimmed = label.endsWith('.0')
+          ? label.substring(0, label.length - 2)
+          : label;
+      return '${trimmed}s';
+    }
+    final minutes = duration.inMinutes;
+    final seconds = duration.inSeconds % 60;
+    return '${minutes}m ${seconds}s';
+  }
 }
 
 abstract final class FannyStyles {
@@ -163,15 +311,16 @@ void showFannyNotice(
   required String title,
   Duration duration = const Duration(seconds: 2),
 }) {
+  final colors = FannyPalette.of(context);
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(
       content: Text(
         title,
-        style: FannyStyles.proseSmall.copyWith(color: FannyPalette.paper),
+        style: FannyStyles.proseSmall.copyWith(color: colors.paper),
       ),
       duration: duration,
       behavior: SnackBarBehavior.floating,
-      backgroundColor: FannyPalette.ink,
+      backgroundColor: colors.ink,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(FannyPalette.radiusCompact),
       ),
@@ -184,10 +333,11 @@ Future<T?> showFannySheet<T>({
   required Widget body,
   VoidCallback? onClose,
 }) {
+  final colors = FannyPalette.of(context);
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: FannyPalette.paper,
+    backgroundColor: colors.paper,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(
         top: Radius.circular(FannyPalette.radius),
@@ -221,22 +371,23 @@ class FannyDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = FannyPalette.of(context);
     final base = Theme.of(context);
     final radius = BorderRadius.circular(FannyPalette.radius);
     final shape = RoundedRectangleBorder(
       borderRadius: radius,
-      side: const BorderSide(color: FannyPalette.line),
+      side: BorderSide(color: colors.line),
     );
     return Theme(
       data: base.copyWith(
-        colorScheme: base.colorScheme.copyWith(primary: FannyPalette.blue),
+        colorScheme: base.colorScheme.copyWith(primary: colors.blue),
       ),
       child: AlertDialog(
-        backgroundColor: FannyPalette.paper,
+        backgroundColor: colors.paper,
         shape: shape,
         title: Text(
           titleText,
-          style: FannyStyles.title.copyWith(color: FannyPalette.ink),
+          style: FannyStyles.title.copyWith(color: colors.ink),
         ),
         content: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: maxWidth),
@@ -244,21 +395,21 @@ class FannyDialog extends StatelessWidget {
               body ??
               Text(
                 bodyText ?? '',
-                style: FannyStyles.proseSmall.copyWith(color: FannyPalette.ink),
+                style: FannyStyles.proseSmall.copyWith(color: colors.ink),
               ),
         ),
         actions: [
           if (secondaryButtonText != null)
             TextButton(
               onPressed: onTapSecondaryButton,
-              style: TextButton.styleFrom(foregroundColor: FannyPalette.muted),
+              style: TextButton.styleFrom(foregroundColor: colors.muted),
               child: Text(secondaryButtonText!),
             ),
           FilledButton(
             onPressed: onTapPrimaryButton,
             style: FilledButton.styleFrom(
-              backgroundColor: FannyPalette.blue,
-              foregroundColor: FannyPalette.paper,
+              backgroundColor: colors.blue,
+              foregroundColor: colors.paper,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(FannyPalette.radiusCompact),
               ),
@@ -288,6 +439,7 @@ class FannyAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = FannyPalette.of(context);
     final label = Text(text);
     final child = icon == null
         ? label
@@ -310,9 +462,9 @@ class FannyAction extends StatelessWidget {
       return FilledButton(
         onPressed: onPressed,
         style: FilledButton.styleFrom(
-          backgroundColor: FannyPalette.blue,
-          foregroundColor: FannyPalette.paper,
-          disabledBackgroundColor: FannyPalette.line,
+          backgroundColor: colors.blue,
+          foregroundColor: colors.paper,
+          disabledBackgroundColor: colors.line,
           shape: shape,
           elevation: 0,
         ),
@@ -322,8 +474,8 @@ class FannyAction extends StatelessWidget {
     return OutlinedButton(
       onPressed: onPressed,
       style: OutlinedButton.styleFrom(
-        foregroundColor: FannyPalette.ink,
-        side: const BorderSide(color: FannyPalette.line),
+        foregroundColor: colors.ink,
+        side: BorderSide(color: colors.line),
         shape: shape,
       ),
       child: child,

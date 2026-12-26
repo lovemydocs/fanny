@@ -456,7 +456,7 @@ class UiFlowLauncher {
     // Never Theme.of: that would subscribe the overlay to MaterialApp. The
     // HUD and recorder use Fanny's own chrome so host typography / states
     // cannot bleed through.
-    final theme = FannyPalette.chrome;
+    final theme = FannyPalette.chromeOf(host);
     final textDirection =
         host.getInheritedWidgetOfExactType<Directionality>()?.textDirection ??
         TextDirection.ltr;
@@ -783,9 +783,10 @@ class UiFlowLauncher {
       _stopRecording(copyToClipboard: copyToClipboard);
 
   static Future<void> _presentStopSheet(BuildContext context) async {
+    final colors = FannyPalette.of(context);
     final choice = await showModalBottomSheet<_RecordStopChoice>(
       context: context,
-      backgroundColor: FannyPalette.paper,
+      backgroundColor: colors.paper,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(FannyPalette.radius),
@@ -801,7 +802,7 @@ class UiFlowLauncher {
               children: [
                 Text(
                   'Finish recording',
-                  style: FannyStyles.title.copyWith(color: FannyPalette.ink),
+                  style: FannyStyles.title.copyWith(color: colors.ink),
                 ),
                 const SizedBox(height: 12),
                 FannyAction(
@@ -825,7 +826,7 @@ class UiFlowLauncher {
                     _RecordStopChoice.discard,
                   ),
                   style: TextButton.styleFrom(
-                    foregroundColor: FannyPalette.warm,
+                    foregroundColor: colors.warm,
                   ),
                   child: const Text('Discard'),
                 ),
@@ -1020,6 +1021,7 @@ class _RecordingChipState extends State<_RecordingChip>
 
   @override
   Widget build(BuildContext context) {
+    final colors = FannyPalette.of(context);
     final media = MediaQuery.of(context);
     final size = media.size;
     final padding = media.padding;
@@ -1038,7 +1040,7 @@ class _RecordingChipState extends State<_RecordingChip>
             metaData: UiFlowConfig.hudHitTestToken,
             behavior: HitTestBehavior.opaque,
             child: Material(
-              color: FannyPalette.overlaySurface.withValues(
+              color: colors.overlaySurface.withValues(
                 alpha: UiFlowConfig.hudOpacity.clamp(0.75, 0.95),
               ),
               elevation: 6,
@@ -1070,7 +1072,7 @@ class _RecordingChipState extends State<_RecordingChip>
                         child: Icon(
                           Icons.drag_indicator,
                           size: 18,
-                          color: FannyPalette.paper.withValues(alpha: 0.85),
+                          color: colors.overlayForeground.withValues(alpha: 0.85),
                         ),
                       ),
                     ),
@@ -1084,8 +1086,8 @@ class _RecordingChipState extends State<_RecordingChip>
                       child: Container(
                         width: 8,
                         height: 8,
-                        decoration: const BoxDecoration(
-                          color: FannyPalette.warm,
+                        decoration: BoxDecoration(
+                          color: colors.warm,
                           shape: BoxShape.circle,
                         ),
                       ),
@@ -1101,7 +1103,7 @@ class _RecordingChipState extends State<_RecordingChip>
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: FannyStyles.bodySmall.copyWith(
-                              color: FannyPalette.paper,
+                              color: colors.overlayForeground,
                               fontWeight: FontWeight.w600,
                               fontSize: 12,
                             ),
@@ -1113,7 +1115,7 @@ class _RecordingChipState extends State<_RecordingChip>
                     TextButton(
                       onPressed: () => widget.onStop(context),
                       style: TextButton.styleFrom(
-                        foregroundColor: FannyPalette.paper,
+                        foregroundColor: colors.overlayForeground,
                         padding: const EdgeInsets.symmetric(horizontal: 8),
                         minimumSize: const Size(48, 32),
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,

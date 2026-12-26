@@ -57,6 +57,9 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
   final Map<String, FlowRunnerState> _flowStateById = {};
   bool _exportingCucumber = false;
   bool _hostActionInProgress = false;
+  bool _searchOpen = false;
+  final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocus = FocusNode();
 
   FlowRunnerState? _adoptOnCreate;
   FlowRunnerCubit? _cubit;
@@ -84,6 +87,8 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
   void dispose() {
     UiFlowHandoff.generation.removeListener(_onHandoff);
     FlowRunArchive.generation.removeListener(_onHandoff);
+    _searchController.dispose();
+    _searchFocus.dispose();
     final cubit = _cubit;
     if (cubit != null) {
       cubit.removeListener(_onCubitState);
@@ -91,6 +96,24 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
     }
     _cubit = null;
     super.dispose();
+  }
+
+  void _openSearch() {
+    setState(() => _searchOpen = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _searchFocus.requestFocus();
+    });
+  }
+
+  void _closeSearch() {
+    setState(() {
+      _searchOpen = false;
+      _searchController.clear();
+    });
+  }
+
+  void _clearSearchQuery() {
+    setState(_searchController.clear);
   }
 
   FlowRunnerCubit _ensureCubit() {
@@ -700,10 +723,11 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
   /// one wherever the app's colors do not suit a dense tool.
   @override
   Widget build(BuildContext context) {
+    final colors = FannyPalette.of(context);
     return Theme(
-      data: FannyPalette.chrome,
+      data: FannyPalette.chromeOf(context),
       child: Scaffold(
-        backgroundColor: FannyPalette.paper,
+        backgroundColor: colors.paper,
         body: FlowRunnerScope(
           cubit: _ensureCubit(),
           child: FutureBuilder<List<FlowDefinition>>(
@@ -714,19 +738,19 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
                   child: Text(
                     'Failed to load flows: ${snapshot.error}',
                     style: FannyStyles.bodySmall.copyWith(
-                      color: FannyPalette.warm,
+                      color: colors.warm,
                     ),
                   ),
                 );
               }
               if (!snapshot.hasData) {
-                return const Center(
+                return Center(
                   child: SizedBox(
                     width: 28,
                     height: 28,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: FannyPalette.blue,
+                      color: colors.blue,
                     ),
                   ),
                 );
@@ -751,15 +775,19 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
 
   Widget _buildListHeader() {
     final cubit = _ensureCubit();
+    final colors = FannyPalette.of(context);
     return Material(
-      color: FannyPalette.paper,
+      color: colors.paper,
       child: SafeArea(
         bottom: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(4, 4, 2, 4),
           child: ListenableBuilder(
-            listenable: cubit,
+            listenable: Listenable.merge([cubit, _searchController]),
             builder: (context, _) {
+              if (_searchOpen) {
+                return _buildSearchHeader(colors);
+              }
               final canRecord = !_hostActionInProgress && _canRecord(cubit);
               final canPaste = !_hostActionInProgress && _canPaste(cubit);
               final hasHost =
@@ -780,8 +808,8 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
                                     _useHostScreen(copyOutline: false)
                               : null,
                           style: TextButton.styleFrom(
-                            foregroundColor: FannyPalette.blue,
-                            disabledForegroundColor: FannyPalette.muted,
+                            foregroundColor: colors.blue,
+                            disabledForegroundColor: colors.muted,
                             textStyle: FannyStyles.captionStrong,
                             padding: const EdgeInsets.symmetric(
                               horizontal: 2,
@@ -805,18 +833,28 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: FannyStyles.title.copyWith(
-                              color: FannyPalette.ink,
+                              color: colors.ink,
                             ),
                           ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Search flows',
+                        onPressed: _openSearch,
+                        visualDensity: VisualDensity.compact,
+                        icon: Icon(
+                          Icons.search,
+                          size: 20,
+                          color: colors.ink,
                         ),
                       ),
                       TextButton(
                         onPressed: canRecord ? _startRecording : null,
                         style: TextButton.styleFrom(
                           foregroundColor: canRecord
-                              ? FannyPalette.warm
-                              : FannyPalette.muted,
-                          disabledForegroundColor: FannyPalette.muted,
+                              ? colors.warm
+                              : colors.muted,
+                          disabledForegroundColor: colors.muted,
                           textStyle: FannyStyles.captionStrong,
                           padding: const EdgeInsets.symmetric(
                             horizontal: 6,
@@ -832,8 +870,8 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
                               Icons.fiber_manual_record,
                               size: 12,
                               color: canRecord
-                                  ? FannyPalette.warm
-                                  : FannyPalette.muted,
+                                  ? colors.warm
+                                  : colors.muted,
                             ),
                             const SizedBox(width: 4),
                             const Text('Record'),
@@ -869,8 +907,8 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
                           Icons.more_horiz,
                           size: 20,
                           color: (canUseHost || canPaste)
-                              ? FannyPalette.ink
-                              : FannyPalette.muted,
+                              ? colors.ink
+                              : colors.muted,
                         ),
                       ),
                     ],
@@ -881,6 +919,45 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildSearchHeader(FannyColors colors) {
+    final query = _searchController.text;
+    return Row(
+      children: [
+        IconButton(
+          tooltip: 'Close search',
+          onPressed: _closeSearch,
+          visualDensity: VisualDensity.compact,
+          icon: Icon(Icons.arrow_back, size: 20, color: colors.ink),
+        ),
+        Expanded(
+          child: TextField(
+            controller: _searchController,
+            focusNode: _searchFocus,
+            autofocus: true,
+            textInputAction: TextInputAction.search,
+            style: FannyStyles.proseSmall.copyWith(color: colors.ink),
+            cursorColor: colors.blue,
+            decoration: InputDecoration(
+              isDense: true,
+              hintText: 'Search flows...',
+              hintStyle: FannyStyles.proseSmall.copyWith(color: colors.muted),
+              border: InputBorder.none,
+              contentPadding: const EdgeInsets.symmetric(vertical: 10),
+            ),
+            onChanged: (_) => setState(() {}),
+          ),
+        ),
+        if (query.isNotEmpty)
+          IconButton(
+            tooltip: 'Clear',
+            onPressed: _clearSearchQuery,
+            visualDensity: VisualDensity.compact,
+            icon: Icon(Icons.close, size: 18, color: colors.muted),
+          ),
+      ],
     );
   }
 
@@ -909,6 +986,7 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
   }
 
   Widget _buildWideBody(BuildContext context, List<FlowDefinition> flows) {
+    final colors = FannyPalette.of(context);
     return Row(
       children: [
         SizedBox(
@@ -916,12 +994,12 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
           child: Column(
             children: [
               _buildListHeader(),
-              const Divider(height: 1, color: FannyPalette.line),
+              Divider(height: 1, color: colors.line),
               Expanded(child: _buildFlowList(context, flows)),
             ],
           ),
         ),
-        const VerticalDivider(width: 1, thickness: 1, color: FannyPalette.line),
+        VerticalDivider(width: 1, thickness: 1, color: colors.line),
         Expanded(
           child: _selectedFlow == null
               ? _EmptySelection(flowCount: flows.where((f) => !f.hidden).length)
@@ -932,9 +1010,10 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
   }
 
   Widget _buildNarrowBody(BuildContext context, List<FlowDefinition> flows) {
+    final colors = FannyPalette.of(context);
     if (_selectedFlow != null) {
       return ColoredBox(
-        color: FannyPalette.paper,
+        color: colors.paper,
         child: SafeArea(
           child: _buildExecutionPanel(
             context,
@@ -954,7 +1033,7 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
     return Column(
       children: [
         _buildListHeader(),
-        const Divider(height: 1, color: FannyPalette.line),
+        Divider(height: 1, color: colors.line),
         Expanded(child: _buildFlowList(context, flows)),
       ],
     );
@@ -990,6 +1069,8 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
       isRunningAllFlows: _isRunningAllFlows,
       hasAnyFlowData: _flowStateById.isNotEmpty,
       isExportingCucumber: _exportingCucumber,
+      searchQuery: _searchController.text,
+      onClearSearch: _closeSearch,
     );
   }
 
@@ -1041,13 +1122,14 @@ class _EmptySelection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = FannyPalette.of(context);
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
         child: Text(
           'Select a flow · $flowCount available',
           textAlign: TextAlign.center,
-          style: FannyStyles.proseSmall.copyWith(color: FannyPalette.muted),
+          style: FannyStyles.proseSmall.copyWith(color: colors.muted),
         ),
       ),
     );
@@ -1259,15 +1341,16 @@ class _RunAllSummaryBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = FannyPalette.of(context);
     final allPassed = failed == 0 && blocked == 0;
     final hasStopped = results.any((r) => r.kind == _SummaryKind.stopped);
     final (verdictIcon, verdictColor, verdictText) = allPassed && !hasStopped
-        ? (Icons.check, FannyPalette.green, 'All passed')
+        ? (Icons.check, colors.green, 'All passed')
         : failed > 0
-        ? (Icons.close, FannyPalette.warm, '$failed failed')
+        ? (Icons.close, colors.warm, '$failed failed')
         : hasStopped
-        ? (Icons.remove, FannyPalette.muted, 'Stopped')
-        : (Icons.close, FannyPalette.warm, '$blocked blocked');
+        ? (Icons.remove, colors.muted, 'Stopped')
+        : (Icons.close, colors.warm, '$blocked blocked');
 
     final metaParts = <String>[
       if (elapsed != null) _FlowRunnerPageState._formatRunElapsed(elapsed!),
@@ -1296,7 +1379,7 @@ class _RunAllSummaryBody extends StatelessWidget {
                       TextSpan(
                         text: '  ·  ${metaParts.join(' · ')}',
                         style: FannyStyles.caption.copyWith(
-                          color: FannyPalette.muted,
+                          color: colors.muted,
                         ),
                       ),
                   ],
@@ -1308,12 +1391,12 @@ class _RunAllSummaryBody extends StatelessWidget {
         const SizedBox(height: 8),
         Text.rich(
           TextSpan(
-            style: FannyStyles.bodySmall.copyWith(color: FannyPalette.muted),
+            style: FannyStyles.bodySmall.copyWith(color: colors.muted),
             children: [
               TextSpan(
                 text: '$passed',
-                style: const TextStyle(
-                  color: FannyPalette.green,
+                style: TextStyle(
+                  color: colors.green,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -1321,7 +1404,7 @@ class _RunAllSummaryBody extends StatelessWidget {
               TextSpan(
                 text: '$failed',
                 style: TextStyle(
-                  color: failed > 0 ? FannyPalette.warm : FannyPalette.muted,
+                  color: failed > 0 ? colors.warm : colors.muted,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -1329,7 +1412,7 @@ class _RunAllSummaryBody extends StatelessWidget {
               TextSpan(
                 text: '$blocked',
                 style: TextStyle(
-                  color: blocked > 0 ? FannyPalette.warm : FannyPalette.muted,
+                  color: blocked > 0 ? colors.warm : colors.muted,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -1349,7 +1432,7 @@ class _RunAllSummaryBody extends StatelessWidget {
               separatorBuilder: (_, __) => Divider(
                 height: 1,
                 thickness: 1,
-                color: FannyPalette.line.withValues(alpha: 0.85),
+                color: colors.line.withValues(alpha: 0.85),
               ),
               itemBuilder: (context, index) {
                 return _SummaryFlowRow(result: results[index]);
@@ -1407,6 +1490,7 @@ class _CucumberExportActionState extends State<_CucumberExportAction> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = FannyPalette.of(context);
     if (UiFlowConfig.exportRunFile == null || _runs.isEmpty) {
       return const SizedBox.shrink();
     }
@@ -1414,10 +1498,10 @@ class _CucumberExportActionState extends State<_CucumberExportAction> {
       alignment: Alignment.centerLeft,
       child: TextButton.icon(
         onPressed: _exporting ? null : _export,
-        icon: const Icon(Icons.science, size: 16, color: FannyPalette.blue),
+        icon: Icon(Icons.science, size: 16, color: colors.blue),
         label: Text(
           _exporting ? 'Exporting…' : 'Export Cucumber',
-          style: FannyStyles.bodySmall.copyWith(color: FannyPalette.blue),
+          style: FannyStyles.bodySmall.copyWith(color: colors.blue),
         ),
       ),
     );
@@ -1431,11 +1515,12 @@ class _SummaryFlowRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = FannyPalette.of(context);
     final (icon, color) = switch (result.kind) {
-      _SummaryKind.passed => (Icons.check, FannyPalette.green),
-      _SummaryKind.failed => (Icons.close, FannyPalette.warm),
-      _SummaryKind.blocked => (Icons.close, FannyPalette.warm),
-      _SummaryKind.stopped => (Icons.remove, FannyPalette.muted),
+      _SummaryKind.passed => (Icons.check, colors.green),
+      _SummaryKind.failed => (Icons.close, colors.warm),
+      _SummaryKind.blocked => (Icons.close, colors.warm),
+      _SummaryKind.stopped => (Icons.remove, colors.muted),
     };
 
     final trailing = [
@@ -1475,7 +1560,7 @@ class _SummaryFlowRow extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: FannyStyles.bodySmall.copyWith(
-                          color: FannyPalette.ink,
+                          color: colors.ink,
                           fontWeight: FontWeight.w600,
                           fontSize: 13,
                         ),
@@ -1486,7 +1571,8 @@ class _SummaryFlowRow extends StatelessWidget {
                       Text(
                         trailing,
                         style: FannyStyles.caption.copyWith(
-                          color: FannyPalette.muted,
+                          color: colors.muted,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
                     ],
@@ -1500,7 +1586,7 @@ class _SummaryFlowRow extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: FannyStyles.caption.copyWith(
-                    color: FannyPalette.muted,
+                    color: colors.muted,
                   ),
                 ),
                 if (detail != null && detail.isNotEmpty) ...[

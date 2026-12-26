@@ -126,6 +126,7 @@ class _AskDialogState extends State<_AskDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = FannyPalette.of(context);
     return FannyDialog(
       titleText: widget.titleText,
       body: Column(
@@ -134,7 +135,7 @@ class _AskDialogState extends State<_AskDialog> {
         children: [
           Text(
             widget.message,
-            style: FannyStyles.proseSmall.copyWith(color: FannyPalette.ink),
+            style: FannyStyles.proseSmall.copyWith(color: colors.ink),
           ),
           const SizedBox(height: 12),
           TextField(
@@ -148,15 +149,15 @@ class _AskDialogState extends State<_AskDialog> {
               isDense: true,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(FannyPalette.radiusCompact),
-                borderSide: const BorderSide(color: FannyPalette.line),
+                borderSide: BorderSide(color: colors.line),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(FannyPalette.radiusCompact),
-                borderSide: const BorderSide(color: FannyPalette.line),
+                borderSide: BorderSide(color: colors.line),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(FannyPalette.radiusCompact),
-                borderSide: const BorderSide(color: FannyPalette.blue),
+                borderSide: BorderSide(color: colors.blue),
               ),
             ),
           ),
