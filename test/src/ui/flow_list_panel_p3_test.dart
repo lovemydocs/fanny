@@ -473,51 +473,7 @@ void main() {
   );
 
   testWidgets('FlowRunnerPage header toggles inline search', (tester) async {
-    FannyAssets.extraCatalog = () async => jsonEncode({
-          'flows': [
-            {
-              'id': _checkout.id,
-              'name': _checkout.name,
-              'domain': _checkout.domain,
-              'layer': 'ui',
-              'steps': [
-                {
-                  'id': 'pay',
-                  'name': 'Tap Checkout',
-                  'action': 'ui.tap',
-                  'params': {},
-                },
-              ],
-            },
-            {
-              'id': _login.id,
-              'name': _login.name,
-              'domain': _login.domain,
-              'layer': 'ui',
-              'steps': [
-                {
-                  'id': 'submit',
-                  'name': 'Submit',
-                  'action': 'ui.tap',
-                  'params': {},
-                },
-              ],
-            },
-          ],
-        });
-    addTearDown(() => FannyAssets.extraCatalog = null);
-
-    tester.view.physicalSize = const Size(1600, 1200);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
-
-    await tester.pumpWidget(
-      const MaterialApp(home: FlowRunnerPage()),
-    );
-    for (var i = 0; i < 20; i++) {
-      await tester.pump(const Duration(milliseconds: 50));
-      if (find.text(_checkout.name).evaluate().isNotEmpty) break;
-    }
+    await _pumpFlowRunnerPage(tester, size: const Size(1600, 1200));
 
     expect(find.byTooltip('Search flows'), findsOneWidget);
     await tester.tap(find.byTooltip('Search flows'));
@@ -537,4 +493,192 @@ void main() {
     expect(find.byType(TextField), findsNothing);
     expect(flowTitle('Checkout'), findsOneWidget);
   });
+
+  testWidgets(
+    'header keeps actions on the right with compact back under 480px',
+    (tester) async {
+      await _pumpFlowRunnerPage(
+        tester,
+        size: const Size(390, 844),
+        withHost: true,
+      );
+
+      expect(find.byTooltip('Back to app'), findsOneWidget);
+      expect(find.text('Back to app'), findsNothing);
+      expect(find.text('App'), findsNothing);
+      expect(
+        find.widgetWithIcon(IconButton, Icons.chevron_left),
+        findsOneWidget,
+      );
+
+      final back = tester.getRect(
+        find.widgetWithIcon(IconButton, Icons.chevron_left),
+      );
+      final title = tester.getRect(find.text('Fanny').first);
+      final search = tester.getRect(find.byTooltip('Search flows'));
+      final record = tester.getRect(find.text('Record'));
+      // Header overflow first; dock may also expose "More actions".
+      final more = tester.getRect(find.byTooltip('More actions').first);
+
+      expect(back.left, lessThan(title.left));
+      expect(title.right, lessThan(search.left));
+      expect(search.right, lessThanOrEqualTo(record.left + 1));
+      expect(record.right, lessThanOrEqualTo(more.left + 1));
+      // Spacer pushes actions toward the right edge (not packed with title).
+      expect(search.left - title.right, greaterThan(40));
+      expect(390 - more.right, lessThan(16));
+
+      final overflow = tester.takeException();
+      expect(overflow, isNull);
+    },
+  );
+
+  testWidgets(
+    'header shows labeled Back to app when pane is 480px or wider',
+    (tester) async {
+      // Padding trims ~12px; 520 keeps LayoutBuilder width >= 480.
+      await _pumpFlowRunnerPage(
+        tester,
+        size: const Size(520, 844),
+        withHost: true,
+      );
+
+      expect(find.text('Back to app'), findsOneWidget);
+      expect(find.byTooltip('Back to app'), findsNothing);
+      expect(find.text('App'), findsNothing);
+
+      final backLabel = tester.getRect(find.text('Back to app'));
+      final title = tester.getRect(find.text('Fanny').first);
+      final search = tester.getRect(find.byTooltip('Search flows'));
+      final more = tester.getRect(find.byTooltip('More actions').first);
+
+      expect(backLabel.left, lessThan(title.left));
+      expect(title.right, lessThan(search.left));
+      expect(search.left - title.right, greaterThan(40));
+      expect(520 - more.right, lessThan(16));
+    },
+  );
+
+  testWidgets(
+    'inline search spans header width on 390px without overflow',
+    (tester) async {
+      await _pumpFlowRunnerPage(
+        tester,
+        size: const Size(390, 844),
+        withHost: true,
+      );
+
+      await tester.tap(find.byTooltip('Search flows'));
+      await tester.pump();
+
+      expect(find.byType(TextField), findsOneWidget);
+      expect(find.text('Search flows...'), findsOneWidget);
+
+      final field = tester.getRect(find.byType(TextField));
+      expect(field.width, greaterThan(250));
+      expect(field.right, lessThanOrEqualTo(390));
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.byTooltip('Close search'));
+      await tester.pump();
+      expect(find.byType(TextField), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'header chrome uses paper/ink in light and dark',
+    (tester) async {
+      for (final brightness in [Brightness.light, Brightness.dark]) {
+        final colors = FannyPalette.forBrightness(brightness);
+        await _pumpFlowRunnerPage(
+          tester,
+          size: const Size(390, 844),
+          withHost: true,
+          brightness: brightness,
+        );
+
+        final materials = tester.widgetList<Material>(find.byType(Material));
+        expect(
+          materials.any((m) => m.color == colors.paper),
+          isTrue,
+          reason: '$brightness header should use paper',
+        );
+
+        final title = tester.widget<Text>(find.text('Fanny').first);
+        expect(title.style?.color, colors.ink);
+
+        final searchIcon = tester.widget<Icon>(
+          find.descendant(
+            of: find.byTooltip('Search flows'),
+            matching: find.byIcon(Icons.search),
+          ),
+        );
+        expect(searchIcon.color, colors.ink);
+      }
+    },
+  );
+}
+
+Future<void> _pumpFlowRunnerPage(
+  WidgetTester tester, {
+  required Size size,
+  bool withHost = false,
+  Brightness brightness = Brightness.light,
+}) async {
+  FannyAssets.extraCatalog = () async => jsonEncode({
+        'flows': [
+          {
+            'id': _checkout.id,
+            'name': _checkout.name,
+            'domain': _checkout.domain,
+            'layer': 'ui',
+            'steps': [
+              {
+                'id': 'pay',
+                'name': 'Tap Checkout',
+                'action': 'ui.tap',
+                'params': {},
+              },
+            ],
+          },
+          {
+            'id': _login.id,
+            'name': _login.name,
+            'domain': _login.domain,
+            'layer': 'ui',
+            'steps': [
+              {
+                'id': 'submit',
+                'name': 'Submit',
+                'action': 'ui.tap',
+                'params': {},
+              },
+            ],
+          },
+        ],
+      });
+  addTearDown(() => FannyAssets.extraCatalog = null);
+
+  if (withHost) {
+    UiFlowConfig.leaveRunnerShell = (_) async {};
+    addTearDown(() => UiFlowConfig.leaveRunnerShell = null);
+  }
+
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.reset);
+
+  await tester.pumpWidget(
+    MediaQuery(
+      data: MediaQueryData(size: size, platformBrightness: brightness),
+      child: MaterialApp(
+        theme: FannyPalette.chromeFor(brightness),
+        home: const FlowRunnerPage(),
+      ),
+    ),
+  );
+  for (var i = 0; i < 20; i++) {
+    await tester.pump(const Duration(milliseconds: 50));
+    if (find.text(_checkout.name).evaluate().isNotEmpty) break;
+  }
 }
