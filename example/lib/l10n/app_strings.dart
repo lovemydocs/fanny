@@ -279,6 +279,22 @@ abstract final class AppStrings {
     return value;
   }
 
+  /// Reverse of [lookup] for the finder inspector (`UiTextResolver.keyForText`).
+  static String? keyForText(String text) {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return null;
+    final table = _tables[locale.value] ?? _en;
+    for (final entry in table.entries) {
+      if (entry.value == trimmed) return entry.key;
+    }
+    if (!identical(table, _en)) {
+      for (final entry in _en.entries) {
+        if (entry.value == trimmed) return entry.key;
+      }
+    }
+    return null;
+  }
+
   static String labelFor(String code) => switch (code) {
     'es' => 'Español',
     _ => 'English',

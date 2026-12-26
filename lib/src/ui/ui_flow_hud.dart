@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:fanny/src/ui/fanny_palette.dart';
 import 'package:fanny/src/cubit/flow_runner_cubit.dart';
 import 'package:fanny/src/cubit/flow_runner_state.dart';
+import 'package:fanny/src/engine/finder_inspector.dart';
 import 'package:fanny/src/engine/ui_driver.dart';
 import 'package:fanny/src/engine/ui_flow_config.dart';
 import 'package:fanny/src/models/flow_definition.dart';
@@ -14,6 +15,7 @@ import 'package:fanny/src/ui/flow_step_list.dart';
 import 'package:fanny/src/ui/selector_repair_session.dart';
 import 'package:fanny/src/ui/step_presentation.dart';
 import 'package:fanny/src/ui/ui_batch_issue.dart';
+import 'package:fanny/src/ui/ui_flow_finder_inspector.dart';
 
 class UiFlowHud extends StatefulWidget {
   const UiFlowHud({
@@ -35,6 +37,9 @@ class UiFlowHud extends StatefulWidget {
 
   /// Finder key for the collapsed Follow-pace live step caption.
   static const liveCaptionKey = ValueKey<String>('uiFlowHudLiveCaption');
+
+  /// Finder key for the Inspect mode toggle in the HUD header.
+  static const inspectToggleKey = ValueKey<String>('uiFlowHudInspectToggle');
 
   final FlowRunnerCubit cubit;
   final FlowDefinition flow;
@@ -72,6 +77,8 @@ class _UiFlowHudState extends State<UiFlowHud> {
   final _chipKey = GlobalKey();
   late Offset? _topLeft = widget.initialOrigin;
   Size _chipSize = const Size(280, 72);
+  bool _inspecting = false;
+  FinderInspection? _inspection;
 
   /// Layout size of the Overlay this HUD is positioned in.
   ///
@@ -193,6 +200,24 @@ class _UiFlowHudState extends State<UiFlowHud> {
     });
   }
 
+  void _setInspecting(bool value) {
+    setState(() {
+      _inspecting = value;
+      if (!value) _inspection = null;
+    });
+  }
+
+  void _onInspectAt(Offset global) {
+    final next = FinderInspector.inspectAt(global);
+    setState(() => _inspection = next);
+  }
+
+  void _onSelectCandidate(int index) {
+    final current = _inspection;
+    if (current == null) return;
+    setState(() => _inspection = current.select(index));
+  }
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
@@ -211,6 +236,7 @@ class _UiFlowHudState extends State<UiFlowHud> {
     final origin = _topLeft ?? _defaultOrigin(stage, padding, width);
     final bottom = stage.height - origin.dy - _chipSize.height;
     final maxHud = _maxHudHeight(stage, padding, origin);
+    final narrow = stage.width < 480;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -226,6 +252,16 @@ class _UiFlowHudState extends State<UiFlowHud> {
     return Stack(
       fit: StackFit.expand,
       children: [
+        if (_inspecting)
+          UiFlowFinderInspectorOverlay(
+            inspection: _inspection,
+            onInspectAt: _onInspectAt,
+            onSelectCandidate: _onSelectCandidate,
+            onExit: () => _setInspecting(false),
+            stage: stage,
+            padding: padding,
+            panelBottomInset: _chipSize.height + 12,
+          ),
         Positioned(
           left: origin.dx,
           bottom: bottom,
@@ -283,6 +319,10 @@ class _UiFlowHudState extends State<UiFlowHud> {
                                 surfaceAlpha: UiFlowConfig.hudOpacity,
                                 startExpanded: !compact,
                                 onDragDelta: _onDragDelta,
+                                inspecting: _inspecting,
+                                narrowHeader: narrow,
+                                onToggleInspect: () =>
+                                    _setInspecting(!_inspecting),
                               ),
                             );
                           },
@@ -337,6 +377,9 @@ class _HudChip extends StatefulWidget {
     required this.surfaceAlpha,
     required this.startExpanded,
     required this.onDragDelta,
+    required this.inspecting,
+    required this.narrowHeader,
+    required this.onToggleInspect,
     this.onRerun,
     this.onSessionFlowChanged,
     this.batchIndex,
@@ -363,6 +406,9 @@ class _HudChip extends StatefulWidget {
   final double surfaceAlpha;
   final bool startExpanded;
   final ValueChanged<Offset> onDragDelta;
+  final bool inspecting;
+  final bool narrowHeader;
+  final VoidCallback onToggleInspect;
 
   @override
   State<_HudChip> createState() => _HudChipState();
@@ -464,7 +510,7 @@ class _HudChipState extends State<_HudChip> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (_expanded) ...[
+                  if (_expanded && !widget.inspecting) ...[
                     if (hasBatchIssues) ...[
                       _BatchIssuesPanel(
                         issues: widget.batchIssues,
@@ -508,8 +554,10 @@ class _HudChipState extends State<_HudChip> {
                           _HudBar(
                             flowName: displayFlow.name,
                             foreground: fg,
-                            expanded: _expanded,
-                            onToggle: _toggleExpanded,
+                            expanded: _expanded && !widget.inspecting,
+                            onToggle: widget.inspecting
+                                ? () {}
+                                : _toggleExpanded,
                             onDragDelta: widget.onDragDelta,
                             state: state,
                             isRunning: isRunning,
@@ -551,13 +599,16 @@ class _HudChipState extends State<_HudChip> {
                                 'Failure report copied',
                               );
                             },
+                            inspecting: widget.inspecting,
+                            narrowHeader: widget.narrowHeader,
+                            onToggleInspect: widget.onToggleInspect,
                           ),
-                          if (liveCaption != null)
+                          if (liveCaption != null && !widget.inspecting)
                             _HudLiveCaption(
                               text: liveCaption,
                               foreground: fg,
                             ),
-                          if (stepProgress != null)
+                          if (stepProgress != null && !widget.inspecting)
                             _HudProgressBar(value: stepProgress),
                         ],
                       ),
@@ -739,6 +790,9 @@ class _HudBar extends StatelessWidget {
     required this.onContinue,
     required this.canCopyFailure,
     required this.onCopyFailure,
+    required this.inspecting,
+    required this.narrowHeader,
+    required this.onToggleInspect,
   });
 
   static const _railWidth = 28.0;
@@ -770,6 +824,9 @@ class _HudBar extends StatelessWidget {
   final VoidCallback onContinue;
   final bool canCopyFailure;
   final VoidCallback onCopyFailure;
+  final bool inspecting;
+  final bool narrowHeader;
+  final VoidCallback onToggleInspect;
 
   String get _progressText {
     if (stepProgress == null) return '';
@@ -838,6 +895,9 @@ class _HudBar extends StatelessWidget {
             onContinue: onContinue,
             canCopyFailure: canCopyFailure,
             onCopyFailure: onCopyFailure,
+            inspecting: inspecting,
+            narrowHeader: narrowHeader,
+            onToggleInspect: onToggleInspect,
           ),
           const SizedBox(width: 4),
         ],
@@ -1244,6 +1304,9 @@ class _HudActions extends StatelessWidget {
     required this.onContinue,
     required this.canCopyFailure,
     required this.onCopyFailure,
+    required this.inspecting,
+    required this.narrowHeader,
+    required this.onToggleInspect,
     this.onRerun,
   });
 
@@ -1262,6 +1325,9 @@ class _HudActions extends StatelessWidget {
   final VoidCallback onContinue;
   final bool canCopyFailure;
   final VoidCallback onCopyFailure;
+  final bool inspecting;
+  final bool narrowHeader;
+  final VoidCallback onToggleInspect;
 
   Widget _wrap(List<Widget> buttons) {
     if (buttons.isEmpty) return const SizedBox.shrink();
@@ -1276,8 +1342,24 @@ class _HudActions extends StatelessWidget {
     );
   }
 
+  Widget _inspectButton({bool muted = false}) {
+    return _HudIconButton(
+      key: UiFlowHud.inspectToggleKey,
+      size: hitSize,
+      tooltip: inspecting ? 'Exit Inspect' : 'Inspect finders',
+      onPressed: onToggleInspect,
+      icon: inspecting
+          ? Icons.filter_center_focus
+          : Icons.filter_center_focus_outlined,
+      muted: muted,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (inspecting) {
+      return _wrap([_inspectButton()]);
+    }
     if (isRunning) {
       return ValueListenableBuilder<bool>(
         valueListenable: stopSignal,
@@ -1292,41 +1374,46 @@ class _HudActions extends StatelessWidget {
                   return ValueListenableBuilder<bool>(
                     valueListenable: UiFlowConfig.showGhostFinger,
                     builder: (context, ghostOn, _) {
+                      // Narrow phones: Inspect stays first in the scroll
+                      // row so the loupe is reachable without clutter.
                       return _wrap([
-                        _HudIconButton(
-                          size: hitSize,
-                          tooltip: isFast
-                              ? 'Pace: Fast (tap for Follow)'
-                              : 'Pace: Follow (tap for Fast)',
-                          onPressed: stopping
-                              ? null
-                              : () {
-                                  UiFlowConfig.pace.value = isFast
-                                      ? UiFlowPace.follow
-                                      : UiFlowPace.fast;
-                                },
-                          icon: isFast
-                              ? Icons.speed
-                              : Icons.directions_walk,
-                          muted: stopping,
-                        ),
-                        if (!isFast)
+                        _inspectButton(muted: stopping),
+                        if (!narrowHeader || paused) ...[
                           _HudIconButton(
                             size: hitSize,
-                            tooltip: ghostOn
-                                ? 'Ghost finger on (tap to hide)'
-                                : 'Ghost finger off (tap to show)',
+                            tooltip: isFast
+                                ? 'Pace: Fast (tap for Follow)'
+                                : 'Pace: Follow (tap for Fast)',
                             onPressed: stopping
                                 ? null
                                 : () {
-                                    UiFlowConfig.showGhostFinger.value =
-                                        !ghostOn;
+                                    UiFlowConfig.pace.value = isFast
+                                        ? UiFlowPace.follow
+                                        : UiFlowPace.fast;
                                   },
-                            icon: ghostOn
-                                ? Icons.back_hand_outlined
-                                : Icons.do_not_touch_outlined,
+                            icon: isFast
+                                ? Icons.speed
+                                : Icons.directions_walk,
                             muted: stopping,
                           ),
+                          if (!isFast)
+                            _HudIconButton(
+                              size: hitSize,
+                              tooltip: ghostOn
+                                  ? 'Ghost finger on (tap to hide)'
+                                  : 'Ghost finger off (tap to show)',
+                              onPressed: stopping
+                                  ? null
+                                  : () {
+                                      UiFlowConfig.showGhostFinger.value =
+                                          !ghostOn;
+                                    },
+                              icon: ghostOn
+                                  ? Icons.back_hand_outlined
+                                  : Icons.do_not_touch_outlined,
+                              muted: stopping,
+                            ),
+                        ],
                         _HudIconButton(
                           size: hitSize,
                           tooltip: paused ? 'Resume' : 'Pause',
@@ -1357,6 +1444,7 @@ class _HudActions extends StatelessWidget {
     }
     if (isError) {
       return _wrap([
+        _inspectButton(),
         _HudIconButton(
           size: hitSize,
           tooltip: 'Retry step',
@@ -1386,6 +1474,7 @@ class _HudActions extends StatelessWidget {
     }
     if (isFinished) {
       return _wrap([
+        _inspectButton(),
         if (onRerun != null)
           _HudIconButton(
             size: hitSize,
@@ -1414,12 +1503,13 @@ class _HudActions extends StatelessWidget {
         ),
       ]);
     }
-    return const SizedBox.shrink();
+    return _wrap([_inspectButton()]);
   }
 }
 
 class _HudIconButton extends StatelessWidget {
   const _HudIconButton({
+    super.key,
     required this.size,
     required this.tooltip,
     required this.onPressed,
