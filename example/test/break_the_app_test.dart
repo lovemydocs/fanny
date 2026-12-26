@@ -86,9 +86,15 @@ void main() {
 
       expect(find.byKey(DemoStartBanner.cardKey), findsOneWidget);
       expect(find.byKey(DemoStartBanner.breakKey), findsOneWidget);
+      expect(find.byKey(DemoStartBanner.watchKey), findsOneWidget);
       expect(find.text('Break the app'), findsOneWidget);
+      expect(find.text('Watch Fanny work'), findsWidgets);
       expect(find.byKey(BreakTheAppButton.buttonKey), findsNothing);
-      expect(find.text('Open Fanny'), findsOneWidget);
+      expect(find.text('Open Fanny'), findsNothing);
+      expect(
+        find.byKey(const ValueKey('openAutomationsButton')),
+        findsNothing,
+      );
 
       await tester.tap(find.byKey(DemoStartBanner.breakKey));
       await tester.pumpAndSettle();
