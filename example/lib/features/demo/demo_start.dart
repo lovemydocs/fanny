@@ -5,6 +5,8 @@ import '../../app/app_navigator.dart';
 import '../../app/app_theme.dart';
 import '../../design/design.dart';
 import '../../l10n/app_strings.dart';
+import 'break_the_app.dart';
+import 'demo_launch_feedback.dart';
 
 /// In-memory, once-per-session gate for the Field desk demo starter.
 ///
@@ -39,11 +41,12 @@ class DemoStartBanner extends StatelessWidget {
   const DemoStartBanner({super.key});
 
   static const watchKey = ValueKey<String>('demoStartWatch');
+  static const breakKey = ValueKey<String>('demoStartBreak');
   static const dismissKey = ValueKey<String>('demoStartDismiss');
   static const cardKey = ValueKey<String>('demoStartCard');
 
   /// Space the login form leaves clear so fields can scroll above the card.
-  static const clearance = 148.0;
+  static const clearance = 168.0;
 
   @override
   Widget build(BuildContext context) {
@@ -80,6 +83,12 @@ class _DemoStartCardState extends State<_DemoStartCard> {
     setState(() => _launching = true);
     await launchWatchFannyWork();
     if (mounted) setState(() => _launching = false);
+  }
+
+  void _onBreak() {
+    if (_launching) return;
+    DemoStartSession.consume();
+    showBreakTheAppPicker(context);
   }
 
   @override
@@ -156,29 +165,45 @@ class _DemoStartCardState extends State<_DemoStartCard> {
                       ],
                     ),
                     const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: AppButton(
-                            key: DemoStartBanner.watchKey,
-                            label: t('demo.watchAction'),
-                            iconName: 'flows',
-                            expand: true,
-                            compact: true,
-                            loading: _launching,
-                            onPressed: _launching ? null : _onWatch,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        AppButton(
-                          label: t('demo.notNow'),
-                          variant: AppButtonVariant.ghost,
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final stackActions = constraints.maxWidth < 300;
+                        final watchButton = AppButton(
+                          key: DemoStartBanner.watchKey,
+                          label: t('demo.watchAction'),
+                          iconName: 'flows',
+                          expand: true,
                           compact: true,
-                          onPressed: _launching
-                              ? null
-                              : DemoStartSession.consume,
-                        ),
-                      ],
+                          loading: _launching,
+                          onPressed: _launching ? null : _onWatch,
+                        );
+                        final breakButton = AppButton(
+                          key: DemoStartBanner.breakKey,
+                          label: t('action.breakApp'),
+                          iconName: 'warning',
+                          variant: AppButtonVariant.secondary,
+                          expand: true,
+                          compact: true,
+                          onPressed: _launching ? null : _onBreak,
+                        );
+                        if (stackActions) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              watchButton,
+                              const SizedBox(height: 8),
+                              breakButton,
+                            ],
+                          );
+                        }
+                        return Row(
+                          children: [
+                            Expanded(child: watchButton),
+                            const SizedBox(width: 8),
+                            Expanded(child: breakButton),
+                          ],
+                        );
+                      },
                     ),
                   ],
                 ),
@@ -205,6 +230,9 @@ List<FlowDefinition> demoRunAllFlows() {
 /// Automations.
 @visibleForTesting
 Future<void> launchWatchFannyWork() async {
+  // Show feedback before the card goes away — catalog warm + leave/reset
+  // waits used to leave a blank gap that looked like a freeze.
+  DemoLaunchFeedback.show();
   DemoStartSession.consume();
 
   UiFlowConfig.pace.value = UiFlowPace.follow;
@@ -216,12 +244,14 @@ Future<void> launchWatchFannyWork() async {
     }
   } catch (error) {
     debugPrint('Demo start: catalog load failed: $error');
+    DemoLaunchFeedback.hide();
     return;
   }
 
   final flows = demoRunAllFlows();
   if (flows.isEmpty) {
     debugPrint('Demo start: no Run all flows in the catalog');
+    DemoLaunchFeedback.hide();
     return;
   }
 
@@ -235,15 +265,24 @@ Future<void> launchWatchFannyWork() async {
       launchContext == null ||
       !launchContext.mounted) {
     debugPrint('Demo start: no Overlay context to launch from');
+    DemoLaunchFeedback.hide();
     return;
   }
 
   try {
-    await UiFlowLauncher.launchBatch(
+    final running = UiFlowLauncher.launchBatch(
       context: launchContext,
       flows: flows,
     );
+    // launchBatch sets isActive and mounts the HUD synchronously before its
+    // first await — clear the pill so it does not sit on top of the HUD.
+    if (UiFlowLauncher.isActive) {
+      DemoLaunchFeedback.hide();
+    }
+    await running;
   } catch (error, stack) {
     debugPrint('Demo start: launch failed: $error\n$stack');
+  } finally {
+    DemoLaunchFeedback.hide();
   }
 }

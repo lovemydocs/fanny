@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fanny_example/app/app.dart';
 import 'package:fanny_example/app/app_state.dart';
+import 'package:fanny_example/features/demo/demo_launch_feedback.dart';
 import 'package:fanny_example/features/demo/demo_start.dart';
 import 'package:fanny_example/main.dart';
 
@@ -16,8 +17,12 @@ void main() {
 
   setUp(() {
     DemoStartSession.reset();
+    DemoLaunchFeedback.reset();
     AppState.reset();
     AppState.darkMode.value = true;
+    // Avoid loadHostCatalog's 400ms simulated delay scheduling a FakeTimer
+    // when FlowRunnerPage reopens at the end of a batch under test.
+    AppState.labHostCatalog.value = false;
     UiFlowConfig.pace.value = UiFlowPace.follow;
     UiFlowConfig.showGhostFinger.value = true;
     UiFlowConfig.captureFailureScreenshots = false;
@@ -31,6 +36,8 @@ void main() {
       UiFlowLauncher.dispose();
     }
     DemoStartSession.consume();
+    DemoLaunchFeedback.reset();
+    AppState.labHostCatalog.value = true;
   });
 
   Future<void> pumpApp(
@@ -51,9 +58,11 @@ void main() {
 
     expect(find.byKey(DemoStartBanner.cardKey), findsOneWidget);
     expect(find.byKey(DemoStartBanner.watchKey), findsOneWidget);
+    expect(find.byKey(DemoStartBanner.breakKey), findsOneWidget);
     expect(find.byKey(DemoStartBanner.dismissKey), findsOneWidget);
     expect(find.text('Watch Fanny work'), findsWidgets);
-    expect(find.text('Not now'), findsOneWidget);
+    expect(find.text('Break the app'), findsOneWidget);
+    expect(find.text('Not now'), findsNothing);
     expect(
       find.textContaining('Runs the demo flows live on this app'),
       findsOneWidget,
@@ -66,6 +75,7 @@ void main() {
       find.byKey(const ValueKey('openAutomationsButton')),
       findsOneWidget,
     );
+    expect(find.text('Open Fanny'), findsOneWidget);
   });
 
   testWidgets('dismiss hides the card for the rest of the session', (
@@ -155,20 +165,85 @@ void main() {
       if (UiFlowLauncher.isActive) {
         UiFlowLauncher.dispose();
       }
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 500));
     },
   );
 
-  testWidgets('Not now keeps login usable without launching a flow', (
+  testWidgets('dismiss keeps login usable without launching a flow', (
     tester,
   ) async {
     await pumpApp(tester);
 
-    await tester.tap(find.text('Not now'));
+    await tester.tap(find.byKey(DemoStartBanner.dismissKey));
     await tester.pumpAndSettle();
 
     expect(UiFlowLauncher.isActive, isFalse);
     expect(find.byKey(const ValueKey('emailField')), findsOneWidget);
     expect(find.byKey(const ValueKey('signInButton')), findsOneWidget);
+    expect(find.text('Open Fanny'), findsOneWidget);
   });
+
+  testWidgets('Starting demo banner appears while feedback is active', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+
+    expect(find.byKey(DemoLaunchBusyBanner.bannerKey), findsNothing);
+
+    DemoLaunchFeedback.show();
+    await tester.pump();
+
+    expect(find.byKey(DemoLaunchBusyBanner.bannerKey), findsOneWidget);
+    expect(find.text('Starting demo…'), findsOneWidget);
+
+    DemoLaunchFeedback.hide();
+    await tester.pump();
+    expect(find.byKey(DemoLaunchBusyBanner.bannerKey), findsNothing);
+  });
+
+  testWidgets(
+    'Watch Fanny work mounts the HUD without a blank freeze gap',
+    (tester) async {
+      final catalog = List<FlowDefinition>.of(FlowCatalog.all);
+      final runAllIds = [
+        for (final flow in catalog)
+          if (!flow.hidden && !flow.excludeFromRunAll) flow.id,
+      ];
+      FlowCatalog.replace([
+        for (final flow in catalog)
+          if (!flow.hidden && !flow.excludeFromRunAll)
+            FlowDefinition(
+              id: flow.id,
+              name: flow.name,
+              layer: FlowLayer.ui,
+              domain: flow.domain,
+              steps: const [],
+            )
+          else
+            flow,
+      ]);
+      addTearDown(() => FlowCatalog.replace(catalog));
+
+      await pumpApp(tester);
+
+      await tester.tap(find.byKey(DemoStartBanner.watchKey));
+      // One frame: feedback + consume + launchBatch mount the HUD before the
+      // Follow leave/reset awaits, so the UI is never left blank.
+      await tester.pump();
+
+      expect(UiFlowLauncher.isActive, isTrue);
+      expect(find.byKey(DemoStartBanner.cardKey), findsNothing);
+
+      UiFlowConfig.pace.value = UiFlowPace.fast;
+      for (var i = 0; i < 60; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+        if (!UiFlowLauncher.isActive) break;
+      }
+      if (UiFlowLauncher.isActive) {
+        UiFlowLauncher.dispose();
+      }
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(runAllIds, isNotEmpty);
+    },
+  );
 }

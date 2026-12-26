@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:fanny/fanny.dart';
@@ -30,6 +31,11 @@ void main() {
   registerFannyServiceExtensions();
 
   runApp(const FannyExampleApp());
+  // Warm the catalog after the first frame so Open Fanny / Watch Fanny work /
+  // Break the app do not pay AssetManifest + JSON I/O on the first tap.
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    unawaited(FlowCatalogLoader.load());
+  });
 }
 
 /// Every wiring step a flow depends on, with no `runApp`, no service surface

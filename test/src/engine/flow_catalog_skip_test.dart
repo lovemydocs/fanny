@@ -84,4 +84,30 @@ void main() {
     expect(load0.flows.map((f) => f.id), ['smoke']);
     expect(load0.notice, isNull);
   });
+
+  test('asset catalogs are read concurrently', () async {
+    var inFlight = 0;
+    var maxInFlight = 0;
+    final load0 = await FlowCatalogLoader.readCatalogs(
+      [
+        'assets/dev_flows/smoke.json',
+        'assets/dev_flows/second.json',
+        'assets/dev_flows/third.json',
+      ],
+      (key) async {
+        inFlight++;
+        if (inFlight > maxInFlight) maxInFlight = inFlight;
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        inFlight--;
+        return key.contains('second') ? _alsoGood : _good;
+      },
+    );
+
+    expect(load0.flows.map((f) => f.id), ['smoke', 'second', 'smoke']);
+    expect(
+      maxInFlight,
+      greaterThan(1),
+      reason: 'reads should overlap via Future.wait, not await one-by-one',
+    );
+  });
 }

@@ -5,11 +5,12 @@ Sign in, triage the board, open a job, book a visit, clear the inbox, flip
 the automation lab switches: every screen exists so a `ui.*` step has
 something real to drive.
 
-Tap **Run automations** in the app bar to open the flow runner. The app
-opens in dark mode and in **Follow** pace, so the HUD is easy to watch
-(Settings flips both). **Watch Fanny work** starts Run all from the starter
-card; **Break the app** opens the failure lab (broken layout, flaky sync,
-offline) without hunting in Settings — see
+Tap **Run automations** in the app bar (or **Open Fanny** on login) to open
+the flow runner. The app opens in dark mode and in **Follow** pace, so the
+HUD is easy to watch (Settings flips both). **Watch Fanny work** starts Run
+all from the starter card; **Break the app** on that card or in the signed-in
+header opens the failure lab (broken layout, flaky sync, offline) without
+hunting in Settings — see
 [`doc/field-desk-demo.md`](../doc/field-desk-demo.md).
 Demo credentials: `ada@field.test` / `field-note`.
 
@@ -84,8 +85,8 @@ purpose), so a full run needs nobody at the keyboard.
 ## Automation lab
 
 Settings has four switches the flows flip themselves. **Break the app** in
-the header (and on login) arms the first three and launches the matching
-flow in Follow pace:
+the header (and on the Watch Fanny work card) arms the first three and
+launches the matching flow in Follow pace:
 
 | Switch | Effect |
 | --- | --- |

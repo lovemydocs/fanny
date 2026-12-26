@@ -235,10 +235,12 @@ class UiFlowLauncher {
     }
 
     try {
+      // Mount the HUD before leave/reset waits so the first tap is not dead
+      // air while Follow pace settles the navigator.
+      showHud();
       await _leaveShell(context);
       await _waitForNavigatorIdle();
       await _resetToHome();
-      showHud();
       await runOnce(fromIndex: startIndex, prior: priorSteps);
     } catch (error) {
       dispose();
@@ -295,6 +297,18 @@ class UiFlowLauncher {
     _batchWatch = watch;
 
     try {
+      // Show the batch HUD before leave/reset waits so Run all / Watch Fanny
+      // work never leave a blank gap after the starter card dismisses.
+      _insertHud(
+        overlay,
+        cubit,
+        flows.first,
+        batchIndex: 0,
+        batchTotal: flows.length,
+        batchPassed: 0,
+        batchIssues: const [],
+      );
+
       await _leaveShell(hostContext);
       await _waitForNavigatorIdle();
 
