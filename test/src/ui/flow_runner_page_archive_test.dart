@@ -99,9 +99,13 @@ void _expectNoTypeError(WidgetTester tester) {
   expect(error, isNot(isA<TypeError>()), reason: '$error');
 }
 
-Finder get _copyScreenButton => find.byWidgetPredicate(
-  (widget) => widget is IconButton && widget.tooltip == 'Copy screen outline',
+Finder get _headerMoreActions => find.byWidgetPredicate(
+  (widget) =>
+      widget is PopupMenuButton && widget.tooltip == 'More actions',
 );
+
+/// Header overflow menu (first "More actions"); dock menu is second when shown.
+Finder get _headerMoreButton => _headerMoreActions.first;
 
 void main() {
   setUp(() {
@@ -197,22 +201,38 @@ void main() {
       ),
     );
     await tester.tap(find.text('Open Fanny'));
-    final back = find.text('Back to app');
+    // Sidebar is 360px, so the compact "App" label is used.
+    final backLabel = find.text('App');
     final checkout = find.widgetWithText(ListTile, _flow.name);
     await _pumpUntilFound(tester, checkout);
     expect(checkout, findsOneWidget);
     expect(tester.takeException(), isNull);
-    expect(find.text('Fanny'), findsNothing);
-    expect(tester.widget<IconButton>(_copyScreenButton).onPressed, isNotNull);
+    expect(find.text('Fanny'), findsWidgets);
+    expect(find.text('Record'), findsOneWidget);
+    final headerMore = tester.widget<PopupMenuButton<dynamic>>(
+      _headerMoreButton,
+    );
+    expect(headerMore.enabled, isTrue);
     expect(
-      tester.getCenter(back).dy,
-      closeTo(tester.getCenter(_copyScreenButton).dy, 2),
+      tester.getCenter(backLabel).dy,
+      closeTo(tester.getCenter(_headerMoreButton).dy, 2),
     );
 
+    await tester.tap(_headerMoreButton);
+    await tester.pumpAndSettle();
+    expect(find.text('Copy screen outline'), findsOneWidget);
+    expect(find.text('Paste'), findsOneWidget);
+    await tester.tapAt(const Offset(8, 8));
+    await tester.pumpAndSettle();
+
+    final back = find.ancestor(
+      of: backLabel,
+      matching: find.byWidgetPredicate((widget) => widget is TextButton),
+    );
     await tester.tap(back);
     await tester.pumpAndSettle();
 
-    expect(back, findsNothing);
+    expect(backLabel, findsNothing);
     expect(find.text('Open Fanny'), findsOneWidget);
     expect(FlowRunArchive.forFlow(_flow.id), same(finished));
   });
@@ -236,11 +256,14 @@ void main() {
     _expectNoTypeError(tester);
 
     final back = find.ancestor(
-      of: find.text('Back to app'),
+      of: find.text('App'),
       matching: find.byWidgetPredicate((widget) => widget is TextButton),
     );
     expect(tester.widget<TextButton>(back).onPressed, isNull);
-    expect(tester.widget<IconButton>(_copyScreenButton).onPressed, isNull);
+    expect(
+      tester.widget<PopupMenuButton<dynamic>>(_headerMoreButton).enabled,
+      isFalse,
+    );
     expect(leaveCalls, 0);
   });
 
@@ -265,11 +288,20 @@ void main() {
     });
 
     await _pumpPage(tester);
-    expect(find.text('Export Cucumber (2)'), findsOneWidget);
 
-    await tester.tap(find.text('Checkout 1'));
+    final dockMore = _headerMoreActions.last;
+    await tester.tap(dockMore);
+    await tester.pumpAndSettle();
+    expect(find.text('Export Cucumber (2)'), findsOneWidget);
+    await tester.tapAt(const Offset(8, 8));
+    await tester.pumpAndSettle();
+
+    // Domain chips render label and count separately; the filter rail is first.
+    await tester.tap(find.text('Checkout').first);
     await tester.pump();
 
+    await tester.tap(dockMore);
+    await tester.pumpAndSettle();
     final exportButton = find.text('Export Cucumber (1)');
     expect(exportButton, findsOneWidget);
 

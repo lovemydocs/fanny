@@ -33,6 +33,12 @@ abstract final class FannyPalette {
   /// Success.
   static const green = Color(0xFF15803D);
 
+  /// Soft fill behind a success status badge.
+  static const successSoft = Color(0xFFEAF5EE);
+
+  /// Soft fill behind a failure status badge.
+  static const dangerSoft = Color(0xFFFBEAEA);
+
   /// The tint behind a highlight.
   static const lemon = Color(0xFFF5F5F5);
 

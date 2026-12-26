@@ -66,7 +66,9 @@ class _FlowListPanelState extends State<FlowListPanel> {
   String _selectedLayer = _allLayer;
   _OutcomeFilter? _outcomeFilter;
   final _scrollController = ScrollController();
+  final _domainChipScrollController = ScrollController();
   final _itemKeys = <String, GlobalKey>{};
+  final _domainChipKeys = <String, GlobalKey>{};
 
   /// User overrides for Run All. Absent = follow the default rule
   /// (Manual off unless filters are narrowed; everything else on).
@@ -90,7 +92,25 @@ class _FlowListPanelState extends State<FlowListPanel> {
   @override
   void dispose() {
     _scrollController.dispose();
+    _domainChipScrollController.dispose();
     super.dispose();
+  }
+
+  GlobalKey _domainChipKey(String id) =>
+      _domainChipKeys.putIfAbsent(id, GlobalKey.new);
+
+  void _revealDomainChip(String id) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final chipContext = _domainChipKeys[id]?.currentContext;
+      if (chipContext == null) return;
+      Scrollable.ensureVisible(
+        chipContext,
+        alignment: 0.5,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
+      );
+    });
   }
 
   GlobalKey _keyFor(String id) => _itemKeys.putIfAbsent(id, GlobalKey.new);
@@ -158,7 +178,7 @@ class _FlowListPanelState extends State<FlowListPanel> {
       _visibleFlows.map((f) => f.layer).toSet().length > 1;
 
   List<(String id, String label)> get _availableLayers => [
-    (_allLayer, 'All layers'),
+    (_allLayer, 'All'),
     (FlowLayer.mw, 'Network'),
     (FlowLayer.ui, 'UI'),
   ];
@@ -295,9 +315,10 @@ class _FlowListPanelState extends State<FlowListPanel> {
     return entries;
   }
 
-  void _applyFilters(VoidCallback update) {
+  void _applyFilters(VoidCallback update, {String? revealDomainChip}) {
     setState(update);
     _clearSelectionIfHidden();
+    if (revealDomainChip != null) _revealDomainChip(revealDomainChip);
   }
 
   void _clearSelectionIfHidden() {
@@ -402,62 +423,104 @@ class _FlowListPanelState extends State<FlowListPanel> {
           ),
         if (domains.length > 1 || _hasMultipleLayers || hasRunResults)
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (domains.length > 1)
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final (id, label) in domains)
-                        _DomainChip(
-                          label: label,
-                          count: _countForDomainChip(id),
-                          selected: _selectedDomain == id,
-                          onTap: isRunning
-                              ? null
-                              : () => _applyFilters(() => _selectedDomain = id),
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final wideFilters = constraints.maxWidth >= 520;
+                final domainRail = domains.length > 1
+                    ? SizedBox(
+                        height: 40,
+                        child: ListView.separated(
+                          controller: _domainChipScrollController,
+                          scrollDirection: Axis.horizontal,
+                          itemCount: domains.length,
+                          separatorBuilder: (_, _) => const SizedBox(width: 8),
+                          itemBuilder: (context, index) {
+                            final (id, label) = domains[index];
+                            return KeyedSubtree(
+                              key: _domainChipKey(id),
+                              child: _DomainChip(
+                                label: label,
+                                count: _countForDomainChip(id),
+                                selected: _selectedDomain == id,
+                                onTap: isRunning
+                                    ? null
+                                    : () => _applyFilters(
+                                        () => _selectedDomain = id,
+                                        revealDomainChip: id,
+                                      ),
+                              ),
+                            );
+                          },
                         ),
-                    ],
-                  ),
-                if (_hasMultipleLayers) ...[
-                  if (domains.length > 1) const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                      )
+                    : null;
+                final layerControl = _hasMultipleLayers
+                    ? _LayerSegmentedControl(
+                        layers: _availableLayers,
+                        selectedId: _selectedLayer,
+                        countFor: _countForLayerChip,
+                        onSelected: isRunning
+                            ? null
+                            : (id) =>
+                                _applyFilters(() => _selectedLayer = id),
+                      )
+                    : null;
+                final results = hasRunResults
+                    ? _ResultSummary(
+                        passed: passed,
+                        failed: failed,
+                        blocked: blocked,
+                        failedSelected:
+                            _outcomeFilter == _OutcomeFilter.failed,
+                        blockedSelected:
+                            _outcomeFilter == _OutcomeFilter.blocked,
+                        onFailedTap: isRunning || failed == 0
+                            ? null
+                            : () => _toggleOutcome(_OutcomeFilter.failed),
+                        onBlockedTap: isRunning || blocked == 0
+                            ? null
+                            : () => _toggleOutcome(_OutcomeFilter.blocked),
+                      )
+                    : null;
+
+                if (wideFilters &&
+                    domainRail != null &&
+                    layerControl != null) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      for (final (id, label) in _availableLayers)
-                        _DomainChip(
-                          label: label,
-                          count: _countForLayerChip(id),
-                          selected: _selectedLayer == id,
-                          onTap: isRunning
-                              ? null
-                              : () => _applyFilters(() => _selectedLayer = id),
-                        ),
+                      Row(
+                        children: [
+                          Expanded(child: domainRail),
+                          const SizedBox(width: 12),
+                          layerControl,
+                        ],
+                      ),
+                      if (results != null) ...[
+                        const SizedBox(height: 8),
+                        results,
+                      ],
                     ],
-                  ),
-                ],
-                if (hasRunResults) ...[
-                  if (domains.length > 1 || _hasMultipleLayers)
-                    const SizedBox(height: 8),
-                  _ResultSummary(
-                    passed: passed,
-                    failed: failed,
-                    blocked: blocked,
-                    failedSelected: _outcomeFilter == _OutcomeFilter.failed,
-                    blockedSelected: _outcomeFilter == _OutcomeFilter.blocked,
-                    onFailedTap: isRunning || failed == 0
-                        ? null
-                        : () => _toggleOutcome(_OutcomeFilter.failed),
-                    onBlockedTap: isRunning || blocked == 0
-                        ? null
-                        : () => _toggleOutcome(_OutcomeFilter.blocked),
-                  ),
-                ],
-              ],
+                  );
+                }
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (domainRail != null) domainRail,
+                    if (layerControl != null) ...[
+                      if (domainRail != null) const SizedBox(height: 8),
+                      layerControl,
+                    ],
+                    if (results != null) ...[
+                      if (domainRail != null || layerControl != null)
+                        const SizedBox(height: 8),
+                      results,
+                    ],
+                  ],
+                );
+              },
             ),
           ),
         if (domains.length > 1 || _hasMultipleLayers || hasRunResults)
@@ -582,8 +645,19 @@ class _FlowListPanelState extends State<FlowListPanel> {
                             ],
                           ],
                         ),
-                        trailing: _FlowStatusIcon(
-                          state: widget.flowStatesById[flow.id],
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _FlowStatusIcon(
+                              state: widget.flowStatesById[flow.id],
+                            ),
+                            const SizedBox(width: 2),
+                            Icon(
+                              Icons.chevron_right,
+                              size: 18,
+                              color: FannyPalette.muted.withValues(alpha: 0.7),
+                            ),
+                          ],
                         ),
                         onTap: () => widget.onFlowSelected(flow),
                       ),
@@ -594,96 +668,91 @@ class _FlowListPanelState extends State<FlowListPanel> {
         const Divider(height: 1, color: FannyPalette.line),
         Material(
           color: FannyPalette.paper,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: FannyAction(
-                        text: widget.isRunningAllFlows
-                            ? 'Running...'
-                            : 'Run All (${runnable.length})',
-                        icon: Icons.playlist_play,
-                        onPressed: isRunning || runnable.isEmpty
-                            ? null
-                            : () => widget.onRunAllFlows(runnable),
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FannyAction(
+                          text: widget.isRunningAllFlows
+                              ? 'Running...'
+                              : 'Run All (${runnable.length})',
+                          icon: Icons.playlist_play,
+                          onPressed: isRunning || runnable.isEmpty
+                              ? null
+                              : () => widget.onRunAllFlows(runnable),
+                        ),
                       ),
+                      const SizedBox(width: 8),
+                      _MoreActionsButton(
+                        isRunning: isRunning,
+                        canReset: !isRunning && widget.hasAnyFlowData,
+                        onReset: widget.onResetAllData,
+                        exportLabel: widget.onExportCucumber != null &&
+                                exportable.isNotEmpty
+                            ? (widget.isExportingCucumber
+                                ? 'Exporting…'
+                                : 'Export Cucumber (${exportable.length})')
+                            : null,
+                        onExport: widget.onExportCucumber != null &&
+                                exportable.isNotEmpty &&
+                                !isRunning &&
+                                !widget.isExportingCucumber
+                            ? () => widget.onExportCucumber!(exportable)
+                            : null,
+                        runFailedLabel:
+                            widget.onRunFailedFlows != null &&
+                                failedFlows.isNotEmpty
+                            ? 'Run failed (${failedFlows.length})'
+                            : null,
+                        onRunFailed:
+                            widget.onRunFailedFlows != null &&
+                                failedFlows.isNotEmpty &&
+                                !isRunning
+                            ? () => widget.onRunFailedFlows!(failedFlows)
+                            : null,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    _selectionCaption(
+                      selected: runnable.length,
+                      total: domainFlows.length,
+                      manualCount: manualInView,
+                      manualsExcluded: manualsExcluded,
                     ),
-                    const SizedBox(width: 8),
-                    FannyAction(
-                      text: 'Reset',
-                      icon: Icons.refresh,
-                      filled: false,
-                      onPressed: isRunning || !widget.hasAnyFlowData
-                          ? null
-                          : widget.onResetAllData,
-                    ),
-                  ],
-                ),
-                if (widget.onExportCucumber != null &&
-                    exportable.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Tooltip(
-                    message:
-                        'Exports results for visible flows with the current '
-                        'filters, regardless of Run All checkboxes.',
-                    child: FannyAction(
-                      text: widget.isExportingCucumber
-                          ? 'Exporting…'
-                          : 'Export Cucumber (${exportable.length})',
-                      icon: Icons.file_download_outlined,
-                      filled: false,
-                      onPressed: isRunning || widget.isExportingCucumber
-                          ? null
-                          : () => widget.onExportCucumber!(exportable),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: FannyStyles.caption.copyWith(
+                      color: FannyPalette.muted,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 ],
-                if (widget.onRunFailedFlows != null &&
-                    failedFlows.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  FannyAction(
-                    text: 'Run failed (${failedFlows.length})',
-                    icon: Icons.replay,
-                    filled: false,
-                    onPressed: isRunning
-                        ? null
-                        : () => widget.onRunFailedFlows!(failedFlows),
-                  ),
-                ],
-                if (manualsExcluded)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(
-                      '$manualInView Manual flow(s) excluded from '
-                      'Run All · filter UI or a domain to include them',
-                      style: FannyStyles.bodySmall.copyWith(
-                        color: FannyPalette.muted,
-                        fontSize: 11,
-                      ),
-                    ),
-                  )
-                else if (manualInView > 0 && _filtersNarrowed)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(
-                      'Including $manualInView Manual flow(s) '
-                      'in this filter',
-                      style: FannyStyles.bodySmall.copyWith(
-                        color: FannyPalette.muted,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ),
-              ],
+              ),
             ),
           ),
         ),
       ],
     );
+  }
+
+  String _selectionCaption({
+    required int selected,
+    required int total,
+    required int manualCount,
+    required bool manualsExcluded,
+  }) {
+    final base = '$selected of $total selected';
+    if (manualCount <= 0) return base;
+    if (manualsExcluded) return '$base · $manualCount Manual';
+    return '$base · $manualCount Manual included';
   }
 }
 
@@ -748,34 +817,226 @@ class _DomainChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(FannyPalette.radiusCompact);
+    final radius = BorderRadius.circular(20);
     return Material(
-      color: Colors.transparent,
+      color: selected
+          ? FannyPalette.blue.withValues(alpha: 0.08)
+          : FannyPalette.paper,
+      shape: StadiumBorder(
+        side: BorderSide(
+          color: selected ? FannyPalette.blue : FannyPalette.line,
+        ),
+      ),
       child: InkWell(
         onTap: onTap,
-        borderRadius: radius,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-          child: Text.rich(
-            TextSpan(
+        customBorder: const StadiumBorder(),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 40),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                TextSpan(
-                  text: label,
+                Text(
+                  label,
                   style: FannyStyles.captionStrong.copyWith(
                     color: selected ? FannyPalette.blue : FannyPalette.ink,
-                    decoration: selected ? TextDecoration.underline : null,
-                    decorationColor: FannyPalette.blue,
                   ),
                 ),
-                TextSpan(
-                  text: ' $count',
-                  style: FannyStyles.caption.copyWith(
-                    color: FannyPalette.muted,
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 1,
+                  ),
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? FannyPalette.blue.withValues(alpha: 0.12)
+                        : FannyPalette.inset,
+                    borderRadius: radius,
+                  ),
+                  child: Text(
+                    '$count',
+                    style: FannyStyles.caption.copyWith(
+                      color: selected
+                          ? FannyPalette.blue
+                          : FannyPalette.mutedStrong,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
                 ),
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LayerSegmentedControl extends StatelessWidget {
+  final List<(String id, String label)> layers;
+  final String selectedId;
+  final int Function(String id) countFor;
+  final ValueChanged<String>? onSelected;
+
+  const _LayerSegmentedControl({
+    required this.layers,
+    required this.selectedId,
+    required this.countFor,
+    required this.onSelected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: FannyPalette.inset,
+        borderRadius: BorderRadius.circular(FannyPalette.radius),
+        border: Border.all(color: FannyPalette.line),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < layers.length; i++) ...[
+            if (i > 0)
+              Container(width: 1, height: 24, color: FannyPalette.line),
+            _LayerSegment(
+              label: layers[i].$2,
+              count: countFor(layers[i].$1),
+              selected: selectedId == layers[i].$1,
+              onTap: onSelected == null
+                  ? null
+                  : () => onSelected!(layers[i].$1),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _LayerSegment extends StatelessWidget {
+  final String label;
+  final int count;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  const _LayerSegment({
+    required this.label,
+    required this.count,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? FannyPalette.paper : Colors.transparent,
+      borderRadius: BorderRadius.circular(FannyPalette.radiusCompact),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(FannyPalette.radiusCompact),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 40, minWidth: 56),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  label,
+                  style: FannyStyles.captionStrong.copyWith(
+                    color: selected ? FannyPalette.blue : FannyPalette.ink,
+                  ),
+                ),
+                Text(
+                  '$count',
+                  style: FannyStyles.caption.copyWith(
+                    color: FannyPalette.muted,
+                    fontSize: 10,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+enum _DockAction { reset, export, runFailed }
+
+class _MoreActionsButton extends StatelessWidget {
+  final bool isRunning;
+  final bool canReset;
+  final VoidCallback onReset;
+  final String? exportLabel;
+  final VoidCallback? onExport;
+  final String? runFailedLabel;
+  final VoidCallback? onRunFailed;
+
+  const _MoreActionsButton({
+    required this.isRunning,
+    required this.canReset,
+    required this.onReset,
+    required this.exportLabel,
+    required this.onExport,
+    required this.runFailedLabel,
+    required this.onRunFailed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final hasExport = exportLabel != null;
+    final hasRunFailed = runFailedLabel != null;
+    final enabled = canReset || onExport != null || onRunFailed != null;
+    return PopupMenuButton<_DockAction>(
+      tooltip: 'More actions',
+      enabled: enabled && !isRunning,
+      offset: const Offset(0, -8),
+      position: PopupMenuPosition.over,
+      onSelected: (action) {
+        switch (action) {
+          case _DockAction.reset:
+            onReset();
+          case _DockAction.export:
+            onExport?.call();
+          case _DockAction.runFailed:
+            onRunFailed?.call();
+        }
+      },
+      itemBuilder: (context) => [
+        PopupMenuItem(
+          value: _DockAction.reset,
+          enabled: canReset,
+          child: const Text('Reset'),
+        ),
+        if (hasExport)
+          PopupMenuItem(
+            value: _DockAction.export,
+            enabled: onExport != null,
+            child: Text(exportLabel!),
+          ),
+        if (hasRunFailed)
+          PopupMenuItem(
+            value: _DockAction.runFailed,
+            enabled: onRunFailed != null,
+            child: Text(runFailedLabel!),
+          ),
+      ],
+      child: Material(
+        color: FannyPalette.paper,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(FannyPalette.radiusCompact),
+          side: const BorderSide(color: FannyPalette.line),
+        ),
+        child: const SizedBox(
+          width: 44,
+          height: 40,
+          child: Icon(Icons.more_horiz, size: 20, color: FannyPalette.ink),
         ),
       ),
     );
@@ -854,29 +1115,55 @@ class _ResultStat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final child = Text.rich(
-      TextSpan(
+    final interactive = onTap != null;
+    final radius = BorderRadius.circular(20);
+    final child = Container(
+      constraints: const BoxConstraints(minHeight: 32),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: selected
+            ? color.withValues(alpha: 0.10)
+            : (interactive ? FannyPalette.paper : FannyPalette.inset),
+        borderRadius: radius,
+        border: Border.all(
+          color: selected
+              ? color
+              : (interactive ? FannyPalette.line : FannyPalette.line),
+          width: selected ? 1.5 : 1,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          TextSpan(
-            text: '$count',
-            style: FannyStyles.captionStrong.copyWith(color: color),
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
           ),
-          TextSpan(
-            text: ' $label',
+          const SizedBox(width: 6),
+          Text(
+            '$count',
+            style: FannyStyles.captionStrong.copyWith(
+              color: color,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          const SizedBox(width: 4),
+          Text(
+            label,
             style: FannyStyles.caption.copyWith(
-              color: selected ? FannyPalette.ink : FannyPalette.muted,
-              decoration: selected ? TextDecoration.underline : null,
+              color: selected ? FannyPalette.ink : FannyPalette.mutedStrong,
             ),
           ),
         ],
       ),
     );
-    if (onTap == null) return child;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(FannyPalette.radiusCompact),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+    if (!interactive) return child;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: radius,
         child: child,
       ),
     );
@@ -946,34 +1233,52 @@ class _FlowStatusIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return switch (state) {
-      FlowRunnerStateRunning() => const SizedBox(
-        width: 14,
-        height: 14,
-        child: CircularProgressIndicator(
-          strokeWidth: 1.5,
-          color: FannyPalette.ink,
-        ),
+    final (IconData icon, Color iconColor, Color fill) = switch (state) {
+      FlowRunnerStateRunning() => (
+        Icons.hourglass_empty,
+        FannyPalette.ink,
+        FannyPalette.inset,
       ),
-      FlowRunnerStateFlowCompleted(completedSteps: final steps) => Icon(
+      FlowRunnerStateFlowCompleted(completedSteps: final steps) =>
         steps.any((s) => s.errorMessage == 'Stopped by user')
-            ? Icons.remove
+            ? (Icons.remove, FannyPalette.muted, FannyPalette.inset)
             : steps.any((s) => s.outcome == StepOutcome.blocked)
-            ? Icons.close
-            : Icons.check,
-        color: steps.any((s) => s.errorMessage == 'Stopped by user')
-            ? FannyPalette.muted
-            : steps.any((s) => s.outcome == StepOutcome.blocked)
-            ? FannyPalette.warm
-            : FannyPalette.green,
-        size: 14,
-      ),
-      FlowRunnerStateError() => const Icon(
+            ? (Icons.close, FannyPalette.warm, FannyPalette.dangerSoft)
+            : (Icons.check, FannyPalette.green, FannyPalette.successSoft),
+      FlowRunnerStateError() => (
         Icons.close,
-        color: FannyPalette.warm,
-        size: 14,
+        FannyPalette.warm,
+        FannyPalette.dangerSoft,
       ),
-      _ => const SizedBox.shrink(),
+      _ => (Icons.remove, FannyPalette.muted, FannyPalette.inset),
     };
+
+    if (state is FlowRunnerStateRunning) {
+      return Container(
+        width: 28,
+        height: 28,
+        alignment: Alignment.center,
+        decoration: const BoxDecoration(
+          color: FannyPalette.inset,
+          shape: BoxShape.circle,
+        ),
+        child: const SizedBox(
+          width: 14,
+          height: 14,
+          child: CircularProgressIndicator(
+            strokeWidth: 1.5,
+            color: FannyPalette.ink,
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      width: 28,
+      height: 28,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: fill, shape: BoxShape.circle),
+      child: Icon(icon, size: 14, color: iconColor),
+    );
   }
 }

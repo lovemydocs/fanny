@@ -266,6 +266,7 @@ class _FlowExecutionPanelState extends State<FlowExecutionPanel> {
         _Footer(
           state: widget.state,
           flowName: widget.flow.name,
+          stepCount: widget.flow.steps.length,
           runAllCurrentIndex: widget.runAllCurrentIndex,
           runAllTotal: widget.runAllTotal,
         ),
@@ -528,12 +529,14 @@ class _HeaderWriteBadge extends StatelessWidget {
 class _Footer extends StatelessWidget {
   final FlowRunnerState state;
   final String flowName;
+  final int stepCount;
   final int? runAllCurrentIndex;
   final int? runAllTotal;
 
   const _Footer({
     required this.state,
     required this.flowName,
+    required this.stepCount,
     required this.runAllCurrentIndex,
     required this.runAllTotal,
   });
@@ -542,6 +545,7 @@ class _Footer extends StatelessWidget {
   Widget build(BuildContext context) {
     final runAllIndex = runAllCurrentIndex;
     final runAllTotal = this.runAllTotal;
+    final stepLabel = '$stepCount ${stepCount == 1 ? 'step' : 'steps'}';
     final (
       message,
       color,
@@ -552,7 +556,7 @@ class _Footer extends StatelessWidget {
           )
         : switch (state) {
             FlowRunnerStateIdle() => (
-              'Select a flow and tap Run',
+              'Ready · $stepLabel',
               FannyPalette.muted,
             ),
             FlowRunnerStateRunning(currentStepIndex: final i) => (
