@@ -264,8 +264,9 @@ class _FlowStepCanvasState extends State<FlowStepCanvas> {
         ),
     ];
 
+    final colors = FannyPalette.of(context);
     return ColoredBox(
-      color: FannyPalette.line.withValues(alpha: 0.35),
+      color: colors.line.withValues(alpha: 0.35),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final viewport = Size(constraints.maxWidth, constraints.maxHeight);
@@ -345,6 +346,7 @@ class _FlowStepCanvasState extends State<FlowStepCanvas> {
                   right: 12,
                   bottom: 12,
                   child: _FlowMinimap(
+                    colors: colors,
                     statuses: statuses,
                     nodeRects: _nodeRects,
                     contentSize: _contentSize!,
@@ -381,6 +383,7 @@ class _StatusLegend extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = FannyPalette.of(context);
     final content = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -389,13 +392,14 @@ class _StatusLegend extends StatelessWidget {
           _LegendItem(
             status: _items[i].$1,
             label: '${_items[i].$2} ${_count(_items[i].$1)}',
+            colors: colors,
           ),
         ],
       ],
     );
 
     return Material(
-      color: FannyPalette.paper,
+      color: colors.paper,
       elevation: FannyPalette.useElevation ? 1 : 0,
       borderRadius: BorderRadius.circular(FannyPalette.radius),
       child: Padding(
@@ -414,8 +418,13 @@ class _StatusLegend extends StatelessWidget {
 class _LegendItem extends StatelessWidget {
   final StepPresentationStatus status;
   final String label;
+  final FannyColors colors;
 
-  const _LegendItem({required this.status, required this.label});
+  const _LegendItem({
+    required this.status,
+    required this.label,
+    required this.colors,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -426,7 +435,7 @@ class _LegendItem extends StatelessWidget {
           width: 8,
           height: 8,
           decoration: BoxDecoration(
-            color: StepPresentation.borderColor(status),
+            color: StepPresentation.borderColor(status, colors: colors),
             shape: BoxShape.circle,
           ),
         ),
@@ -434,7 +443,7 @@ class _LegendItem extends StatelessWidget {
         Text(
           label,
           style: FannyStyles.bodySmall.copyWith(
-            color: FannyPalette.ink,
+            color: colors.ink,
             fontSize: 11,
             fontWeight: FontWeight.w600,
           ),
@@ -451,8 +460,9 @@ class _FitAllButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = FannyPalette.of(context);
     return Material(
-      color: FannyPalette.paper,
+      color: colors.paper,
       elevation: FannyPalette.useElevation ? 1 : 0,
       borderRadius: BorderRadius.circular(FannyPalette.radius),
       child: InkWell(
@@ -463,12 +473,12 @@ class _FitAllButton extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.fit_screen, size: 16, color: FannyPalette.blue),
+              Icon(Icons.fit_screen, size: 16, color: colors.blue),
               const SizedBox(width: 6),
               Text(
                 'Fit all',
                 style: FannyStyles.bodySmall.copyWith(
-                  color: FannyPalette.blue,
+                  color: colors.blue,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -481,6 +491,7 @@ class _FitAllButton extends StatelessWidget {
 }
 
 class _FlowMinimap extends StatelessWidget {
+  final FannyColors colors;
   final List<StepPresentationStatus> statuses;
   final List<Rect> nodeRects;
   final Size contentSize;
@@ -490,6 +501,7 @@ class _FlowMinimap extends StatelessWidget {
   final ValueChanged<int> onJump;
 
   const _FlowMinimap({
+    required this.colors,
     required this.statuses,
     required this.nodeRects,
     required this.contentSize,
@@ -507,7 +519,7 @@ class _FlowMinimap extends StatelessWidget {
     return Tooltip(
       message: 'Jump to step',
       child: Material(
-        color: FannyPalette.paper.withValues(alpha: 0.94),
+        color: colors.paper.withValues(alpha: 0.94),
         elevation: FannyPalette.useElevation ? 2 : 0,
         borderRadius: BorderRadius.circular(FannyPalette.radius),
         clipBehavior: Clip.antiAlias,
@@ -522,6 +534,7 @@ class _FlowMinimap extends StatelessWidget {
             height: height,
             child: CustomPaint(
               painter: _MinimapPainter(
+                colors: colors,
                 statuses: statuses,
                 nodeRects: nodeRects,
                 contentSize: contentSize,
@@ -624,6 +637,7 @@ class _MinimapLayout {
 }
 
 class _MinimapPainter extends CustomPainter {
+  final FannyColors colors;
   final List<StepPresentationStatus> statuses;
   final List<Rect> nodeRects;
   final Size contentSize;
@@ -632,6 +646,7 @@ class _MinimapPainter extends CustomPainter {
   final int? selectedIndex;
 
   _MinimapPainter({
+    required this.colors,
     required this.statuses,
     required this.nodeRects,
     required this.contentSize,
@@ -649,7 +664,7 @@ class _MinimapPainter extends CustomPainter {
     );
     canvas.drawRRect(
       RRect.fromRectAndRadius(layout.contentArea, const Radius.circular(4)),
-      Paint()..color = FannyPalette.line.withValues(alpha: 0.55),
+      Paint()..color = colors.line.withValues(alpha: 0.55),
     );
 
     for (var i = 0; i < nodeRects.length && i < statuses.length; i++) {
@@ -659,7 +674,7 @@ class _MinimapPainter extends CustomPainter {
         width: math.max(mapped.width, 4),
         height: math.max(mapped.height, 4),
       );
-      final color = StepPresentation.borderColor(statuses[i]);
+      final color = StepPresentation.borderColor(statuses[i], colors: colors);
       canvas.drawRRect(
         RRect.fromRectAndRadius(bar, const Radius.circular(2)),
         Paint()..color = color.withValues(alpha: 0.85),
@@ -670,7 +685,7 @@ class _MinimapPainter extends CustomPainter {
           Paint()
             ..style = PaintingStyle.stroke
             ..strokeWidth = 1.4
-            ..color = FannyPalette.blue,
+            ..color = colors.blue,
         );
       }
     }
@@ -684,7 +699,7 @@ class _MinimapPainter extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.5
-        ..color = FannyPalette.ink.withValues(alpha: 0.85),
+        ..color = colors.ink.withValues(alpha: 0.85),
     );
   }
 
@@ -716,10 +731,11 @@ class _StepConnector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = FannyPalette.of(context);
     return SizedBox(
       height: 12,
       child: Center(
-        child: Container(width: 2, height: 12, color: FannyPalette.mutedStrong),
+        child: Container(width: 2, height: 12, color: colors.mutedStrong),
       ),
     );
   }
@@ -752,11 +768,12 @@ class _StepNode extends StatelessWidget {
       state: state,
       result: result,
     );
-    final titleColor = StepPresentation.titleColor(status);
+    final colors = FannyPalette.of(context);
+    final titleColor = StepPresentation.titleColor(status, colors: colors);
     final borderColor = selected
-        ? FannyPalette.blue
-        : StepPresentation.borderColor(status);
-    final background = StepPresentation.backgroundColor(status);
+        ? colors.blue
+        : StepPresentation.borderColor(status, colors: colors);
+    final background = StepPresentation.backgroundColor(status, colors: colors);
     final reason = result?.errorMessage?.trim();
     final showReason =
         reason != null &&
@@ -813,7 +830,7 @@ class _StepNode extends StatelessWidget {
                     Text(
                       durationLabel,
                       style: FannyStyles.caption.copyWith(
-                        color: FannyPalette.muted,
+                        color: colors.muted,
                       ),
                     ),
                   ],
@@ -821,7 +838,7 @@ class _StepNode extends StatelessWidget {
                   Text(
                     '${stepIndex + 1}',
                     style: FannyStyles.caption.copyWith(
-                      color: FannyPalette.muted,
+                      color: colors.muted,
                       fontWeight: FontWeight.w600,
                     ),
                   ),

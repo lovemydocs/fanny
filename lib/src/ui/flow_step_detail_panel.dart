@@ -32,7 +32,8 @@ class FlowStepDetailPanel extends StatelessWidget {
       state: state,
       result: result,
     );
-    final titleColor = StepPresentation.titleColor(status);
+    final colors = FannyPalette.of(context);
+    final titleColor = StepPresentation.titleColor(status, colors: colors);
     final reason = result?.errorMessage?.trim();
     final hasReason = reason != null && reason.isNotEmpty;
     final canRerun =
@@ -60,7 +61,7 @@ class FlowStepDetailPanel extends StatelessWidget {
         status == StepPresentationStatus.blocked;
 
     return ColoredBox(
-      color: FannyPalette.paper,
+      color: colors.paper,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -87,14 +88,14 @@ class FlowStepDetailPanel extends StatelessWidget {
                           action: step.action,
                         ),
                         style: FannyStyles.caption.copyWith(
-                          color: FannyPalette.muted,
+                          color: colors.muted,
                         ),
                       ),
                       if (policy != null)
                         Text(
                           policy,
                           style: FannyStyles.caption.copyWith(
-                            color: FannyPalette.muted,
+                            color: colors.muted,
                           ),
                         ),
                     ],
@@ -106,23 +107,23 @@ class FlowStepDetailPanel extends StatelessWidget {
                     child: Text(
                       StepPresentation.formatDuration(result!.duration!),
                       style: FannyStyles.caption.copyWith(
-                        color: FannyPalette.muted,
+                        color: colors.muted,
                       ),
                     ),
                   ),
                 IconButton(
                   tooltip: 'Close',
                   onPressed: onClose,
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.close,
                     size: 18,
-                    color: FannyPalette.ink,
+                    color: colors.ink,
                   ),
                 ),
               ],
             ),
           ),
-          const Divider(height: 1, color: FannyPalette.line),
+          Divider(height: 1, color: colors.line),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.symmetric(vertical: 8),
@@ -133,7 +134,7 @@ class FlowStepDetailPanel extends StatelessWidget {
                     child: Text(
                       'This step has not run yet.',
                       style: FannyStyles.bodySmall.copyWith(
-                        color: FannyPalette.muted,
+                        color: colors.muted,
                       ),
                     ),
                   ),

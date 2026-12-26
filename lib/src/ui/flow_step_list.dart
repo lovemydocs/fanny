@@ -95,6 +95,7 @@ class _FlowStepListState extends State<FlowStepList> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = FannyPalette.of(context);
     final steps = widget.flow.steps;
     final rowHeight = widget.dense ? 32.0 : 40.0;
 
@@ -129,7 +130,7 @@ class _FlowStepListState extends State<FlowStepList> {
           key: _keyFor(index),
           child: Material(
             color: selected
-                ? FannyPalette.blue.withValues(alpha: 0.08)
+                ? colors.blue.withValues(alpha: 0.08)
                 : Colors.transparent,
             child: InkWell(
               onTap: canSelect ? () => widget.onStepSelected!(index) : null,
@@ -137,7 +138,7 @@ class _FlowStepListState extends State<FlowStepList> {
                 decoration: BoxDecoration(
                   border: Border(
                     left: BorderSide(
-                      color: selected ? FannyPalette.blue : Colors.transparent,
+                      color: selected ? colors.blue : Colors.transparent,
                       width: 2,
                     ),
                   ),
@@ -151,7 +152,7 @@ class _FlowStepListState extends State<FlowStepList> {
                       Text(
                         '${index + 1}',
                         style: FannyStyles.caption.copyWith(
-                          color: FannyPalette.muted,
+                          color: colors.muted,
                           fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
@@ -166,13 +167,13 @@ class _FlowStepListState extends State<FlowStepList> {
                                     TextSpan(
                                       text: '${step.group} · ',
                                       style: FannyStyles.caption.copyWith(
-                                        color: FannyPalette.muted,
+                                        color: colors.muted,
                                       ),
                                     ),
                                     TextSpan(
                                       text: step.name,
                                       style: FannyStyles.proseSmall.copyWith(
-                                        color: FannyPalette.ink,
+                                        color: colors.ink,
                                         fontWeight: running
                                             ? FontWeight.w600
                                             : FontWeight.w500,
@@ -192,7 +193,7 @@ class _FlowStepListState extends State<FlowStepList> {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: FannyStyles.proseSmall.copyWith(
-                                      color: FannyPalette.ink,
+                                      color: colors.ink,
                                       fontWeight: running
                                           ? FontWeight.w600
                                           : FontWeight.w500,
@@ -204,7 +205,7 @@ class _FlowStepListState extends State<FlowStepList> {
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: FannyStyles.caption.copyWith(
-                                        color: FannyPalette.muted,
+                                        color: colors.muted,
                                       ),
                                     ),
                                 ],
@@ -215,7 +216,7 @@ class _FlowStepListState extends State<FlowStepList> {
                         Text(
                           StepPresentation.formatDuration(duration),
                           style: FannyStyles.caption.copyWith(
-                            color: FannyPalette.muted,
+                            color: colors.muted,
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),

@@ -431,10 +431,11 @@ class _HudChipState extends State<_HudChip> {
     final stepProgress = _stepProgress(state, displayFlow);
     final statusIcon = _statusIcon(state);
 
-    final surface = FannyPalette.overlaySurface.withValues(
+    final colors = FannyPalette.of(context);
+    final surface = colors.overlaySurface.withValues(
       alpha: widget.surfaceAlpha,
     );
-    const fg = FannyPalette.overlayForeground;
+    final fg = colors.overlayForeground;
     const radius = FannyPalette.radius;
     final border = Border.all(color: fg.withValues(alpha: 0.18));
 
@@ -472,7 +473,7 @@ class _HudChipState extends State<_HudChip> {
               border: border,
               boxShadow: [
                 BoxShadow(
-                  color: FannyPalette.ink.withValues(alpha: 0.16),
+                  color: colors.ink.withValues(alpha: 0.16),
                   blurRadius: 8,
                   offset: const Offset(0, 2),
                 ),
@@ -844,7 +845,12 @@ class _HudLiveStatus extends StatelessWidget {
                     );
                     return LayoutBuilder(
                       builder: (context, constraints) {
-                        return _body(constraints.maxWidth, detail);
+                        final palette = FannyPalette.of(context);
+                        return _body(
+                          constraints.maxWidth,
+                          detail,
+                          warmAccent: palette.warm,
+                        );
                       },
                     );
                   },
@@ -857,7 +863,7 @@ class _HudLiveStatus extends StatelessWidget {
     );
   }
 
-  Widget _body(double maxWidth, String detail) {
+  Widget _body(double maxWidth, String detail, {required Color warmAccent}) {
     final fg = foreground;
     final showBadge = batchBadge != null && maxWidth >= 160;
     final showChevron = maxWidth >= 72;
@@ -894,7 +900,7 @@ class _HudLiveStatus extends StatelessWidget {
                     text: ' · $batchTally',
                     style: metaStyle.copyWith(
                       color: hasBatchIssues
-                          ? FannyPalette.warm
+                          ? warmAccent
                           : fg.withValues(alpha: 0.72),
                     ),
                   ),
@@ -1016,6 +1022,7 @@ class _BatchIssuesPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = FannyPalette.of(context);
     final errors = issues.where((i) => !i.isBlocked).length;
     final blocked = issues.where((i) => i.isBlocked).length;
     final titleParts = <String>[];
@@ -1029,9 +1036,9 @@ class _BatchIssuesPanel extends StatelessWidget {
         constraints: BoxConstraints(maxHeight: maxHeight),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: FannyPalette.paper.withValues(alpha: 0.96),
+            color: colors.paper.withValues(alpha: 0.96),
             borderRadius: BorderRadius.circular(FannyPalette.radius),
-            border: Border.all(color: FannyPalette.line),
+            border: Border.all(color: colors.line),
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(FannyPalette.radius),
@@ -1045,10 +1052,10 @@ class _BatchIssuesPanel extends StatelessWidget {
                     padding: const EdgeInsets.only(bottom: 8),
                     child: Row(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.error_outline,
                           size: 16,
-                          color: FannyPalette.warm,
+                          color: colors.warm,
                         ),
                         const SizedBox(width: 6),
                         Expanded(
@@ -1057,7 +1064,7 @@ class _BatchIssuesPanel extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: FannyStyles.bodySmall.copyWith(
-                              color: FannyPalette.warm,
+                              color: colors.warm,
                               fontWeight: FontWeight.w600,
                               fontSize: 11,
                             ),
@@ -1084,7 +1091,7 @@ class _BatchIssuesPanel extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: FannyStyles.bodySmall.copyWith(
-                                color: FannyPalette.ink,
+                                color: colors.ink,
                                 fontWeight: FontWeight.w600,
                                 fontSize: 11,
                               ),
@@ -1094,7 +1101,7 @@ class _BatchIssuesPanel extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: FannyStyles.bodySmall.copyWith(
-                                color: FannyPalette.ink.withValues(alpha: 0.75),
+                                color: colors.ink.withValues(alpha: 0.75),
                                 fontSize: 10,
                               ),
                             ),
@@ -1106,7 +1113,7 @@ class _BatchIssuesPanel extends StatelessWidget {
                         Icon(
                           Icons.photo_outlined,
                           size: 14,
-                          color: FannyPalette.warm.withValues(alpha: 0.9),
+                          color: colors.warm.withValues(alpha: 0.9),
                         ),
                       ],
                     ],
@@ -1143,7 +1150,7 @@ class _BatchBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const fg = FannyPalette.overlayForeground;
+    final fg = FannyPalette.of(context).overlayForeground;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: fg.withValues(alpha: 0.16),
@@ -1351,7 +1358,7 @@ class _HudIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final side = size < 1 ? 1.0 : size;
-    const fg = FannyPalette.overlayForeground;
+    final fg = FannyPalette.of(context).overlayForeground;
     return IconButton(
       tooltip: tooltip,
       padding: EdgeInsets.zero,
@@ -1420,9 +1427,9 @@ class _HudMoreMenu extends StatelessWidget {
             child: Text('Close'),
           ),
         ],
-        child: const Icon(
+        child: Icon(
           Icons.more_horiz,
-          color: FannyPalette.overlayForeground,
+          color: FannyPalette.of(context).overlayForeground,
           size: 16,
         ),
       ),
@@ -1437,6 +1444,7 @@ class _HudProgressBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = FannyPalette.of(context);
     final clamped = value.clamp(0.0, 1.0);
     return SizedBox(
       height: 2,
@@ -1447,7 +1455,7 @@ class _HudProgressBar extends StatelessWidget {
           FractionallySizedBox(
             alignment: Alignment.centerLeft,
             widthFactor: clamped,
-            child: const ColoredBox(color: FannyPalette.highlight),
+            child: ColoredBox(color: colors.highlight),
           ),
         ],
       ),
@@ -1497,15 +1505,16 @@ class _StepsPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = FannyPalette.of(context);
     return SizedBox(
       width: width,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: maxHeight),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: FannyPalette.paper.withValues(alpha: surfaceAlpha),
+            color: colors.paper.withValues(alpha: surfaceAlpha),
             borderRadius: BorderRadius.circular(FannyPalette.radius),
-            border: Border.all(color: FannyPalette.line),
+            border: Border.all(color: colors.line),
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(FannyPalette.radius),
@@ -1620,6 +1629,7 @@ class _UiFlowHighlightOverlayState extends State<UiFlowHighlightOverlay>
 
   @override
   Widget build(BuildContext context) {
+    final colors = FannyPalette.of(context);
     final rect = _localRect();
     return IgnorePointer(
       child: AnimatedBuilder(
@@ -1643,7 +1653,7 @@ class _UiFlowHighlightOverlayState extends State<UiFlowHighlightOverlay>
                           FannyPalette.radiusCompact + 1,
                         ),
                         border: Border.all(
-                          color: FannyPalette.paper.withValues(alpha: 0.92),
+                          color: colors.paper.withValues(alpha: 0.92),
                           width: 2.5,
                         ),
                       ),
@@ -1653,10 +1663,10 @@ class _UiFlowHighlightOverlayState extends State<UiFlowHighlightOverlay>
                             FannyPalette.radiusCompact,
                           ),
                           border: Border.all(
-                            color: FannyPalette.highlight,
+                            color: colors.highlight,
                             width: 2,
                           ),
-                          color: FannyPalette.highlight.withValues(alpha: 0.08),
+                          color: colors.highlight.withValues(alpha: 0.08),
                         ),
                       ),
                     ),

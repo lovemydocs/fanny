@@ -70,32 +70,44 @@ class StepPresentation {
     return null;
   }
 
-  static Color titleColor(StepPresentationStatus status) {
+  static Color titleColor(
+    StepPresentationStatus status, {
+    FannyColors colors = FannyColors.light,
+  }) {
     return switch (status) {
-      StepPresentationStatus.error => FannyPalette.warm,
-      StepPresentationStatus.blocked => FannyPalette.warm,
-      StepPresentationStatus.skipped => FannyPalette.muted,
-      StepPresentationStatus.flaky => FannyPalette.mutedStrong,
-      _ => FannyPalette.ink,
+      StepPresentationStatus.error => colors.warm,
+      StepPresentationStatus.blocked => colors.warm,
+      StepPresentationStatus.skipped => colors.muted,
+      StepPresentationStatus.flaky => colors.mutedStrong,
+      _ => colors.ink,
     };
   }
 
-  static Color statusColor(StepPresentationStatus status) {
+  static Color statusColor(
+    StepPresentationStatus status, {
+    FannyColors colors = FannyColors.light,
+  }) {
     return switch (status) {
-      StepPresentationStatus.completed => FannyPalette.green,
+      StepPresentationStatus.completed => colors.green,
       StepPresentationStatus.error ||
-      StepPresentationStatus.blocked => FannyPalette.warm,
-      StepPresentationStatus.running => FannyPalette.ink,
-      _ => FannyPalette.muted,
+      StepPresentationStatus.blocked => colors.warm,
+      StepPresentationStatus.running => colors.ink,
+      _ => colors.muted,
     };
   }
 
-  static Color borderColor(StepPresentationStatus status) {
-    return statusColor(status);
+  static Color borderColor(
+    StepPresentationStatus status, {
+    FannyColors colors = FannyColors.light,
+  }) {
+    return statusColor(status, colors: colors);
   }
 
-  static Color backgroundColor(StepPresentationStatus status) {
-    return FannyPalette.paper;
+  static Color backgroundColor(
+    StepPresentationStatus status, {
+    FannyColors colors = FannyColors.light,
+  }) {
+    return colors.paper;
   }
 
   static String? policyLabel(FlowStep step) {
@@ -160,14 +172,15 @@ class StepStatusIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = StepPresentation.statusColor(status);
+    final colors = FannyPalette.of(context);
+    final color = StepPresentation.statusColor(status, colors: colors);
     if (status == StepPresentationStatus.running) {
       return SizedBox(
         width: size + 4,
         height: size + 4,
-        child: const CircularProgressIndicator(
+        child: CircularProgressIndicator(
           strokeWidth: 1.5,
-          color: FannyPalette.ink,
+          color: colors.ink,
         ),
       );
     }
@@ -206,13 +219,14 @@ class StepParamsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (templateParams.isEmpty) return const SizedBox.shrink();
+    final colors = FannyPalette.of(context);
     final displayParams = resolvedParams ?? templateParams;
     final json = const JsonEncoder.withIndent('  ').convert(displayParams);
     if (!collapsible) {
       return StepScrollableCodeBlock(
         title: 'Params',
         content: json,
-        textColor: FannyPalette.ink,
+        textColor: colors.ink,
       );
     }
     return Padding(
@@ -222,7 +236,7 @@ class StepParamsSection extends StatelessWidget {
         child: StepScrollableCodeBlock(
           title: '',
           content: json,
-          textColor: FannyPalette.ink,
+          textColor: colors.ink,
           padTitle: false,
         ),
       ),
@@ -242,12 +256,13 @@ class StepMessageSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = FannyPalette.of(context);
     final (label, accent) = switch (outcome) {
-      StepOutcome.failed => ('Error', FannyPalette.warm),
-      StepOutcome.blocked => ('Blocked', FannyPalette.warm),
-      StepOutcome.skipped => ('Skipped reason', FannyPalette.muted),
-      StepOutcome.flaky => ('Flaky', FannyPalette.mutedStrong),
-      StepOutcome.success => ('Info', FannyPalette.ink),
+      StepOutcome.failed => ('Error', colors.warm),
+      StepOutcome.blocked => ('Blocked', colors.warm),
+      StepOutcome.skipped => ('Skipped reason', colors.muted),
+      StepOutcome.flaky => ('Flaky', colors.mutedStrong),
+      StepOutcome.success => ('Info', colors.ink),
     };
     final emphasize =
         outcome == StepOutcome.failed || outcome == StepOutcome.blocked;
@@ -258,9 +273,9 @@ class StepMessageSection extends StatelessWidget {
         borderRadius: BorderRadius.circular(FannyPalette.radiusCompact),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: emphasize ? FannyPalette.dangerSoft : FannyPalette.inset,
+            color: emphasize ? colors.dangerSoft : colors.inset,
             border: Border.all(
-              color: emphasize ? FannyPalette.dangerSoft : FannyPalette.line,
+              color: emphasize ? colors.dangerSoft : colors.line,
             ),
           ),
           child: IntrinsicHeight(
@@ -268,9 +283,9 @@ class StepMessageSection extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (emphasize)
-                  const ColoredBox(
-                    color: FannyPalette.warm,
-                    child: SizedBox(width: 3),
+                  ColoredBox(
+                    color: colors.warm,
+                    child: const SizedBox(width: 3),
                   ),
                 Expanded(
                   child: Padding(
@@ -288,7 +303,7 @@ class StepMessageSection extends StatelessWidget {
                         SelectableText(
                           message,
                           style: FannyStyles.bodySmall.copyWith(
-                            color: FannyPalette.ink,
+                            color: colors.ink,
                           ),
                         ),
                       ],
@@ -369,6 +384,8 @@ class StepFailContextSection extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
+    final colors = FannyPalette.of(context);
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: Column(
@@ -377,14 +394,14 @@ class StepFailContextSection extends StatelessWidget {
           if (hasBefore || hasShot)
             Text(
               'Screenshots',
-              style: FannyStyles.title.copyWith(color: FannyPalette.ink),
+              style: FannyStyles.title.copyWith(color: colors.ink),
             ),
           if (hasBefore) ...[
             const SizedBox(height: 8),
             Text(
               'Before',
               style: FannyStyles.caption.copyWith(
-                color: FannyPalette.ink.withValues(alpha: 0.72),
+                color: colors.ink.withValues(alpha: 0.72),
               ),
             ),
             const SizedBox(height: 4),
@@ -401,7 +418,7 @@ class StepFailContextSection extends StatelessWidget {
               Text(
                 'After',
                 style: FannyStyles.caption.copyWith(
-                  color: FannyPalette.ink.withValues(alpha: 0.72),
+                  color: colors.ink.withValues(alpha: 0.72),
                 ),
               ),
             if (hasBefore) const SizedBox(height: 4),
@@ -429,7 +446,7 @@ class StepFailContextSection extends StatelessWidget {
               Text(
                 'Match candidates (${candidates.length})',
                 style: FannyStyles.bodySmall.copyWith(
-                  color: FannyPalette.muted,
+                  color: colors.muted,
                 ),
               ),
               const SizedBox(height: 6),
@@ -447,7 +464,7 @@ class StepFailContextSection extends StatelessWidget {
               Text(
                 'Visible keys',
                 style: FannyStyles.bodySmall.copyWith(
-                  color: FannyPalette.muted,
+                  color: colors.muted,
                 ),
               ),
               const SizedBox(height: 6),
@@ -465,7 +482,7 @@ class StepFailContextSection extends StatelessWidget {
               Text(
                 'Visible texts',
                 style: FannyStyles.bodySmall.copyWith(
-                  color: FannyPalette.muted,
+                  color: colors.muted,
                 ),
               ),
               const SizedBox(height: 6),
@@ -497,6 +514,7 @@ class _CandidateList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = FannyPalette.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -506,7 +524,7 @@ class _CandidateList extends StatelessWidget {
             child: Text(
               '· ${StepFailContextSection.formatCandidate(candidate)}',
               style: FannyStyles.bodySmall.copyWith(
-                color: FannyPalette.ink,
+                color: colors.ink,
                 fontSize: 12,
               ),
             ),
@@ -523,6 +541,7 @@ class _VisibleKeysWrap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = FannyPalette.of(context);
     return Wrap(
       spacing: 6,
       runSpacing: 6,
@@ -531,14 +550,14 @@ class _VisibleKeysWrap extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
             decoration: BoxDecoration(
-              color: FannyPalette.inset,
+              color: colors.inset,
               borderRadius: BorderRadius.circular(FannyPalette.radiusCompact),
-              border: Border.all(color: FannyPalette.line),
+              border: Border.all(color: colors.line),
             ),
             child: Text(
               key,
               style: FannyStyles.mono.copyWith(
-                color: FannyPalette.ink,
+                color: colors.ink,
                 fontSize: 11,
               ),
             ),
@@ -555,6 +574,7 @@ class _VisibleTextsList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = FannyPalette.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -564,7 +584,7 @@ class _VisibleTextsList extends StatelessWidget {
             child: Text(
               '· $text',
               style: FannyStyles.bodySmall.copyWith(
-                color: FannyPalette.ink,
+                color: colors.ink,
                 fontSize: 12,
               ),
             ),
@@ -596,6 +616,7 @@ class _StepCollapsibleSectionState extends State<StepCollapsibleSection> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = FannyPalette.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -611,14 +632,14 @@ class _StepCollapsibleSectionState extends State<StepCollapsibleSection> {
                       ? Icons.expand_more
                       : Icons.chevron_right,
                   size: 18,
-                  color: FannyPalette.mutedStrong,
+                  color: colors.mutedStrong,
                 ),
                 const SizedBox(width: 4),
                 Expanded(
                   child: Text(
                     widget.title,
                     style: FannyStyles.captionStrong.copyWith(
-                      color: FannyPalette.ink,
+                      color: colors.ink,
                     ),
                   ),
                 ),
@@ -693,7 +714,12 @@ class StepScreenshotFrame extends StatelessWidget {
               ),
               if (targetRect != null)
                 Positioned.fill(
-                  child: CustomPaint(painter: _TargetRectPainter(targetRect!)),
+                  child: CustomPaint(
+                    painter: _TargetRectPainter(
+                      targetRect!,
+                      strokeColor: FannyPalette.of(context).blue,
+                    ),
+                  ),
                 ),
             ],
           );
@@ -704,9 +730,10 @@ class StepScreenshotFrame extends StatelessWidget {
 }
 
 class _TargetRectPainter extends CustomPainter {
-  _TargetRectPainter(this.rect);
+  _TargetRectPainter(this.rect, {required this.strokeColor});
 
   final Map<String, double> rect;
+  final Color strokeColor;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -723,7 +750,7 @@ class _TargetRectPainter extends CustomPainter {
     final sx = size.width / screenW;
     final sy = size.height / screenH;
     final paint = Paint()
-      ..color = FannyPalette.blue
+      ..color = strokeColor
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2;
     final r = Rect.fromLTWH(left * sx, top * sy, width * sx, height * sy);
@@ -735,7 +762,7 @@ class _TargetRectPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _TargetRectPainter oldDelegate) =>
-      oldDelegate.rect != rect;
+      oldDelegate.rect != rect || oldDelegate.strokeColor != strokeColor;
 }
 
 Future<void> showStepScreenshotViewer(
@@ -744,12 +771,13 @@ Future<void> showStepScreenshotViewer(
   Map<String, double>? targetRect,
   String title = 'Step frame',
 }) {
+  final colors = FannyPalette.of(context);
   return showDialog<void>(
     context: context,
-    barrierColor: FannyPalette.ink.withValues(alpha: 0.72),
+    barrierColor: colors.ink.withValues(alpha: 0.72),
     builder: (dialogContext) {
       return Dialog(
-        backgroundColor: FannyPalette.paper,
+        backgroundColor: colors.paper,
         insetPadding: const EdgeInsets.all(24),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720, maxHeight: 640),
@@ -765,7 +793,7 @@ Future<void> showStepScreenshotViewer(
                       child: Text(
                         title,
                         style: FannyStyles.title.copyWith(
-                          color: FannyPalette.ink,
+                          color: colors.ink,
                         ),
                       ),
                     ),
@@ -813,6 +841,7 @@ class StepScrollableCodeBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = FannyPalette.of(context);
     final showTitle = title.isNotEmpty;
     return Padding(
       padding: EdgeInsets.symmetric(
@@ -830,7 +859,7 @@ class StepScrollableCodeBlock extends StatelessWidget {
                       ? Text(
                           title,
                           style: FannyStyles.title.copyWith(
-                            color: FannyPalette.ink,
+                            color: colors.ink,
                           ),
                         )
                       : const SizedBox.shrink(),
@@ -849,16 +878,16 @@ class StepScrollableCodeBlock extends StatelessWidget {
               width: double.infinity,
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: FannyPalette.inset,
+                color: colors.inset,
                 borderRadius: BorderRadius.circular(FannyPalette.radiusCompact),
-                border: Border.all(color: FannyPalette.line),
+                border: Border.all(color: colors.line),
               ),
               child: SingleChildScrollView(
                 child: SelectableText(
                   content,
                   style: FannyStyles.mono.copyWith(
                     fontSize: 11,
-                    color: textColor ?? FannyPalette.ink,
+                    color: textColor ?? colors.ink,
                   ),
                 ),
               ),
@@ -884,7 +913,7 @@ class FlowCopyLink extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const color = FannyPalette.blue;
+    final color = FannyPalette.of(context).blue;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(6),
