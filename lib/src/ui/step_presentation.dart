@@ -194,11 +194,13 @@ class StepStatusIcon extends StatelessWidget {
 class StepParamsSection extends StatelessWidget {
   final Map<String, dynamic> templateParams;
   final Map<String, dynamic>? resolvedParams;
+  final bool collapsible;
 
   const StepParamsSection({
     super.key,
     required this.templateParams,
     required this.resolvedParams,
+    this.collapsible = false,
   });
 
   @override
@@ -206,10 +208,24 @@ class StepParamsSection extends StatelessWidget {
     if (templateParams.isEmpty) return const SizedBox.shrink();
     final displayParams = resolvedParams ?? templateParams;
     final json = const JsonEncoder.withIndent('  ').convert(displayParams);
-    return StepScrollableCodeBlock(
-      title: 'Params',
-      content: json,
-      textColor: FannyPalette.ink,
+    if (!collapsible) {
+      return StepScrollableCodeBlock(
+        title: 'Params',
+        content: json,
+        textColor: FannyPalette.ink,
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      child: StepCollapsibleSection(
+        title: 'Params',
+        child: StepScrollableCodeBlock(
+          title: '',
+          content: json,
+          textColor: FannyPalette.ink,
+          padTitle: false,
+        ),
+      ),
     );
   }
 }
@@ -233,30 +249,55 @@ class StepMessageSection extends StatelessWidget {
       StepOutcome.flaky => ('Flaky', FannyPalette.mutedStrong),
       StepOutcome.success => ('Info', FannyPalette.ink),
     };
+    final emphasize =
+        outcome == StepOutcome.failed || outcome == StepOutcome.blocked;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: FannyPalette.inset,
-          borderRadius: BorderRadius.circular(FannyPalette.radiusCompact),
-          border: Border.all(color: FannyPalette.line),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              label,
-              style: FannyStyles.captionStrong.copyWith(color: accent),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(FannyPalette.radiusCompact),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: emphasize ? FannyPalette.dangerSoft : FannyPalette.inset,
+            border: Border.all(
+              color: emphasize ? FannyPalette.dangerSoft : FannyPalette.line,
             ),
-            const SizedBox(height: 4),
-            SelectableText(
-              message,
-              style: FannyStyles.bodySmall.copyWith(color: FannyPalette.ink),
+          ),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (emphasize)
+                  const ColoredBox(
+                    color: FannyPalette.warm,
+                    child: SizedBox(width: 3),
+                  ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          label,
+                          style: FannyStyles.captionStrong.copyWith(
+                            color: accent,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        SelectableText(
+                          message,
+                          style: FannyStyles.bodySmall.copyWith(
+                            color: FannyPalette.ink,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -303,7 +344,14 @@ class StepResultSection extends StatelessWidget {
 class StepFailContextSection extends StatelessWidget {
   final StepResult result;
 
-  const StepFailContextSection({super.key, required this.result});
+  /// When true, screenshots stay open and match/keys/texts collapse.
+  final bool collapseDetails;
+
+  const StepFailContextSection({
+    super.key,
+    required this.result,
+    this.collapseDetails = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -326,10 +374,11 @@ class StepFailContextSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'UI context',
-            style: FannyStyles.title.copyWith(color: FannyPalette.ink),
-          ),
+          if (hasBefore || hasShot)
+            Text(
+              'Screenshots',
+              style: FannyStyles.title.copyWith(color: FannyPalette.ink),
+            ),
           if (hasBefore) ...[
             const SizedBox(height: 8),
             Text(
@@ -371,83 +420,64 @@ class StepFailContextSection extends StatelessWidget {
           ],
           if (candidates.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text(
-              'Match candidates (${candidates.length})',
-              style: FannyStyles.bodySmall.copyWith(color: FannyPalette.muted),
-            ),
-            const SizedBox(height: 6),
-            for (final candidate in candidates)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 2),
-                child: Text(
-                  '· ${_formatCandidate(candidate)}',
-                  style: FannyStyles.bodySmall.copyWith(
-                    color: FannyPalette.ink,
-                    fontSize: 12,
-                  ),
+            if (collapseDetails)
+              StepCollapsibleSection(
+                title: 'Match candidates (${candidates.length})',
+                child: _CandidateList(candidates: candidates),
+              )
+            else ...[
+              Text(
+                'Match candidates (${candidates.length})',
+                style: FannyStyles.bodySmall.copyWith(
+                  color: FannyPalette.muted,
                 ),
               ),
+              const SizedBox(height: 6),
+              _CandidateList(candidates: candidates),
+            ],
           ],
           if (keys.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text(
-              'Visible keys',
-              style: FannyStyles.bodySmall.copyWith(color: FannyPalette.muted),
-            ),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final key in keys)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: FannyPalette.inset,
-                      borderRadius: BorderRadius.circular(
-                        FannyPalette.radiusCompact,
-                      ),
-                      border: Border.all(color: FannyPalette.line),
-                    ),
-                    child: Text(
-                      key,
-                      style: FannyStyles.mono.copyWith(
-                        color: FannyPalette.ink,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
+            if (collapseDetails)
+              StepCollapsibleSection(
+                title: 'Visible keys',
+                child: _VisibleKeysWrap(keys: keys),
+              )
+            else ...[
+              Text(
+                'Visible keys',
+                style: FannyStyles.bodySmall.copyWith(
+                  color: FannyPalette.muted,
+                ),
+              ),
+              const SizedBox(height: 6),
+              _VisibleKeysWrap(keys: keys),
+            ],
           ],
           if (texts.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text(
-              'Visible texts',
-              style: FannyStyles.bodySmall.copyWith(color: FannyPalette.muted),
-            ),
-            const SizedBox(height: 6),
-            for (final text in texts)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 2),
-                child: Text(
-                  '· $text',
-                  style: FannyStyles.bodySmall.copyWith(
-                    color: FannyPalette.ink,
-                    fontSize: 12,
-                  ),
+            if (collapseDetails)
+              StepCollapsibleSection(
+                title: 'Visible texts',
+                child: _VisibleTextsList(texts: texts),
+              )
+            else ...[
+              Text(
+                'Visible texts',
+                style: FannyStyles.bodySmall.copyWith(
+                  color: FannyPalette.muted,
                 ),
               ),
+              const SizedBox(height: 6),
+              _VisibleTextsList(texts: texts),
+            ],
           ],
         ],
       ),
     );
   }
 
-  static String _formatCandidate(Map<String, dynamic> candidate) {
+  static String formatCandidate(Map<String, dynamic> candidate) {
     final bits = <String>[
       if (candidate['key'] != null) 'key=${candidate['key']}',
       if (candidate['text'] != null) 'text=${candidate['text']}',
@@ -457,6 +487,148 @@ class StepFailContextSection extends StatelessWidget {
       if (candidate['ancestors'] != null) 'via ${candidate['ancestors']}',
     ];
     return bits.isEmpty ? candidate.toString() : bits.join(' ');
+  }
+}
+
+class _CandidateList extends StatelessWidget {
+  const _CandidateList({required this.candidates});
+
+  final List<Map<String, dynamic>> candidates;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final candidate in candidates)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 2),
+            child: Text(
+              '· ${StepFailContextSection.formatCandidate(candidate)}',
+              style: FannyStyles.bodySmall.copyWith(
+                color: FannyPalette.ink,
+                fontSize: 12,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _VisibleKeysWrap extends StatelessWidget {
+  const _VisibleKeysWrap({required this.keys});
+
+  final List<String> keys;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        for (final key in keys)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(
+              color: FannyPalette.inset,
+              borderRadius: BorderRadius.circular(FannyPalette.radiusCompact),
+              border: Border.all(color: FannyPalette.line),
+            ),
+            child: Text(
+              key,
+              style: FannyStyles.mono.copyWith(
+                color: FannyPalette.ink,
+                fontSize: 11,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _VisibleTextsList extends StatelessWidget {
+  const _VisibleTextsList({required this.texts});
+
+  final List<String> texts;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final text in texts)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 2),
+            child: Text(
+              '· $text',
+              style: FannyStyles.bodySmall.copyWith(
+                color: FannyPalette.ink,
+                fontSize: 12,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Compact disclosure row used by the failure inspector.
+class StepCollapsibleSection extends StatefulWidget {
+  const StepCollapsibleSection({
+    super.key,
+    required this.title,
+    required this.child,
+    this.initiallyExpanded = false,
+  });
+
+  final String title;
+  final Widget child;
+  final bool initiallyExpanded;
+
+  @override
+  State<StepCollapsibleSection> createState() => _StepCollapsibleSectionState();
+}
+
+class _StepCollapsibleSectionState extends State<StepCollapsibleSection> {
+  late bool _expanded = widget.initiallyExpanded;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        InkWell(
+          onTap: () => setState(() => _expanded = !_expanded),
+          borderRadius: BorderRadius.circular(FannyPalette.radiusCompact),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Row(
+              children: [
+                Icon(
+                  _expanded
+                      ? Icons.expand_more
+                      : Icons.chevron_right,
+                  size: 18,
+                  color: FannyPalette.mutedStrong,
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    widget.title,
+                    style: FannyStyles.captionStrong.copyWith(
+                      color: FannyPalette.ink,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (_expanded) widget.child,
+      ],
+    );
   }
 }
 
@@ -628,6 +800,7 @@ class StepScrollableCodeBlock extends StatelessWidget {
   final String content;
   final Color? textColor;
   final VoidCallback? onCopy;
+  final bool padTitle;
 
   const StepScrollableCodeBlock({
     super.key,
@@ -635,31 +808,41 @@ class StepScrollableCodeBlock extends StatelessWidget {
     required this.content,
     this.textColor,
     this.onCopy,
+    this.padTitle = true,
   });
 
   @override
   Widget build(BuildContext context) {
+    final showTitle = title.isNotEmpty;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      padding: EdgeInsets.symmetric(
+        horizontal: padTitle ? 16 : 0,
+        vertical: padTitle ? 4 : 0,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  title,
-                  style: FannyStyles.title.copyWith(color: FannyPalette.ink),
+          if (showTitle || onCopy != null)
+            Row(
+              children: [
+                Expanded(
+                  child: showTitle
+                      ? Text(
+                          title,
+                          style: FannyStyles.title.copyWith(
+                            color: FannyPalette.ink,
+                          ),
+                        )
+                      : const SizedBox.shrink(),
                 ),
-              ),
-              if (onCopy != null)
-                FlowCopyLink(
-                  text: 'Copy',
-                  iconData: Icons.copy,
-                  onTap: onCopy!,
-                ),
-            ],
-          ),
+                if (onCopy != null)
+                  FlowCopyLink(
+                    text: 'Copy',
+                    iconData: Icons.copy,
+                    onTap: onCopy!,
+                  ),
+              ],
+            ),
           ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 220),
             child: Container(

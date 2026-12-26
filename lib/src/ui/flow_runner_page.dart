@@ -694,37 +694,14 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
 
   /// Fanny's page, in Fanny's own chrome.
   ///
-  /// The theme is built here rather than read from the host: the page sits
-  /// inside the host's app, and a `Theme.of` would hand it whatever the app
-  /// is painted with — a different Fanny in every app, and an unreadable one
-  /// wherever the app's colors do not suit a dense tool.
-  static final ThemeData _chrome = ThemeData(
-    useMaterial3: true,
-    brightness: FannyPalette.brightness,
-    scaffoldBackgroundColor: FannyPalette.paper,
-    colorScheme: const ColorScheme(
-      brightness: FannyPalette.brightness,
-      primary: FannyPalette.blue,
-      onPrimary: FannyPalette.paper,
-      secondary: FannyPalette.blue,
-      onSecondary: FannyPalette.paper,
-      error: FannyPalette.warm,
-      onError: FannyPalette.paper,
-      surface: FannyPalette.paper,
-      onSurface: FannyPalette.ink,
-    ),
-    dividerColor: FannyPalette.line,
-    appBarTheme: const AppBarTheme(
-      backgroundColor: FannyPalette.paper,
-      foregroundColor: FannyPalette.ink,
-      elevation: 0,
-    ),
-  );
-
+  /// The theme lives on [FannyPalette.chrome] rather than the host: the page
+  /// sits inside the host's app, and a `Theme.of` would hand it whatever the
+  /// app is painted with — a different Fanny in every app, and an unreadable
+  /// one wherever the app's colors do not suit a dense tool.
   @override
   Widget build(BuildContext context) {
     return Theme(
-      data: _chrome,
+      data: FannyPalette.chrome,
       child: Scaffold(
         backgroundColor: FannyPalette.paper,
         body: FlowRunnerScope(

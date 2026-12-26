@@ -9,6 +9,7 @@ import 'package:fanny/src/models/flow_definition.dart';
 import 'package:fanny/src/models/step_outcome.dart';
 import 'package:fanny/src/models/step_result.dart';
 import 'package:fanny/src/ui/flow_failure_report.dart';
+import 'package:fanny/src/ui/flow_step_detail_panel.dart';
 import 'package:fanny/src/ui/flow_step_list.dart';
 import 'package:fanny/src/ui/step_presentation.dart';
 import 'package:fanny/src/ui/ui_batch_issue.dart';
@@ -57,7 +58,8 @@ class _UiFlowHudState extends State<UiFlowHud> {
   /// Vertical clamp must not use the expanded panel height: that pinned the
   /// top of the steps list to the safe top and blocked the bar from moving
   /// higher. [ConstrainedBox] + [_maxHudHeight] shrink the panel instead.
-  static const _barClampHeight = 72.0;
+  /// Includes the 2px step progress strip under the bar.
+  static const _barClampHeight = 74.0;
 
   final _chipKey = GlobalKey();
   late Offset? _topLeft = widget.initialOrigin;
@@ -457,6 +459,9 @@ class _HudChipState extends State<_HudChip> {
               maxHeight: widget.panelMaxHeight,
               width: width,
               surfaceAlpha: widget.surfaceAlpha,
+              onRerunFrom: isRunning
+                  ? null
+                  : (index) => widget.cubit.rerunFrom(index),
             ),
             const SizedBox(height: 6),
           ],
@@ -475,40 +480,52 @@ class _HudChipState extends State<_HudChip> {
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(radius),
-              child: _HudBar(
-                flowName: displayFlow.name,
-                foreground: fg,
-                expanded: _expanded,
-                onToggle: _toggleExpanded,
-                onDragDelta: widget.onDragDelta,
-                state: state,
-                isRunning: isRunning,
-                isFinished: isFinished,
-                isError: state is FlowRunnerStateError,
-                stopSignal: widget.stopSignal,
-                statusIcon: statusIcon,
-                batchBadge: batchBadge,
-                batchTally: batchTally,
-                hasBatchIssues: hasBatchIssues,
-                detailLine: _detailLine,
-                stepProgress: stepProgress,
-                onStop: widget.onStop,
-                onClose: widget.onClose,
-                onOpenFannyFlow: widget.onOpenFannyFlow,
-                onRerun: widget.onRerun == null || _rerunning
-                    ? null
-                    : _handleRerun,
-                onPause: () => widget.cubit.pauseUi(),
-                onResume: () => widget.cubit.resumeUi(),
-                onRetryStep: () => widget.cubit.retryFailedStep(),
-                onContinue: () => widget.cubit.continueAfterFailure(),
-                canCopyFailure:
-                    FlowFailureReport.forRun(displayFlow, state) != null,
-                onCopyFailure: () {
-                  final report = FlowFailureReport.forRun(displayFlow, state);
-                  if (report == null) return;
-                  copyStepClipboard(context, report, 'Failure report copied');
-                },
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _HudBar(
+                    flowName: displayFlow.name,
+                    foreground: fg,
+                    expanded: _expanded,
+                    onToggle: _toggleExpanded,
+                    onDragDelta: widget.onDragDelta,
+                    state: state,
+                    isRunning: isRunning,
+                    isFinished: isFinished,
+                    isError: state is FlowRunnerStateError,
+                    stopSignal: widget.stopSignal,
+                    statusIcon: statusIcon,
+                    batchBadge: batchBadge,
+                    batchTally: batchTally,
+                    hasBatchIssues: hasBatchIssues,
+                    detailLine: _detailLine,
+                    stepProgress: stepProgress,
+                    onStop: widget.onStop,
+                    onClose: widget.onClose,
+                    onOpenFannyFlow: widget.onOpenFannyFlow,
+                    onRerun: widget.onRerun == null || _rerunning
+                        ? null
+                        : _handleRerun,
+                    onPause: () => widget.cubit.pauseUi(),
+                    onResume: () => widget.cubit.resumeUi(),
+                    onRetryStep: () => widget.cubit.retryFailedStep(),
+                    onContinue: () => widget.cubit.continueAfterFailure(),
+                    canCopyFailure:
+                        FlowFailureReport.forRun(displayFlow, state) != null,
+                    onCopyFailure: () {
+                      final report =
+                          FlowFailureReport.forRun(displayFlow, state);
+                      if (report == null) return;
+                      copyStepClipboard(
+                        context,
+                        report,
+                        'Failure report copied',
+                      );
+                    },
+                  ),
+                  if (stepProgress != null)
+                    _HudProgressBar(value: stepProgress),
+                ],
               ),
             ),
           ),
@@ -1261,19 +1278,6 @@ class _HudActions extends StatelessWidget {
           onPressed: onRetryStep,
           icon: Icons.refresh,
         ),
-        _HudIconButton(
-          size: hitSize,
-          tooltip: 'Continue from here',
-          onPressed: onContinue,
-          icon: Icons.skip_next,
-        ),
-        if (onRerun != null)
-          _HudIconButton(
-            size: hitSize,
-            tooltip: 'Rerun flow from Home',
-            onPressed: onRerun,
-            icon: Icons.replay,
-          ),
         if (canCopyFailure)
           _HudIconButton(
             size: hitSize,
@@ -1287,11 +1291,11 @@ class _HudActions extends StatelessWidget {
           onPressed: onOpenFannyFlow,
           icon: Icons.assessment_outlined,
         ),
-        _HudIconButton(
+        _HudMoreMenu(
           size: hitSize,
-          tooltip: 'Close',
-          onPressed: onClose,
-          icon: Icons.close,
+          onContinue: onContinue,
+          onRerun: onRerun,
+          onClose: onClose,
         ),
       ]);
     }
@@ -1366,6 +1370,91 @@ class _HudIconButton extends StatelessWidget {
   }
 }
 
+enum _HudMoreAction { continueFrom, rerun, close }
+
+class _HudMoreMenu extends StatelessWidget {
+  const _HudMoreMenu({
+    required this.size,
+    required this.onContinue,
+    required this.onClose,
+    this.onRerun,
+  });
+
+  final double size;
+  final VoidCallback onContinue;
+  final VoidCallback? onRerun;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final side = size < 1 ? 1.0 : size;
+    return SizedBox(
+      width: side,
+      height: side,
+      child: PopupMenuButton<_HudMoreAction>(
+        tooltip: 'More actions',
+        padding: EdgeInsets.zero,
+        offset: const Offset(0, 36),
+        onSelected: (action) {
+          switch (action) {
+            case _HudMoreAction.continueFrom:
+              onContinue();
+            case _HudMoreAction.rerun:
+              onRerun?.call();
+            case _HudMoreAction.close:
+              onClose();
+          }
+        },
+        itemBuilder: (context) => [
+          const PopupMenuItem(
+            value: _HudMoreAction.continueFrom,
+            child: Text('Continue'),
+          ),
+          if (onRerun != null)
+            const PopupMenuItem(
+              value: _HudMoreAction.rerun,
+              child: Text('Rerun'),
+            ),
+          const PopupMenuItem(
+            value: _HudMoreAction.close,
+            child: Text('Close'),
+          ),
+        ],
+        child: const Icon(
+          Icons.more_horiz,
+          color: FannyPalette.overlayForeground,
+          size: 16,
+        ),
+      ),
+    );
+  }
+}
+
+class _HudProgressBar extends StatelessWidget {
+  const _HudProgressBar({required this.value});
+
+  final double value;
+
+  @override
+  Widget build(BuildContext context) {
+    final clamped = value.clamp(0.0, 1.0);
+    return SizedBox(
+      height: 2,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          const ColoredBox(color: Color(0x33FFFFFF)),
+          FractionallySizedBox(
+            alignment: Alignment.centerLeft,
+            widthFactor: clamped,
+            child: const ColoredBox(color: FannyPalette.highlight),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _StepsPanel extends StatelessWidget {
   const _StepsPanel({
     required this.flow,
@@ -1373,6 +1462,7 @@ class _StepsPanel extends StatelessWidget {
     required this.maxHeight,
     required this.width,
     required this.surfaceAlpha,
+    required this.onRerunFrom,
   });
 
   final FlowDefinition flow;
@@ -1380,6 +1470,30 @@ class _StepsPanel extends StatelessWidget {
   final double maxHeight;
   final double width;
   final double surfaceAlpha;
+  final ValueChanged<int>? onRerunFrom;
+
+  Future<void> _openStepDetail(BuildContext context, int index) async {
+    if (index < 0 || index >= flow.steps.length) return;
+    final height = MediaQuery.sizeOf(context).height * 0.7;
+    await showFannySheet<void>(
+      context: context,
+      body: SizedBox(
+        height: height,
+        child: FlowStepDetailPanel(
+          step: flow.steps[index],
+          stepIndex: index,
+          state: state,
+          onRerunFrom: onRerunFrom == null
+              ? null
+              : (stepIndex) {
+                  Navigator.of(context).maybePop();
+                  onRerunFrom!(stepIndex);
+                },
+          onClose: () => Navigator.of(context).maybePop(),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1400,6 +1514,7 @@ class _StepsPanel extends StatelessWidget {
               state: state,
               dense: true,
               padding: const EdgeInsets.symmetric(vertical: 4),
+              onStepSelected: (index) => _openStepDetail(context, index),
             ),
           ),
         ),
@@ -1524,14 +1639,25 @@ class _UiFlowHighlightOverlayState extends State<UiFlowHighlightOverlay>
                     scale: _scale.value,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        border: Border.all(
-                          color: FannyPalette.blue,
-                          width: 1.5,
-                        ),
                         borderRadius: BorderRadius.circular(
-                          FannyPalette.radiusCompact,
+                          FannyPalette.radiusCompact + 1,
                         ),
-                        color: FannyPalette.blue.withValues(alpha: 0.06),
+                        border: Border.all(
+                          color: FannyPalette.paper.withValues(alpha: 0.92),
+                          width: 2.5,
+                        ),
+                      ),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(
+                            FannyPalette.radiusCompact,
+                          ),
+                          border: Border.all(
+                            color: FannyPalette.highlight,
+                            width: 2,
+                          ),
+                          color: FannyPalette.highlight.withValues(alpha: 0.08),
+                        ),
                       ),
                     ),
                   ),

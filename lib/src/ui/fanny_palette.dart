@@ -39,6 +39,12 @@ abstract final class FannyPalette {
   /// Soft fill behind a failure status badge.
   static const dangerSoft = Color(0xFFFBEAEA);
 
+  /// Soft fill for write / mutating flow tags.
+  static const warningSoft = Color(0xFFF8F1E7);
+
+  /// High-contrast live target ring (reads on dark and light hosts).
+  static const highlight = Color(0xFF2563EB);
+
   /// The tint behind a highlight.
   static const lemon = Color(0xFFF5F5F5);
 
@@ -90,6 +96,31 @@ abstract final class FannyPalette {
 
   /// Always light: there is no dark Fanny.
   static const brightness = Brightness.light;
+
+  /// Fanny's own Material chrome — used by [FlowRunnerPage] and the floating
+  /// HUD / recorder so host [ThemeData] never leaks into Fanny widgets.
+  static ThemeData get chrome => ThemeData(
+        useMaterial3: true,
+        brightness: brightness,
+        scaffoldBackgroundColor: paper,
+        colorScheme: const ColorScheme(
+          brightness: brightness,
+          primary: blue,
+          onPrimary: paper,
+          secondary: blue,
+          onSecondary: paper,
+          error: warm,
+          onError: paper,
+          surface: paper,
+          onSurface: ink,
+        ),
+        dividerColor: line,
+        appBarTheme: const AppBarTheme(
+          backgroundColor: paper,
+          foregroundColor: ink,
+          elevation: 0,
+        ),
+      );
 }
 
 abstract final class FannyStyles {

@@ -453,9 +453,10 @@ class UiFlowLauncher {
         MediaQueryData.fromView(
           WidgetsBinding.instance.platformDispatcher.views.first,
         );
-    // Theme.of would subscribe the overlay to MaterialApp's private
-    // inherited theme. The HUD paints with its own palette.
-    final theme = ThemeData.light();
+    // Never Theme.of: that would subscribe the overlay to MaterialApp. The
+    // HUD and recorder use Fanny's own chrome so host typography / states
+    // cannot bleed through.
+    final theme = FannyPalette.chrome;
     final textDirection =
         host.getInheritedWidgetOfExactType<Directionality>()?.textDirection ??
         TextDirection.ltr;
@@ -758,8 +759,8 @@ class UiFlowLauncher {
             recorder: recorder,
             initialOrigin: _recordChipOrigin,
             onOriginChanged: (origin) => _recordChipOrigin = origin,
-            onStop: () {
-              unawaited(_stopRecording());
+            onStop: (chipContext) {
+              unawaited(_presentStopSheet(chipContext));
             },
           ),
         );
@@ -780,6 +781,70 @@ class UiFlowLauncher {
   /// that stops.
   static Future<void> stopRecording({bool copyToClipboard = true}) =>
       _stopRecording(copyToClipboard: copyToClipboard);
+
+  static Future<void> _presentStopSheet(BuildContext context) async {
+    final choice = await showModalBottomSheet<_RecordStopChoice>(
+      context: context,
+      backgroundColor: FannyPalette.paper,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(FannyPalette.radius),
+        ),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Finish recording',
+                  style: FannyStyles.title.copyWith(color: FannyPalette.ink),
+                ),
+                const SizedBox(height: 12),
+                FannyAction(
+                  text: 'Copy & finish',
+                  icon: Icons.copy_outlined,
+                  onPressed: () => Navigator.of(sheetContext).pop(
+                    _RecordStopChoice.copyAndFinish,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                FannyAction(
+                  text: 'Finish without copying',
+                  filled: false,
+                  onPressed: () => Navigator.of(sheetContext).pop(
+                    _RecordStopChoice.finishWithoutCopy,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: () => Navigator.of(sheetContext).pop(
+                    _RecordStopChoice.discard,
+                  ),
+                  style: TextButton.styleFrom(
+                    foregroundColor: FannyPalette.warm,
+                  ),
+                  child: const Text('Discard'),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (choice == null) return;
+    switch (choice) {
+      case _RecordStopChoice.copyAndFinish:
+        await _stopRecording(copyToClipboard: true);
+      case _RecordStopChoice.finishWithoutCopy:
+        await _stopRecording(copyToClipboard: false);
+      case _RecordStopChoice.discard:
+        await _discardRecording();
+    }
+  }
 
   static Future<void> _stopRecording({bool copyToClipboard = true}) async {
     final recorder = _recorder;
@@ -817,6 +882,20 @@ class UiFlowLauncher {
     if (overlay != null && overlay.mounted) {
       _reopenFanny(overlay.context);
     }
+    _overlay = null;
+    _hudMedia = null;
+    _hudTheme = null;
+    _hudTextDirection = null;
+  }
+
+  /// Ends a recording without archiving or copying — the chip's Discard path.
+  static Future<void> _discardRecording() async {
+    final recorder = _recorder;
+    if (recorder == null) return;
+    recorder.end();
+    _removeRecordChip();
+    _recorder = null;
+    _isRecording = false;
     _overlay = null;
     _hudMedia = null;
     _hudTheme = null;
@@ -899,6 +978,8 @@ class _HudSession {
   final Future<void> Function()? onRerun;
 }
 
+enum _RecordStopChoice { copyAndFinish, finishWithoutCopy, discard }
+
 class _RecordingChip extends StatefulWidget {
   const _RecordingChip({
     required this.recorder,
@@ -908,7 +989,7 @@ class _RecordingChip extends StatefulWidget {
   });
 
   final FlowRecorder recorder;
-  final VoidCallback onStop;
+  final ValueChanged<BuildContext> onStop;
   final ValueChanged<Offset> onOriginChanged;
   final Offset? initialOrigin;
 
@@ -916,13 +997,25 @@ class _RecordingChip extends StatefulWidget {
   State<_RecordingChip> createState() => _RecordingChipState();
 }
 
-class _RecordingChipState extends State<_RecordingChip> {
+class _RecordingChipState extends State<_RecordingChip>
+    with SingleTickerProviderStateMixin {
   late Offset _origin;
+  late final AnimationController _pulse;
 
   @override
   void initState() {
     super.initState();
     _origin = widget.initialOrigin ?? const Offset(16, 96);
+    _pulse = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1100),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
   }
 
   @override
@@ -930,7 +1023,7 @@ class _RecordingChipState extends State<_RecordingChip> {
     final media = MediaQuery.of(context);
     final size = media.size;
     final padding = media.padding;
-    final maxLeft = (size.width - 200).clamp(0.0, size.width);
+    final maxLeft = (size.width - 220).clamp(0.0, size.width);
     final maxTop = (size.height - 56).clamp(0.0, size.height);
     final left = _origin.dx.clamp(padding.left, maxLeft);
     final top = _origin.dy.clamp(padding.top + 8, maxTop);
@@ -981,6 +1074,23 @@ class _RecordingChipState extends State<_RecordingChip> {
                         ),
                       ),
                     ),
+                    FadeTransition(
+                      opacity: Tween<double>(begin: 0.45, end: 1.0).animate(
+                        CurvedAnimation(
+                          parent: _pulse,
+                          curve: Curves.easeInOut,
+                        ),
+                      ),
+                      child: Container(
+                        width: 8,
+                        height: 8,
+                        decoration: const BoxDecoration(
+                          color: FannyPalette.warm,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
                     ValueListenableBuilder<String>(
                       valueListenable: widget.recorder.chipLabel,
                       builder: (context, label, _) {
@@ -1001,7 +1111,7 @@ class _RecordingChipState extends State<_RecordingChip> {
                     ),
                     const SizedBox(width: 8),
                     TextButton(
-                      onPressed: widget.onStop,
+                      onPressed: () => widget.onStop(context),
                       style: TextButton.styleFrom(
                         foregroundColor: FannyPalette.paper,
                         padding: const EdgeInsets.symmetric(horizontal: 8),

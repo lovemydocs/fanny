@@ -316,7 +316,13 @@ class _CucumberHeaderLinkState extends State<_CucumberHeaderLink> {
   }
 }
 
+enum _ExportAction { json, junit, cucumber, curl }
+
 class _Header extends StatelessWidget {
+  /// Below this width, JSON / JUnit / Cucumber / cURL collapse into one menu
+  /// so Run + failure Copy keep room beside the title (phone ~390).
+  static const _compactActionsBreakpoint = 420.0;
+
   final FlowDefinition flow;
   final FlowRunnerState state;
   final VoidCallback? onRun;
@@ -341,165 +347,296 @@ class _Header extends StatelessWidget {
     this.source,
   });
 
+  bool get _hasJson => FlowRunReport.forRun(flow, state) != null;
+  bool get _hasJunit => FlowJunitReport.forRun(flow, state) != null;
+  bool get _hasCucumber =>
+      UiFlowConfig.exportRunFile != null &&
+      FlowCucumberReport.forRun(flow, state) != null;
+  bool get _hasCurl => curlCommands.isNotEmpty;
+  bool get _hasExports => _hasJson || _hasJunit || _hasCucumber || _hasCurl;
+  bool get _hasFailureCopy => FlowFailureReport.forRun(flow, state) != null;
+
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 8, 12, 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          if (onBack != null)
-            IconButton(
-              tooltip: 'Back to flows',
-              onPressed: onBack,
-              icon: const Icon(Icons.arrow_back, size: 18, color: FannyPalette.ink),
-            ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        flow.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: FannyStyles.title.copyWith(
-                          color: FannyPalette.ink,
-                        ),
-                      ),
-                    ),
-                    if (progressLabel != null) ...[
-                      const SizedBox(width: 8),
-                      Text(
-                        progressLabel!,
-                        style: FannyStyles.caption.copyWith(
-                          color: FannyPalette.muted,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ],
-                    if (flow.mutates) ...[
-                      const SizedBox(width: 8),
-                      const _HeaderWriteBadge(),
-                    ],
-                  ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final compact = constraints.maxWidth < _compactActionsBreakpoint;
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              if (onBack != null)
+                IconButton(
+                  tooltip: 'Back to flows',
+                  onPressed: onBack,
+                  icon: const Icon(
+                    Icons.arrow_back,
+                    size: 18,
+                    color: FannyPalette.ink,
+                  ),
                 ),
-                if (flow.description.isNotEmpty) ...[
-                  const SizedBox(height: 2),
+              Expanded(child: _titleBlock()),
+              const SizedBox(width: 8),
+              if (_hasFailureCopy) ...[
+                FlowCopyLink(
+                  text: 'Copy',
+                  iconData: Icons.copy_outlined,
+                  onTap: () {
+                    final report = FlowFailureReport.forRun(flow, state);
+                    if (report == null) return;
+                    copyStepClipboard(
+                      context,
+                      report,
+                      'Failure report copied',
+                    );
+                  },
+                ),
+                const SizedBox(width: 8),
+              ],
+              if (_hasExports) ...[
+                if (compact)
+                  _ExportCopyMenu(
+                    compact: true,
+                    hasJson: _hasJson,
+                    hasJunit: _hasJunit,
+                    hasCucumber: _hasCucumber,
+                    hasCurl: _hasCurl,
+                    onSelected: (action) =>
+                        _onExportSelected(context, action),
+                  )
+                else ...[
+                  if (_hasJson) ...[
+                    FlowCopyLink(
+                      text: 'JSON',
+                      iconData: Icons.data_object_outlined,
+                      onTap: () =>
+                          _onExportSelected(context, _ExportAction.json),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  if (_hasJunit) ...[
+                    FlowCopyLink(
+                      text: 'JUnit',
+                      iconData: Icons.assignment_outlined,
+                      onTap: () =>
+                          _onExportSelected(context, _ExportAction.junit),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  if (_hasCucumber) ...[
+                    _CucumberHeaderLink(flow: flow, state: state),
+                    const SizedBox(width: 8),
+                  ],
+                  if (_hasCurl) ...[
+                    FlowCopyLink(
+                      text: 'cURL',
+                      iconData: Icons.copy_all_outlined,
+                      onTap: () =>
+                          _onExportSelected(context, _ExportAction.curl),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                ],
+                if (compact) const SizedBox(width: 8),
+              ],
+              if (isRunning)
+                FannyAction(
+                  text: runAllTotal != null ? 'Stop all' : 'Stop',
+                  icon: Icons.stop_outlined,
+                  filled: false,
+                  onPressed: onStop,
+                )
+              else
+                FannyAction(
+                  text: 'Run',
+                  icon: Icons.play_arrow_outlined,
+                  onPressed: onRun,
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _titleBlock() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Flexible(
+              child: Text(
+                flow.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: FannyStyles.title.copyWith(color: FannyPalette.ink),
+              ),
+            ),
+            if (progressLabel != null) ...[
+              const SizedBox(width: 8),
+              Text(
+                progressLabel!,
+                style: FannyStyles.caption.copyWith(
+                  color: FannyPalette.muted,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+            if (flow.mutates) ...[
+              const SizedBox(width: 8),
+              const _HeaderWriteBadge(),
+            ],
+          ],
+        ),
+        if (flow.description.isNotEmpty) ...[
+          const SizedBox(height: 2),
+          Text(
+            flow.description,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: FannyStyles.caption.copyWith(color: FannyPalette.muted),
+          ),
+        ],
+        if (source != null) ...[
+          const SizedBox(height: 2),
+          Row(
+            children: [
+              Icon(
+                source!.endsWith('.json')
+                    ? Icons.folder_outlined
+                    : Icons.cloud_outlined,
+                size: 11,
+                color: FannyPalette.muted,
+              ),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  source!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: FannyStyles.caption.copyWith(
+                    color: FannyPalette.muted,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
+  Future<void> _onExportSelected(
+    BuildContext context,
+    _ExportAction action,
+  ) async {
+    switch (action) {
+      case _ExportAction.json:
+        final report = FlowRunReport.forRun(flow, state);
+        if (report == null) return;
+        copyStepClipboard(context, report, 'Run report copied');
+      case _ExportAction.junit:
+        final report = FlowJunitReport.forRun(flow, state);
+        if (report == null) return;
+        copyStepClipboard(context, report, 'JUnit report copied');
+      case _ExportAction.cucumber:
+        final report = FlowCucumberReport.forRun(flow, state);
+        if (report == null) return;
+        await exportRunFileToHost(
+          context,
+          fileName: FlowCucumberReport.fileNameFor(flow),
+          contents: report,
+        );
+      case _ExportAction.curl:
+        await Clipboard.setData(
+          ClipboardData(text: curlCommands.join('\n\n')),
+        );
+        if (!context.mounted) return;
+        showFannyNotice(
+          context,
+          title: 'All cURL commands copied',
+          duration: const Duration(seconds: 2),
+        );
+    }
+  }
+}
+
+class _ExportCopyMenu extends StatelessWidget {
+  const _ExportCopyMenu({
+    required this.hasJson,
+    required this.hasJunit,
+    required this.hasCucumber,
+    required this.hasCurl,
+    required this.onSelected,
+    this.compact = false,
+  });
+
+  final bool compact;
+  final bool hasJson;
+  final bool hasJunit;
+  final bool hasCucumber;
+  final bool hasCurl;
+  final ValueChanged<_ExportAction> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<_ExportAction>(
+      tooltip: 'Export / Copy',
+      onSelected: onSelected,
+      itemBuilder: (context) => [
+        if (hasJson)
+          const PopupMenuItem(
+            value: _ExportAction.json,
+            child: Text('JSON'),
+          ),
+        if (hasJunit)
+          const PopupMenuItem(
+            value: _ExportAction.junit,
+            child: Text('JUnit'),
+          ),
+        if (hasCucumber)
+          const PopupMenuItem(
+            value: _ExportAction.cucumber,
+            child: Text('Cucumber'),
+          ),
+        if (hasCurl)
+          const PopupMenuItem(
+            value: _ExportAction.curl,
+            child: Text('cURL'),
+          ),
+      ],
+      child: compact
+          ? const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              child: Icon(
+                Icons.ios_share_outlined,
+                size: 18,
+                color: FannyPalette.blue,
+              ),
+            )
+          : Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.ios_share_outlined,
+                    size: 14,
+                    color: FannyPalette.blue,
+                  ),
+                  const SizedBox(width: 4),
                   Text(
-                    flow.description,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: FannyStyles.caption.copyWith(
-                      color: FannyPalette.muted,
+                    'Export / Copy',
+                    style: FannyStyles.bodySmall.copyWith(
+                      color: FannyPalette.blue,
+                      fontSize: 12,
                     ),
                   ),
                 ],
-                if (source != null) ...[
-                  const SizedBox(height: 2),
-                  Row(
-                    children: [
-                      Icon(
-                        source!.endsWith('.json')
-                            ? Icons.folder_outlined
-                            : Icons.cloud_outlined,
-                        size: 11,
-                        color: FannyPalette.muted,
-                      ),
-                      const SizedBox(width: 4),
-                      Flexible(
-                        child: Text(
-                          source!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: FannyStyles.caption.copyWith(
-                            color: FannyPalette.muted,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ],
+              ),
             ),
-          ),
-          const SizedBox(width: 8),
-          if (FlowFailureReport.forRun(flow, state) != null) ...[
-            FlowCopyLink(
-              text: 'Copy',
-              iconData: Icons.copy_outlined,
-              onTap: () {
-                final report = FlowFailureReport.forRun(flow, state);
-                if (report == null) return;
-                copyStepClipboard(context, report, 'Failure report copied');
-              },
-            ),
-            const SizedBox(width: 8),
-          ],
-          if (FlowRunReport.forRun(flow, state) != null) ...[
-            FlowCopyLink(
-              text: 'JSON',
-              iconData: Icons.data_object_outlined,
-              onTap: () {
-                final report = FlowRunReport.forRun(flow, state);
-                if (report == null) return;
-                copyStepClipboard(context, report, 'Run report copied');
-              },
-            ),
-            const SizedBox(width: 8),
-          ],
-          if (FlowJunitReport.forRun(flow, state) != null) ...[
-            FlowCopyLink(
-              text: 'JUnit',
-              iconData: Icons.assignment_outlined,
-              onTap: () {
-                final report = FlowJunitReport.forRun(flow, state);
-                if (report == null) return;
-                copyStepClipboard(context, report, 'JUnit report copied');
-              },
-            ),
-            const SizedBox(width: 8),
-          ],
-          if (UiFlowConfig.exportRunFile != null &&
-              FlowCucumberReport.forRun(flow, state) != null) ...[
-            _CucumberHeaderLink(flow: flow, state: state),
-            const SizedBox(width: 8),
-          ],
-          if (curlCommands.isNotEmpty) ...[
-            FlowCopyLink(
-              text: 'cURL',
-              iconData: Icons.copy_all_outlined,
-              onTap: () async {
-                await Clipboard.setData(
-                  ClipboardData(text: curlCommands.join('\n\n')),
-                );
-                if (!context.mounted) return;
-                showFannyNotice(
-                  context,
-                  title: 'All cURL commands copied',
-                  duration: const Duration(seconds: 2),
-                );
-              },
-            ),
-            const SizedBox(width: 8),
-          ],
-          if (isRunning)
-            FannyAction(
-              text: runAllTotal != null ? 'Stop all' : 'Stop',
-              icon: Icons.stop_outlined,
-              filled: false,
-              onPressed: onStop,
-            )
-          else
-            FannyAction(
-              text: 'Run',
-              icon: Icons.play_arrow_outlined,
-              onPressed: onRun,
-            ),
-        ],
-      ),
     );
   }
 }

@@ -55,6 +55,9 @@ class FlowStepDetailPanel extends StatelessWidget {
             state: state,
             stepIndex: stepIndex,
           );
+    final isFailureInspector =
+        status == StepPresentationStatus.error ||
+        status == StepPresentationStatus.blocked;
 
     return ColoredBox(
       color: FannyPalette.paper,
@@ -110,7 +113,11 @@ class FlowStepDetailPanel extends StatelessWidget {
                 IconButton(
                   tooltip: 'Close',
                   onPressed: onClose,
-                  icon: const Icon(Icons.close, size: 18, color: FannyPalette.ink),
+                  icon: const Icon(
+                    Icons.close,
+                    size: 18,
+                    color: FannyPalette.ink,
+                  ),
                 ),
               ],
             ),
@@ -130,29 +137,36 @@ class FlowStepDetailPanel extends StatelessWidget {
                       ),
                     ),
                   ),
-                StepParamsSection(
-                  templateParams: step.params,
-                  resolvedParams: result?.resolvedParams,
-                ),
+                // Failure inspector hierarchy:
+                // 1) Error → 2) screenshots → 3) Copy failure → 4) collapsibles.
                 if (hasReason)
-                  StepMessageSection(message: reason, outcome: result!.outcome),
+                  StepMessageSection(
+                    message: reason,
+                    outcome: result!.outcome,
+                  ),
+                if (result != null)
+                  StepFailContextSection(
+                    result: result,
+                    collapseDetails: isFailureInspector,
+                  ),
                 if (failureReport != null)
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: FlowCopyLink(
-                        text: 'Copy',
-                        iconData: Icons.copy,
-                        onTap: () => copyStepClipboard(
-                          context,
-                          failureReport,
-                          'Failure report copied',
-                        ),
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                    child: FannyAction(
+                      text: 'Copy failure report',
+                      icon: Icons.copy_outlined,
+                      onPressed: () => copyStepClipboard(
+                        context,
+                        failureReport,
+                        'Failure report copied',
                       ),
                     ),
                   ),
-                if (result != null) StepFailContextSection(result: result),
+                StepParamsSection(
+                  templateParams: step.params,
+                  resolvedParams: result?.resolvedParams,
+                  collapsible: isFailureInspector,
+                ),
                 if (canRerun)
                   Padding(
                     padding: const EdgeInsets.symmetric(

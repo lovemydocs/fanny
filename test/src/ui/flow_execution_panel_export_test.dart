@@ -146,4 +146,46 @@ void main() {
         .where((e) => e.containsKey('attachment'));
     expect(attachments, hasLength(2));
   });
+
+  testWidgets('narrow widths fold exports into an Export / Copy menu', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+
+    await _pumpPanel(tester);
+
+    expect(find.text('JUnit'), findsNothing);
+    expect(find.text('JSON'), findsNothing);
+    expect(find.byTooltip('Export / Copy'), findsOneWidget);
+    expect(find.text('Copy'), findsOneWidget);
+    expect(find.text('Run'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Export / Copy'));
+    await tester.pumpAndSettle();
+    expect(find.text('JUnit'), findsOneWidget);
+
+    await tester.tap(find.text('JUnit').last);
+    await tester.pumpAndSettle();
+    expect(copied, contains('<testsuite'));
+  });
 }
