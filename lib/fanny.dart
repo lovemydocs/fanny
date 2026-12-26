@@ -48,6 +48,7 @@ export 'src/ui/human_prompt.dart';
 export 'src/ui/step_presentation.dart';
 export 'src/ui/step_tile.dart';
 export 'src/ui/ui_batch_issue.dart';
+export 'src/ui/ui_flow_ghost_overlay.dart';
 export 'src/ui/ui_flow_handoff.dart';
 export 'src/ui/ui_flow_hud.dart';
 export 'src/ui/ui_flow_launcher.dart';

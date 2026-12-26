@@ -1235,41 +1235,65 @@ class _HudActions extends StatelessWidget {
                 valueListenable: UiFlowConfig.pace,
                 builder: (context, pace, _) {
                   final isFast = pace == UiFlowPace.fast;
-                  return _wrap([
-                    _HudIconButton(
-                      size: hitSize,
-                      tooltip: isFast
-                          ? 'Pace: Fast (tap for Follow)'
-                          : 'Pace: Follow (tap for Fast)',
-                      onPressed: stopping
-                          ? null
-                          : () {
-                              UiFlowConfig.pace.value = isFast
-                                  ? UiFlowPace.follow
-                                  : UiFlowPace.fast;
-                            },
-                      icon: isFast ? Icons.speed : Icons.directions_walk,
-                      muted: stopping,
-                    ),
-                    _HudIconButton(
-                      size: hitSize,
-                      tooltip: paused ? 'Resume' : 'Pause',
-                      onPressed: stopping
-                          ? null
-                          : (paused ? onResume : onPause),
-                      icon: paused
-                          ? Icons.play_arrow_rounded
-                          : Icons.pause_rounded,
-                      muted: stopping,
-                    ),
-                    _HudIconButton(
-                      size: hitSize,
-                      tooltip: 'Stop',
-                      onPressed: stopping ? null : onStop,
-                      icon: Icons.stop_circle_outlined,
-                      muted: stopping,
-                    ),
-                  ]);
+                  return ValueListenableBuilder<bool>(
+                    valueListenable: UiFlowConfig.showGhostFinger,
+                    builder: (context, ghostOn, _) {
+                      return _wrap([
+                        _HudIconButton(
+                          size: hitSize,
+                          tooltip: isFast
+                              ? 'Pace: Fast (tap for Follow)'
+                              : 'Pace: Follow (tap for Fast)',
+                          onPressed: stopping
+                              ? null
+                              : () {
+                                  UiFlowConfig.pace.value = isFast
+                                      ? UiFlowPace.follow
+                                      : UiFlowPace.fast;
+                                },
+                          icon: isFast
+                              ? Icons.speed
+                              : Icons.directions_walk,
+                          muted: stopping,
+                        ),
+                        if (!isFast)
+                          _HudIconButton(
+                            size: hitSize,
+                            tooltip: ghostOn
+                                ? 'Ghost finger on (tap to hide)'
+                                : 'Ghost finger off (tap to show)',
+                            onPressed: stopping
+                                ? null
+                                : () {
+                                    UiFlowConfig.showGhostFinger.value =
+                                        !ghostOn;
+                                  },
+                            icon: ghostOn
+                                ? Icons.back_hand_outlined
+                                : Icons.do_not_touch_outlined,
+                            muted: stopping,
+                          ),
+                        _HudIconButton(
+                          size: hitSize,
+                          tooltip: paused ? 'Resume' : 'Pause',
+                          onPressed: stopping
+                              ? null
+                              : (paused ? onResume : onPause),
+                          icon: paused
+                              ? Icons.play_arrow_rounded
+                              : Icons.pause_rounded,
+                          muted: stopping,
+                        ),
+                        _HudIconButton(
+                          size: hitSize,
+                          tooltip: 'Stop',
+                          onPressed: stopping ? null : onStop,
+                          icon: Icons.stop_circle_outlined,
+                          muted: stopping,
+                        ),
+                      ]);
+                    },
+                  );
                 },
               );
             },
