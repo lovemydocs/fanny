@@ -27,7 +27,7 @@ abstract final class AppStrings {
         'Starts the flow runner — try Finish job, then a deliberate failure.',
     'demo.watchTitle': 'Watch Fanny work',
     'demo.watchSubtitle':
-        'Runs the Finish job flow live on this app — real taps, '
+        'Runs the demo flows live on this app — real taps, '
         'drags, and captions, no setup.',
     'demo.watchAction': 'Watch Fanny work',
     'demo.notNow': 'Not now',
@@ -136,7 +136,7 @@ abstract final class AppStrings {
         'Abre el runner — prueba Finish job y luego un fallo a propósito.',
     'demo.watchTitle': 'Mira a Fanny trabajar',
     'demo.watchSubtitle':
-        'Ejecuta Finish job en vivo en esta app — toques, '
+        'Ejecuta los flujos demo en vivo en esta app — toques, '
         'arrastres y subtítulos reales, sin configuración.',
     'demo.watchAction': 'Mira a Fanny trabajar',
     'demo.notNow': 'Ahora no',

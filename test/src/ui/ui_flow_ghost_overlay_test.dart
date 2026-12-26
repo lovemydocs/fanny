@@ -55,7 +55,7 @@ void main() {
     expect(UiFlowConfig.ghostFingerActive, isFalse);
   });
 
-  testWidgets('Follow mode shows ghost finger and caption pill', (
+  testWidgets('Follow mode shows ghost finger without a caption pill', (
     tester,
   ) async {
     UiFlowConfig.pace.value = UiFlowPace.follow;
@@ -67,13 +67,9 @@ void main() {
         targetRect: () => const Rect.fromLTWH(100, 120, 40, 40),
       ),
     );
-    final caption = ValueNotifier<String?>(
-      'Step 4/12 · Drag Job 12 to Done',
-    );
     final dismissing = ValueNotifier<bool>(false);
     addTearDown(() {
       cue.dispose();
-      caption.dispose();
       dismissing.dispose();
     });
 
@@ -82,9 +78,7 @@ void main() {
         home: Scaffold(
           body: UiFlowGhostOverlay(
             cue: cue,
-            caption: caption,
             dismissing: dismissing,
-            bottomInset: 24,
           ),
         ),
       ),
@@ -93,8 +87,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 80));
 
     expect(find.byType(UiFlowGhostOverlay), findsOneWidget);
-    expect(find.text('Step 4/12 · Drag Job 12 to Done'), findsOneWidget);
     expect(find.byType(CustomPaint), findsWidgets);
+    // Captions belong to UiFlowHud — overlay must not float a text pill.
+    expect(find.textContaining('Step'), findsNothing);
+    expect(find.text('Step 4/12 · Drag Job 12 to Done'), findsNothing);
   });
 
   testWidgets('drag path cue paints a trail and disposes cleanly', (
@@ -110,11 +106,9 @@ void main() {
         pathEnd: Offset(220, 240),
       ),
     );
-    final caption = ValueNotifier<String?>('Step 2/5 · Drag card');
     final dismissing = ValueNotifier<bool>(false);
     addTearDown(() {
       cue.dispose();
-      caption.dispose();
       dismissing.dispose();
     });
 
@@ -123,16 +117,15 @@ void main() {
         home: Scaffold(
           body: UiFlowGhostOverlay(
             cue: cue,
-            caption: caption,
             dismissing: dismissing,
-            bottomInset: 24,
           ),
         ),
       ),
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 120));
-    expect(find.text('Step 2/5 · Drag card'), findsOneWidget);
+    expect(find.byType(CustomPaint), findsWidgets);
+    expect(find.textContaining('Step'), findsNothing);
 
     dismissing.value = true;
     await tester.pump();
@@ -167,11 +160,11 @@ void main() {
     expect(ghostCalls, 0);
   });
 
-  testWidgets('toggling showGhostFinger off suppresses captions', (
+  testWidgets('optional deprecated caption param does not render text', (
     tester,
   ) async {
     UiFlowConfig.pace.value = UiFlowPace.follow;
-    UiFlowConfig.showGhostFinger.value = false;
+    UiFlowConfig.showGhostFinger.value = true;
 
     final cue = ValueNotifier<UiGhostCue?>(
       UiGhostCue.point(
@@ -179,7 +172,9 @@ void main() {
         targetRect: () => const Rect.fromLTWH(10, 10, 20, 20),
       ),
     );
-    final caption = ValueNotifier<String?>(null);
+    final caption = ValueNotifier<String?>(
+      'Step 1/1 · Should stay hidden',
+    );
     final dismissing = ValueNotifier<bool>(false);
     addTearDown(() {
       cue.dispose();
@@ -190,8 +185,10 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
+          // ignore: deprecated_member_use_from_same_package
           body: UiFlowGhostOverlay(
             cue: cue,
+            // ignore: deprecated_member_use_from_same_package
             caption: caption,
             dismissing: dismissing,
           ),
@@ -200,33 +197,15 @@ void main() {
     );
     await tester.pump();
 
-    expect(UiFlowConfig.ghostFingerActive, isFalse);
-    expect(find.textContaining('Step'), findsNothing);
-
-    // Even if a caption arrives, the host clears it when inactive; the
-    // overlay itself only shows what the notifier holds.
-    caption.value = 'Step 1/1 · Should stay hidden by host';
-    await tester.pump();
-    expect(
-      find.text('Step 1/1 · Should stay hidden by host'),
-      findsOneWidget,
-    );
-
-    // Host path: inactive config clears the notifier.
-    if (!UiFlowConfig.ghostFingerActive) {
-      caption.value = null;
-    }
-    await tester.pump();
+    expect(find.text('Step 1/1 · Should stay hidden'), findsNothing);
     expect(find.textContaining('Step'), findsNothing);
   });
 
   testWidgets('swipe path cue updates without leaking tickers', (tester) async {
     final cue = ValueNotifier<UiGhostCue?>(null);
-    final caption = ValueNotifier<String?>('Step 1/3 · Swipe list');
     final dismissing = ValueNotifier<bool>(false);
     addTearDown(() {
       cue.dispose();
-      caption.dispose();
       dismissing.dispose();
     });
 
@@ -235,7 +214,6 @@ void main() {
         home: Scaffold(
           body: UiFlowGhostOverlay(
             cue: cue,
-            caption: caption,
             dismissing: dismissing,
           ),
         ),
@@ -250,7 +228,7 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
-    expect(find.text('Step 1/3 · Swipe list'), findsOneWidget);
+    expect(find.byType(CustomPaint), findsWidgets);
 
     cue.value = null;
     dismissing.value = true;
