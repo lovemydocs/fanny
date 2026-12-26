@@ -3,6 +3,7 @@ import 'package:fanny/src/ui/fanny_palette.dart';
 import 'package:fanny/src/cubit/flow_runner_state.dart';
 import 'package:fanny/src/models/flow_definition.dart';
 import 'package:fanny/src/ui/flow_failure_report.dart';
+import 'package:fanny/src/ui/selector_repair_section.dart';
 import 'package:fanny/src/ui/step_presentation.dart';
 
 class FlowStepDetailPanel extends StatelessWidget {
@@ -12,6 +13,12 @@ class FlowStepDetailPanel extends StatelessWidget {
   final ValueChanged<int>? onRerunFrom;
   final VoidCallback onClose;
 
+  /// Apply a selector repair to the session flow only.
+  final Future<void> Function(int stepIndex)? onApplySelectorRepair;
+
+  /// Apply a selector repair and rerun from the failed step.
+  final Future<void> Function(int stepIndex)? onApplySelectorRepairAndRerun;
+
   const FlowStepDetailPanel({
     super.key,
     required this.step,
@@ -19,6 +26,8 @@ class FlowStepDetailPanel extends StatelessWidget {
     required this.state,
     required this.onRerunFrom,
     required this.onClose,
+    this.onApplySelectorRepair,
+    this.onApplySelectorRepairAndRerun,
   });
 
   @override
@@ -144,6 +153,19 @@ class FlowStepDetailPanel extends StatelessWidget {
                   StepMessageSection(
                     message: reason,
                     outcome: result!.outcome,
+                  ),
+                if (result?.selectorRepair != null && flow != null)
+                  SelectorRepairSection(
+                    flow: flow,
+                    step: step,
+                    stepIndex: stepIndex,
+                    result: result!,
+                    onApply: onApplySelectorRepair == null
+                        ? null
+                        : () => onApplySelectorRepair!(stepIndex),
+                    onApplyAndRerun: onApplySelectorRepairAndRerun == null
+                        ? null
+                        : () => onApplySelectorRepairAndRerun!(stepIndex),
                   ),
                 if (result != null)
                   StepFailContextSection(

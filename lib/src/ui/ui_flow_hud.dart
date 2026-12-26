@@ -11,6 +11,7 @@ import 'package:fanny/src/models/step_result.dart';
 import 'package:fanny/src/ui/flow_failure_report.dart';
 import 'package:fanny/src/ui/flow_step_detail_panel.dart';
 import 'package:fanny/src/ui/flow_step_list.dart';
+import 'package:fanny/src/ui/selector_repair_session.dart';
 import 'package:fanny/src/ui/step_presentation.dart';
 import 'package:fanny/src/ui/ui_batch_issue.dart';
 
@@ -23,6 +24,7 @@ class UiFlowHud extends StatefulWidget {
     required this.onClose,
     required this.onOpenFannyFlow,
     this.onRerun,
+    this.onSessionFlowChanged,
     this.initialOrigin,
     this.onOriginChanged,
     this.batchIndex,
@@ -40,6 +42,9 @@ class UiFlowHud extends StatefulWidget {
   final VoidCallback onClose;
   final VoidCallback onOpenFannyFlow;
   final Future<void> Function()? onRerun;
+
+  /// Called when a selector repair replaces the session flow under the HUD.
+  final ValueChanged<FlowDefinition>? onSessionFlowChanged;
 
   /// Last drag position from a previous HUD instance (batch / highlight).
   final Offset? initialOrigin;
@@ -263,6 +268,8 @@ class _UiFlowHudState extends State<UiFlowHud> {
                                 onClose: widget.onClose,
                                 onOpenFannyFlow: widget.onOpenFannyFlow,
                                 onRerun: widget.onRerun,
+                                onSessionFlowChanged:
+                                    widget.onSessionFlowChanged,
                                 batchIndex: widget.batchIndex,
                                 batchTotal: widget.batchTotal,
                                 batchPassed: widget.batchPassed,
@@ -331,6 +338,7 @@ class _HudChip extends StatefulWidget {
     required this.startExpanded,
     required this.onDragDelta,
     this.onRerun,
+    this.onSessionFlowChanged,
     this.batchIndex,
     this.batchTotal,
     this.batchPassed,
@@ -345,6 +353,7 @@ class _HudChip extends StatefulWidget {
   final VoidCallback onClose;
   final VoidCallback onOpenFannyFlow;
   final Future<void> Function()? onRerun;
+  final ValueChanged<FlowDefinition>? onSessionFlowChanged;
   final int? batchIndex;
   final int? batchTotal;
   final int? batchPassed;
@@ -470,6 +479,8 @@ class _HudChipState extends State<_HudChip> {
                       maxHeight: widget.panelMaxHeight,
                       width: width,
                       surfaceAlpha: widget.surfaceAlpha,
+                      cubit: widget.cubit,
+                      onSessionFlowChanged: widget.onSessionFlowChanged,
                       onRerunFrom: isRunning
                           ? null
                           : (index) => widget.cubit.rerunFrom(index),
@@ -1579,7 +1590,9 @@ class _StepsPanel extends StatelessWidget {
     required this.maxHeight,
     required this.width,
     required this.surfaceAlpha,
+    required this.cubit,
     required this.onRerunFrom,
+    this.onSessionFlowChanged,
   });
 
   final FlowDefinition flow;
@@ -1587,11 +1600,53 @@ class _StepsPanel extends StatelessWidget {
   final double maxHeight;
   final double width;
   final double surfaceAlpha;
+  final FlowRunnerCubit cubit;
   final ValueChanged<int>? onRerunFrom;
+  final ValueChanged<FlowDefinition>? onSessionFlowChanged;
+
+  Future<void> _applyRepair(
+    BuildContext context,
+    int stepIndex, {
+    required bool rerun,
+  }) async {
+    final result = StepPresentation.resolveResult(
+      stepIndex: stepIndex,
+      state: state,
+    );
+    if (result == null || result.selectorRepair == null) {
+      showFannyNotice(context, title: 'No selector repair on this step');
+      return;
+    }
+    final applied = SelectorRepairSession.apply(
+      displayFlow: flow,
+      stepIndex: stepIndex,
+      result: result,
+    );
+    if (!applied.ok || applied.displayFlow == null) {
+      showFannyNotice(
+        context,
+        title: applied.message ?? 'Could not apply repair',
+      );
+      return;
+    }
+    final patched = applied.displayFlow!;
+    cubit.adoptSessionFlow(patched);
+    onSessionFlowChanged?.call(patched);
+    if (context.mounted) {
+      showFannyNotice(
+        context,
+        title: applied.message ?? 'Repair applied for this session',
+      );
+    }
+    if (!rerun) return;
+    final startIndex = applied.rerunIndex ?? stepIndex;
+    await cubit.rerunFrom(startIndex);
+  }
 
   Future<void> _openStepDetail(BuildContext context, int index) async {
     if (index < 0 || index >= flow.steps.length) return;
     final height = MediaQuery.sizeOf(context).height * 0.7;
+    final canRepair = onRerunFrom != null;
     await showFannySheet<void>(
       context: context,
       body: SizedBox(
@@ -1605,6 +1660,19 @@ class _StepsPanel extends StatelessWidget {
               : (stepIndex) {
                   Navigator.of(context).maybePop();
                   onRerunFrom!(stepIndex);
+                },
+          onApplySelectorRepair: !canRepair
+              ? null
+              : (stepIndex) => _applyRepair(
+                  context,
+                  stepIndex,
+                  rerun: false,
+                ),
+          onApplySelectorRepairAndRerun: !canRepair
+              ? null
+              : (stepIndex) async {
+                  Navigator.of(context).maybePop();
+                  await _applyRepair(context, stepIndex, rerun: true);
                 },
           onClose: () => Navigator.of(context).maybePop(),
         ),

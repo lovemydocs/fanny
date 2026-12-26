@@ -375,8 +375,9 @@ in your build.
   green reaches `assets/dev_flows/`.
 - **Fix a broken flow.** A failed step keeps its exact finder error (`exists=0`
   vs. ambiguous) and the deterministic
-  [`selectorRepair`](https://github.com/lovemydocs/fanny/blob/main/doc/reference.md)
-  patch, so the agent repairs the selector instead of guessing.
+  [`selectorRepair`](https://github.com/lovemydocs/fanny/blob/main/doc/selector-repair.md)
+  patch, so the agent repairs the selector instead of guessing. In the HUD,
+  **Apply & rerun** applies that suggestion to a session copy of the flow.
 - **Check a release.** It can run the **Run All** catalog, capture screenshots
   with `fanny_shot`, and start or stop a recording.
 

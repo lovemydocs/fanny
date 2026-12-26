@@ -20,6 +20,8 @@ class FlowExecutionPanel extends StatefulWidget {
   final VoidCallback? onRun;
   final VoidCallback? onStop;
   final ValueChanged<int>? onRerunFrom;
+  final Future<void> Function(int stepIndex)? onApplySelectorRepair;
+  final Future<void> Function(int stepIndex)? onApplySelectorRepairAndRerun;
   final bool isRunning;
   final int? runAllCurrentIndex;
   final int? runAllTotal;
@@ -38,6 +40,8 @@ class FlowExecutionPanel extends StatefulWidget {
     this.onRun,
     this.onStop,
     this.onRerunFrom,
+    this.onApplySelectorRepair,
+    this.onApplySelectorRepairAndRerun,
     this.isRunning = false,
     this.runAllCurrentIndex,
     this.runAllTotal,
@@ -136,6 +140,17 @@ class _FlowExecutionPanelState extends State<FlowExecutionPanel> {
               : (stepIndex) {
                   Navigator.of(context).maybePop();
                   widget.onRerunFrom!(stepIndex);
+                },
+          onApplySelectorRepair: widget.isRunning
+              ? null
+              : widget.onApplySelectorRepair,
+          onApplySelectorRepairAndRerun: widget.isRunning
+              ? null
+              : widget.onApplySelectorRepairAndRerun == null
+              ? null
+              : (stepIndex) async {
+                  Navigator.of(context).maybePop();
+                  await widget.onApplySelectorRepairAndRerun!(stepIndex);
                 },
           onClose: () => Navigator.of(context).maybePop(),
         ),
@@ -255,6 +270,12 @@ class _FlowExecutionPanelState extends State<FlowExecutionPanel> {
                           onRerunFrom: widget.isRunning
                               ? null
                               : widget.onRerunFrom,
+                          onApplySelectorRepair: widget.isRunning
+                              ? null
+                              : widget.onApplySelectorRepair,
+                          onApplySelectorRepairAndRerun: widget.isRunning
+                              ? null
+                              : widget.onApplySelectorRepairAndRerun,
                           onClose: () =>
                               setState(() => _selectedStepIndex = null),
                         ),

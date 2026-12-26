@@ -12,6 +12,7 @@ import 'package:fanny/src/engine/flow_catalog_loader.dart';
 import 'package:fanny/src/engine/flow_catalog_paste.dart';
 import 'package:fanny/src/engine/flow_handler_registry.dart';
 import 'package:fanny/src/engine/flow_recorder.dart';
+import 'package:fanny/src/engine/flow_session_overrides.dart';
 import 'package:fanny/src/engine/flow_step_expander.dart';
 import 'package:fanny/src/engine/ui_flow_config.dart';
 import 'package:fanny/src/models/flow_definition.dart';
@@ -23,6 +24,7 @@ import 'package:fanny/src/ui/flow_execution_panel.dart';
 import 'package:fanny/src/ui/flow_failure_report.dart';
 import 'package:fanny/src/ui/flow_list_panel.dart';
 import 'package:fanny/src/ui/human_prompt.dart';
+import 'package:fanny/src/ui/selector_repair_session.dart';
 import 'package:fanny/src/ui/step_presentation.dart';
 import 'package:fanny/src/ui/ui_flow_handoff.dart';
 import 'package:fanny/src/ui/ui_flow_launcher.dart';
@@ -73,6 +75,7 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
     _applyHandoff();
     UiFlowHandoff.generation.addListener(_onHandoff);
     FlowRunArchive.generation.addListener(_onHandoff);
+    FlowSessionOverrides.generation.addListener(_onSessionOverrides);
     final screenNotice = UiFlowLauncher.pendingScreenNotice;
     if (screenNotice != null) {
       UiFlowLauncher.pendingScreenNotice = null;
@@ -87,6 +90,7 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
   void dispose() {
     UiFlowHandoff.generation.removeListener(_onHandoff);
     FlowRunArchive.generation.removeListener(_onHandoff);
+    FlowSessionOverrides.generation.removeListener(_onSessionOverrides);
     _searchController.dispose();
     _searchFocus.dispose();
     final cubit = _cubit;
@@ -96,6 +100,43 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
     }
     _cubit = null;
     super.dispose();
+  }
+
+  void _onSessionOverrides() {
+    if (!mounted) return;
+    _syncSessionOverrides();
+  }
+
+  /// Pulls HUD / paste session overrides into the list badges and selection.
+  void _syncSessionOverrides() {
+    final current = _flows;
+    if (current == null) return;
+    final byId = <String, FlowDefinition>{
+      for (final flow in current) flow.id: flow,
+    };
+    var changed = false;
+    for (final id in FlowSessionOverrides.ids) {
+      final catalogFlow = FlowCatalog.byId(id);
+      if (catalogFlow == null) continue;
+      if (!identical(byId[id], catalogFlow)) {
+        byId[id] = catalogFlow;
+        changed = true;
+      }
+      if (_pastedFlowIds.add(id)) changed = true;
+      final label = FlowSessionOverrides.labelFor(id);
+      if (label != null && _flowSourceById[id] != label) {
+        _flowSourceById[id] = label;
+        changed = true;
+      }
+    }
+    if (!changed) return;
+    setState(() {
+      _flows = byId.values.toList(growable: false);
+      final selectedId = _selectedFlow?.id;
+      if (selectedId != null) {
+        _selectedFlow = byId[selectedId];
+      }
+    });
   }
 
   void _openSearch() {
@@ -639,18 +680,19 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
     final current = _flows;
     if (current == null) return;
 
+    FlowSessionOverrides.put(
+      pasted,
+      label: FlowSessionOverrides.pastedLabel,
+    );
     final byId = <String, FlowDefinition>{
-      for (final flow in current) flow.id: flow,
+      for (final flow in FlowCatalog.all) flow.id: flow,
     };
     for (final flow in pasted) {
-      byId[flow.id] = flow;
       _pastedFlowIds.add(flow.id);
-      _flowSourceById[flow.id] = 'Pasted into this session';
+      _flowSourceById[flow.id] = FlowSessionOverrides.pastedLabel;
     }
-    final merged = byId.values.toList(growable: false);
-    FlowCatalog.replace(merged);
     setState(() {
-      _flows = merged;
+      _flows = byId.values.toList(growable: false);
       final selectedId = _selectedFlow?.id;
       if (selectedId != null) {
         _selectedFlow = byId[selectedId];
@@ -670,6 +712,75 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
       title: '$pastedLabel · ${first.format()}$more',
       duration: const Duration(seconds: 6),
     );
+  }
+
+  Future<void> _applySelectorRepair(
+    int stepIndex, {
+    required bool rerun,
+  }) async {
+    if (_isRunningAllFlows) return;
+    final selected = _selectedFlow;
+    if (selected == null) return;
+    final cubit = _ensureCubit();
+    final resolved = _resolveStateForSelectedFlow(cubit.state, selected);
+    final display = _displayFlow(selected, resolved);
+    final result = StepPresentation.resolveResult(
+      stepIndex: stepIndex,
+      state: resolved,
+    );
+    if (result == null || result.selectorRepair == null) {
+      if (!mounted) return;
+      showFannyNotice(context, title: 'No selector repair on this step');
+      return;
+    }
+
+    final applied = SelectorRepairSession.apply(
+      displayFlow: display,
+      stepIndex: stepIndex,
+      result: result,
+    );
+    if (!applied.ok || applied.displayFlow == null) {
+      if (!mounted) return;
+      showFannyNotice(
+        context,
+        title: applied.message ?? 'Could not apply repair',
+      );
+      return;
+    }
+
+    _syncSessionOverrides();
+    final patched = applied.displayFlow!;
+    final catalogPatched = FlowCatalog.byId(selected.id) ?? patched;
+    setState(() {
+      _selectedFlow = catalogPatched;
+      _pastedFlowIds.add(catalogPatched.id);
+      _flowSourceById[catalogPatched.id] =
+          FlowSessionOverrides.labelFor(catalogPatched.id) ??
+          FlowSessionOverrides.repairedLabel;
+    });
+    cubit.adoptSessionFlow(patched);
+
+    if (!mounted) return;
+    showFannyNotice(
+      context,
+      title: applied.message ?? 'Repair applied for this session',
+    );
+    if (!rerun) return;
+
+    final startIndex = applied.rerunIndex ?? stepIndex;
+    if (selected.isUiFlow || catalogPatched.isUiFlow) {
+      if (UiFlowLauncher.isActive) return;
+      final prior = _priorStepsForRerun(resolved, startIndex);
+      await UiFlowLauncher.launch(
+        context: context,
+        flow: catalogPatched,
+        startIndex: startIndex,
+        priorSteps: prior,
+      );
+      return;
+    }
+    await cubit.rerunFrom(startIndex);
+    _cacheCurrentStateForFlow(catalogPatched.id, cubit.state);
   }
 
   void _adoptLoadedFlows(List<FlowDefinition> loaded) {
@@ -1137,6 +1248,12 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
         await cubit.rerunFrom(index);
         _cacheCurrentStateForFlow(selected.id, cubit.state);
       },
+      onApplySelectorRepair: isRunning
+          ? null
+          : (index) => _applySelectorRepair(index, rerun: false),
+      onApplySelectorRepairAndRerun: isRunning
+          ? null
+          : (index) => _applySelectorRepair(index, rerun: true),
     );
   }
 }
