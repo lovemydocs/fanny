@@ -781,7 +781,7 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
       child: SafeArea(
         bottom: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(4, 4, 2, 4),
+          padding: const EdgeInsets.fromLTRB(4, 4, 8, 4),
           child: ListenableBuilder(
             listenable: Listenable.merge([cubit, _searchController]),
             builder: (context, _) {
@@ -796,50 +796,29 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
               final canUseHost = hasHost && _canUseHostScreen(cubit);
               return LayoutBuilder(
                 builder: (context, constraints) {
-                  // Sidebar is 360; full mobile list is wider. Compact when
-                  // "Back to app" + Fanny + Record would not fit.
-                  final compact = constraints.maxWidth < 420;
+                  // Narrow phones and the 360px wide sidebar: icon-only back.
+                  // Wider list panes keep the full "Back to app" label.
+                  final compactBack = constraints.maxWidth < 480;
                   return Row(
                     children: [
-                      if (hasHost)
-                        TextButton.icon(
-                          onPressed: canUseHost
-                              ? () =>
-                                    _useHostScreen(copyOutline: false)
-                              : null,
-                          style: TextButton.styleFrom(
-                            foregroundColor: colors.blue,
-                            disabledForegroundColor: colors.muted,
-                            textStyle: FannyStyles.captionStrong,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 2,
-                            ),
-                            minimumSize: const Size(40, 40),
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            visualDensity: VisualDensity.compact,
-                          ),
-                          icon: const Icon(Icons.chevron_left, size: 18),
-                          label: Text(
-                            compact ? 'App' : 'Back to app',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                      if (hasHost) ...[
+                        _buildBackToAppControl(
+                          colors: colors,
+                          compact: compactBack,
+                          enabled: canUseHost,
                         ),
-                      Flexible(
-                        child: Padding(
-                          // Keep a clear gap between "Back to app" and the
-                          // brand on narrow phones (~390px).
-                          padding: EdgeInsets.only(left: hasHost ? 12 : 8),
-                          child: Text(
-                            'Fanny',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: FannyStyles.title.copyWith(
-                              color: colors.ink,
-                            ),
-                          ),
+                        SizedBox(width: compactBack ? 8 : 12),
+                      ] else
+                        const SizedBox(width: 8),
+                      Text(
+                        'Fanny',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: FannyStyles.title.copyWith(
+                          color: colors.ink,
                         ),
                       ),
+                      const Spacer(),
                       IconButton(
                         tooltip: 'Search flows',
                         onPressed: _openSearch,
@@ -850,6 +829,7 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
                           color: colors.ink,
                         ),
                       ),
+                      const SizedBox(width: 4),
                       TextButton(
                         onPressed: canRecord ? _startRecording : null,
                         style: TextButton.styleFrom(
@@ -880,6 +860,7 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
                           ],
                         ),
                       ),
+                      const SizedBox(width: 4),
                       PopupMenuButton<_HeaderAction>(
                         tooltip: 'More actions',
                         enabled: canUseHost || canPaste,
@@ -920,6 +901,49 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
             },
           ),
         ),
+      ),
+    );
+  }
+
+  /// Host back control: chevron-only under 480px, labeled otherwise.
+  Widget _buildBackToAppControl({
+    required FannyColors colors,
+    required bool compact,
+    required bool enabled,
+  }) {
+    final onPressed = enabled
+        ? () => _useHostScreen(copyOutline: false)
+        : null;
+    if (compact) {
+      return IconButton(
+        tooltip: 'Back to app',
+        onPressed: onPressed,
+        visualDensity: VisualDensity.compact,
+        padding: const EdgeInsets.all(8),
+        constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+        icon: Icon(
+          Icons.chevron_left,
+          size: 20,
+          color: enabled ? colors.blue : colors.muted,
+        ),
+      );
+    }
+    return TextButton.icon(
+      onPressed: onPressed,
+      style: TextButton.styleFrom(
+        foregroundColor: colors.blue,
+        disabledForegroundColor: colors.muted,
+        textStyle: FannyStyles.captionStrong,
+        padding: const EdgeInsets.symmetric(horizontal: 2),
+        minimumSize: const Size(40, 40),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.compact,
+      ),
+      icon: const Icon(Icons.chevron_left, size: 18),
+      label: const Text(
+        'Back to app',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
       ),
     );
   }

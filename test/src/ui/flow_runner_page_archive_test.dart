@@ -201,20 +201,22 @@ void main() {
       ),
     );
     await tester.tap(find.text('Open Fanny'));
-    // Sidebar is 360px, so the compact "App" label is used.
-    final backLabel = find.text('App');
+    // Sidebar is 360px (< 480), so the compact chevron-only back is used.
+    final back = find.byTooltip('Back to app');
     final checkout = find.widgetWithText(ListTile, _flow.name);
     await _pumpUntilFound(tester, checkout);
     expect(checkout, findsOneWidget);
     expect(tester.takeException(), isNull);
     expect(find.text('Fanny'), findsWidgets);
     expect(find.text('Record'), findsOneWidget);
+    expect(find.text('Back to app'), findsNothing);
+    expect(find.text('App'), findsNothing);
     final headerMore = tester.widget<PopupMenuButton<dynamic>>(
       _headerMoreButton,
     );
     expect(headerMore.enabled, isTrue);
     expect(
-      tester.getCenter(backLabel).dy,
+      tester.getCenter(back).dy,
       closeTo(tester.getCenter(_headerMoreButton).dy, 2),
     );
 
@@ -225,14 +227,10 @@ void main() {
     await tester.tapAt(const Offset(8, 8));
     await tester.pumpAndSettle();
 
-    final back = find.ancestor(
-      of: backLabel,
-      matching: find.byWidgetPredicate((widget) => widget is TextButton),
-    );
     await tester.tap(back);
     await tester.pumpAndSettle();
 
-    expect(backLabel, findsNothing);
+    expect(back, findsNothing);
     expect(find.text('Open Fanny'), findsOneWidget);
     expect(FlowRunArchive.forFlow(_flow.id), same(finished));
   });
@@ -255,11 +253,9 @@ void main() {
     await _pumpPage(tester);
     _expectNoTypeError(tester);
 
-    final back = find.ancestor(
-      of: find.text('App'),
-      matching: find.byWidgetPredicate((widget) => widget is TextButton),
-    );
-    expect(tester.widget<TextButton>(back).onPressed, isNull);
+    final back = find.widgetWithIcon(IconButton, Icons.chevron_left);
+    expect(tester.widget<IconButton>(back).onPressed, isNull);
+    expect(find.byTooltip('Back to app'), findsOneWidget);
     expect(
       tester.widget<PopupMenuButton<dynamic>>(_headerMoreButton).enabled,
       isFalse,
