@@ -30,7 +30,7 @@ abstract final class DemoStartSession {
   }
 }
 
-/// Compact floating card that offers a one-tap Finish job Follow demo.
+/// Compact floating card that offers a one-tap Run all Follow demo.
 ///
 /// Anchored to the bottom of the [MaterialApp] builder stack so it never
 /// steals hits outside its own bounds — login fields, Automations, and shell
@@ -191,9 +191,18 @@ class _DemoStartCardState extends State<_DemoStartCard> {
   }
 }
 
-/// Dismisses the starter and launches `finish_job` in Follow pace with the
-/// live HUD (ghost finger + step captions). The flow itself signs in, so the
-/// user never hunts for credentials or opens Automations.
+/// Demo flows that the Automations **Run all** button would start.
+List<FlowDefinition> demoRunAllFlows() {
+  return [
+    for (final flow in FlowCatalog.all)
+      if (!flow.hidden && !flow.excludeFromRunAll) flow,
+  ];
+}
+
+/// Dismisses the starter and launches the Run all batch in Follow pace with
+/// the live HUD (ghost finger + step captions). Flows that need a session
+/// sign in themselves, so the user never hunts for credentials or opens
+/// Automations.
 @visibleForTesting
 Future<void> launchWatchFannyWork() async {
   DemoStartSession.consume();
@@ -202,7 +211,7 @@ Future<void> launchWatchFannyWork() async {
   UiFlowConfig.showGhostFinger.value = true;
 
   try {
-    if (FlowCatalog.byId('finish_job') == null) {
+    if (FlowCatalog.all.isEmpty) {
       await FlowCatalogLoader.load();
     }
   } catch (error) {
@@ -210,15 +219,15 @@ Future<void> launchWatchFannyWork() async {
     return;
   }
 
-  final flow = FlowCatalog.byId('finish_job');
-  if (flow == null) {
-    debugPrint('Demo start: finish_job is not in the catalog');
+  final flows = demoRunAllFlows();
+  if (flows.isEmpty) {
+    debugPrint('Demo start: no Run all flows in the catalog');
     return;
   }
 
   // The banner lives in [MaterialApp.builder], above the Navigator Overlay.
   // Launch from the navigator's own Overlay so leaveRunnerShell / HUD share
-  // the same tree as Automations → Run.
+  // the same tree as Automations → Run all.
   final overlay = appNavigatorKey.currentState?.overlay;
   final launchContext = overlay?.context;
   if (overlay == null ||
@@ -230,7 +239,10 @@ Future<void> launchWatchFannyWork() async {
   }
 
   try {
-    await UiFlowLauncher.launch(context: launchContext, flow: flow);
+    await UiFlowLauncher.launchBatch(
+      context: launchContext,
+      flows: flows,
+    );
   } catch (error, stack) {
     debugPrint('Demo start: launch failed: $error\n$stack');
   }

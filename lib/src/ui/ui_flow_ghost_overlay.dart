@@ -5,29 +5,42 @@ import 'package:fanny/src/engine/ui_driver.dart';
 import 'package:fanny/src/engine/ui_flow_config.dart';
 import 'package:fanny/src/ui/fanny_palette.dart';
 
-/// Full-screen ignore layer: ghost finger, ripples, trail, and caption.
+/// Full-screen ignore layer: ghost finger, ripples, hold ring, and trail.
 ///
 /// Pure Flutter painting — no [debugLayer] — so it works in
-/// `flutter build web --release`.
+/// `flutter build web --release`. Live step captions render inside
+/// [UiFlowHud], not here.
 class UiFlowGhostOverlay extends StatefulWidget {
   const UiFlowGhostOverlay({
     super.key,
     required this.cue,
-    required this.caption,
     required this.dismissing,
+    @Deprecated(
+      'Captions render inside UiFlowHud; this parameter is ignored.',
+    )
+    this.caption,
+    @Deprecated(
+      'Caption clearance is unused; the HUD owns the live caption.',
+    )
     this.bottomInset = 88,
   });
 
   /// Active cue; null hides the finger until the next one arrives.
   final ValueNotifier<UiGhostCue?> cue;
 
-  /// Live plain-language caption (`Step 4/12 · …`), or null to hide.
-  final ValueNotifier<String?> caption;
+  /// Ignored. Kept for call-site compatibility; captions live in [UiFlowHud].
+  @Deprecated(
+    'Captions render inside UiFlowHud; this parameter is ignored.',
+  )
+  final ValueNotifier<String?>? caption;
 
   /// When true, fades the layer out so the entry can be removed.
   final ValueNotifier<bool> dismissing;
 
-  /// Extra bottom padding so the caption clears a bottom-docked HUD.
+  /// Ignored. Kept for call-site compatibility.
+  @Deprecated(
+    'Caption clearance is unused; the HUD owns the live caption.',
+  )
   final double bottomInset;
 
   @override
@@ -298,64 +311,7 @@ class _UiFlowGhostOverlayState extends State<UiFlowGhostOverlay>
                   ink: colors.paper,
                 ),
               ),
-            Positioned(
-              left: 16,
-              right: 16,
-              bottom: widget.bottomInset,
-              child: SafeArea(
-                top: false,
-                child: ValueListenableBuilder<String?>(
-                  valueListenable: widget.caption,
-                  builder: (context, text, _) {
-                    if (text == null || text.isEmpty) {
-                      return const SizedBox.shrink();
-                    }
-                    return _StepCaptionPill(text: text);
-                  },
-                ),
-              ),
-            ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _StepCaptionPill extends StatelessWidget {
-  const _StepCaptionPill({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = FannyPalette.of(context);
-    return Align(
-      alignment: Alignment.bottomCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 360),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: colors.overlaySurface.withValues(alpha: 0.88),
-            borderRadius: BorderRadius.circular(FannyPalette.radiusCompact),
-            border: Border.all(
-              color: colors.overlayForeground.withValues(alpha: 0.12),
-            ),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            child: Text(
-              text,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: FannyStyles.captionStrong.copyWith(
-                color: colors.overlayForeground,
-                height: 1.25,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-          ),
         ),
       ),
     );
@@ -452,7 +408,13 @@ class _GhostFingerPainter extends CustomPainter {
   bool? hitTest(Offset position) => false;
 }
 
-/// Resolves a caption bottom inset that clears a bottom-docked HUD.
+/// Formerly cleared a floating caption above a bottom-docked HUD.
+///
+/// Captions now live inside [UiFlowHud]; callers may keep using this helper
+/// but the ghost overlay no longer positions text from the result.
+@Deprecated(
+  'Captions render inside UiFlowHud; bottom inset is unused.',
+)
 double ghostCaptionBottomInset({
   required Size stage,
   required EdgeInsets padding,

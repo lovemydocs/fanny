@@ -33,7 +33,10 @@ void main() {
     DemoStartSession.consume();
   });
 
-  Future<void> pumpApp(WidgetTester tester, {Size size = const Size(390, 844)}) async {
+  Future<void> pumpApp(
+    WidgetTester tester, {
+    Size size = const Size(390, 844),
+  }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -51,6 +54,10 @@ void main() {
     expect(find.byKey(DemoStartBanner.dismissKey), findsOneWidget);
     expect(find.text('Watch Fanny work'), findsWidgets);
     expect(find.text('Not now'), findsOneWidget);
+    expect(
+      find.textContaining('Runs the demo flows live on this app'),
+      findsOneWidget,
+    );
 
     // Login controls stay reachable beside the floating card.
     expect(find.byKey(const ValueKey('emailField')), findsOneWidget);
@@ -79,33 +86,42 @@ void main() {
   });
 
   testWidgets(
-    'Watch Fanny work dismisses the card and launches Finish job in Follow',
+    'Watch Fanny work dismisses the card and launches Run all in Follow',
     (tester) async {
-      // Swap finish_job for a no-op UI flow so the launcher hand-off is
-      // real (HUD + Follow) without driving the full board under Follow's
-      // filmstrip, which never completes on a fake clock.
+      // Swap every Run all flow for a no-op UI flow so the launcher hand-off
+      // is real (HUD + Follow + batch) without driving the full suite under
+      // Follow's filmstrip, which never completes on a fake clock.
       final catalog = List<FlowDefinition>.of(FlowCatalog.all);
-      expect(FlowCatalog.byId('finish_job'), isNotNull);
+      final runAllIds = [
+        for (final flow in catalog)
+          if (!flow.hidden && !flow.excludeFromRunAll) flow.id,
+      ];
+      expect(runAllIds, isNotEmpty);
+      expect(runAllIds.length, greaterThan(1));
+
       FlowCatalog.replace([
         for (final flow in catalog)
-          if (flow.id == 'finish_job')
-            const FlowDefinition(
-              id: 'finish_job',
-              name: 'Finish job',
+          if (!flow.hidden && !flow.excludeFromRunAll)
+            FlowDefinition(
+              id: flow.id,
+              name: flow.name,
               layer: FlowLayer.ui,
-              steps: [],
+              domain: flow.domain,
+              steps: const [],
             )
           else
             flow,
       ]);
       addTearDown(() => FlowCatalog.replace(catalog));
 
+      expect(demoRunAllFlows().map((f) => f.id), runAllIds);
+
       await pumpApp(tester);
 
       await tester.tap(find.byKey(DemoStartBanner.watchKey));
-      // One frame: consume() + launch sets isActive synchronously before its
-      // first await. Do not advance durations yet or the no-op finishes and
-      // clears the launcher before we can assert.
+      // One frame: consume() + launchBatch sets isActive synchronously
+      // before its first await. Do not advance durations yet or the no-op
+      // batch finishes and clears the launcher before we can assert.
       await tester.pump();
 
       expect(DemoStartSession.isAvailable, isFalse);
@@ -115,24 +131,25 @@ void main() {
       expect(
         UiFlowLauncher.isActive,
         isTrue,
-        reason: 'Finish job should start via UiFlowLauncher without '
-            'opening Automations or signing in manually',
+        reason: 'Run all should start via UiFlowLauncher.launchBatch '
+            'without opening Automations or signing in manually',
       );
 
       // Finish under Fast so Follow filmstrip / idle waits do not linger.
       UiFlowConfig.pace.value = UiFlowPace.fast;
-      var sawFinishJobHud = false;
-      for (var i = 0; i < 30; i++) {
+      var sawBatchBadge = false;
+      for (var i = 0; i < 60; i++) {
         await tester.pump(const Duration(milliseconds: 50));
-        if (find.text('Finish job').evaluate().isNotEmpty) {
-          sawFinishJobHud = true;
+        if (find.textContaining('/${runAllIds.length}').evaluate().isNotEmpty) {
+          sawBatchBadge = true;
         }
         if (!UiFlowLauncher.isActive) break;
       }
       expect(
-        sawFinishJobHud || FlowRunArchive.forFlow('finish_job') != null,
+        sawBatchBadge ||
+            runAllIds.any((id) => FlowRunArchive.forFlow(id) != null),
         isTrue,
-        reason: 'the live HUD run is Finish job',
+        reason: 'the live HUD run is the Run all batch',
       );
 
       if (UiFlowLauncher.isActive) {

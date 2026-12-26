@@ -31,6 +31,9 @@ class UiFlowHud extends StatefulWidget {
     this.batchIssues = const [],
   });
 
+  /// Finder key for the collapsed Follow-pace live step caption.
+  static const liveCaptionKey = ValueKey<String>('uiFlowHudLiveCaption');
+
   final FlowRunnerCubit cubit;
   final FlowDefinition flow;
   final VoidCallback onStop;
@@ -58,8 +61,8 @@ class _UiFlowHudState extends State<UiFlowHud> {
   /// Vertical clamp must not use the expanded panel height: that pinned the
   /// top of the steps list to the safe top and blocked the bar from moving
   /// higher. [ConstrainedBox] + [_maxHudHeight] shrink the panel instead.
-  /// Includes the 2px step progress strip under the bar.
-  static const _barClampHeight = 74.0;
+  /// Includes the 2px step progress strip and the optional live caption row.
+  static const _barClampHeight = 118.0;
 
   final _chipKey = GlobalKey();
   late Offset? _topLeft = widget.initialOrigin;
@@ -439,99 +442,139 @@ class _HudChipState extends State<_HudChip> {
     const radius = FannyPalette.radius;
     final border = Border.all(color: fg.withValues(alpha: 0.18));
 
-    return SizedBox(
-      width: width,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (_expanded) ...[
-            if (hasBatchIssues) ...[
-              _BatchIssuesPanel(
-                issues: widget.batchIssues,
-                maxHeight: _issuesMaxHeight,
-                width: width,
-              ),
-              const SizedBox(height: 6),
-            ],
-            _StepsPanel(
-              flow: displayFlow,
-              state: state,
-              maxHeight: widget.panelMaxHeight,
+    return ValueListenableBuilder<UiFlowPace>(
+      valueListenable: UiFlowConfig.pace,
+      builder: (context, _, __) {
+        return ValueListenableBuilder<bool>(
+          valueListenable: UiFlowConfig.showGhostFinger,
+          builder: (context, _, __) {
+            final liveCaption = _liveStepCaption(state, displayFlow);
+            return SizedBox(
               width: width,
-              surfaceAlpha: widget.surfaceAlpha,
-              onRerunFrom: isRunning
-                  ? null
-                  : (index) => widget.cubit.rerunFrom(index),
-            ),
-            const SizedBox(height: 6),
-          ],
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: surface,
-              borderRadius: BorderRadius.circular(radius),
-              border: border,
-              boxShadow: [
-                BoxShadow(
-                  color: colors.ink.withValues(alpha: 0.16),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(radius),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _HudBar(
-                    flowName: displayFlow.name,
-                    foreground: fg,
-                    expanded: _expanded,
-                    onToggle: _toggleExpanded,
-                    onDragDelta: widget.onDragDelta,
-                    state: state,
-                    isRunning: isRunning,
-                    isFinished: isFinished,
-                    isError: state is FlowRunnerStateError,
-                    stopSignal: widget.stopSignal,
-                    statusIcon: statusIcon,
-                    batchBadge: batchBadge,
-                    batchTally: batchTally,
-                    hasBatchIssues: hasBatchIssues,
-                    detailLine: _detailLine,
-                    stepProgress: stepProgress,
-                    onStop: widget.onStop,
-                    onClose: widget.onClose,
-                    onOpenFannyFlow: widget.onOpenFannyFlow,
-                    onRerun: widget.onRerun == null || _rerunning
-                        ? null
-                        : _handleRerun,
-                    onPause: () => widget.cubit.pauseUi(),
-                    onResume: () => widget.cubit.resumeUi(),
-                    onRetryStep: () => widget.cubit.retryFailedStep(),
-                    onContinue: () => widget.cubit.continueAfterFailure(),
-                    canCopyFailure:
-                        FlowFailureReport.forRun(displayFlow, state) != null,
-                    onCopyFailure: () {
-                      final report =
-                          FlowFailureReport.forRun(displayFlow, state);
-                      if (report == null) return;
-                      copyStepClipboard(
-                        context,
-                        report,
-                        'Failure report copied',
-                      );
-                    },
+                  if (_expanded) ...[
+                    if (hasBatchIssues) ...[
+                      _BatchIssuesPanel(
+                        issues: widget.batchIssues,
+                        maxHeight: _issuesMaxHeight,
+                        width: width,
+                      ),
+                      const SizedBox(height: 6),
+                    ],
+                    _StepsPanel(
+                      flow: displayFlow,
+                      state: state,
+                      maxHeight: widget.panelMaxHeight,
+                      width: width,
+                      surfaceAlpha: widget.surfaceAlpha,
+                      onRerunFrom: isRunning
+                          ? null
+                          : (index) => widget.cubit.rerunFrom(index),
+                    ),
+                    const SizedBox(height: 6),
+                  ],
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: surface,
+                      borderRadius: BorderRadius.circular(radius),
+                      border: border,
+                      boxShadow: [
+                        BoxShadow(
+                          color: colors.ink.withValues(alpha: 0.16),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(radius),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _HudBar(
+                            flowName: displayFlow.name,
+                            foreground: fg,
+                            expanded: _expanded,
+                            onToggle: _toggleExpanded,
+                            onDragDelta: widget.onDragDelta,
+                            state: state,
+                            isRunning: isRunning,
+                            isFinished: isFinished,
+                            isError: state is FlowRunnerStateError,
+                            stopSignal: widget.stopSignal,
+                            statusIcon: statusIcon,
+                            batchBadge: batchBadge,
+                            batchTally: batchTally,
+                            hasBatchIssues: hasBatchIssues,
+                            detailLine: _detailLine,
+                            stepProgress: stepProgress,
+                            onStop: widget.onStop,
+                            onClose: widget.onClose,
+                            onOpenFannyFlow: widget.onOpenFannyFlow,
+                            onRerun: widget.onRerun == null || _rerunning
+                                ? null
+                                : _handleRerun,
+                            onPause: () => widget.cubit.pauseUi(),
+                            onResume: () => widget.cubit.resumeUi(),
+                            onRetryStep: () =>
+                                widget.cubit.retryFailedStep(),
+                            onContinue: () =>
+                                widget.cubit.continueAfterFailure(),
+                            canCopyFailure: FlowFailureReport.forRun(
+                                  displayFlow,
+                                  state,
+                                ) !=
+                                null,
+                            onCopyFailure: () {
+                              final report = FlowFailureReport.forRun(
+                                displayFlow,
+                                state,
+                              );
+                              if (report == null) return;
+                              copyStepClipboard(
+                                context,
+                                report,
+                                'Failure report copied',
+                              );
+                            },
+                          ),
+                          if (liveCaption != null)
+                            _HudLiveCaption(
+                              text: liveCaption,
+                              foreground: fg,
+                            ),
+                          if (stepProgress != null)
+                            _HudProgressBar(value: stepProgress),
+                        ],
+                      ),
+                    ),
                   ),
-                  if (stepProgress != null)
-                    _HudProgressBar(value: stepProgress),
                 ],
               ),
-            ),
-          ),
-        ],
-      ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  /// Follow-pace caption for the collapsed chip; null when expanded / Fast.
+  String? _liveStepCaption(
+    FlowRunnerState state,
+    FlowDefinition flow,
+  ) {
+    if (_expanded) return null;
+    if (!UiFlowConfig.ghostFingerActive) return null;
+    if (state is! FlowRunnerStateRunning) return null;
+    final index = state.currentStepIndex;
+    if (index < 0 || index >= flow.steps.length) return null;
+    return StepPresentation.liveCaption(
+      step: flow.steps[index],
+      stepIndex: index,
+      stepTotal: flow.steps.length,
     );
   }
 
@@ -1482,6 +1525,48 @@ class _HudProgressBar extends StatelessWidget {
             child: ColoredBox(color: colors.highlight),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Compact Follow-pace step line inside the collapsed HUD card.
+class _HudLiveCaption extends StatelessWidget {
+  const _HudLiveCaption({
+    required this.text,
+    required this.foreground,
+  });
+
+  final String text;
+  final Color foreground;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      key: UiFlowHud.liveCaptionKey,
+      decoration: BoxDecoration(
+        border: Border(
+          top: BorderSide(
+            color: foreground.withValues(alpha: 0.12),
+          ),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 7),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: Text(
+            text,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: FannyStyles.captionStrong.copyWith(
+              color: foreground.withValues(alpha: 0.88),
+              height: 1.25,
+              decoration: TextDecoration.none,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ),
       ),
     );
   }

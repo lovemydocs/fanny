@@ -17,7 +17,6 @@ import 'package:fanny/src/ui/human_prompt.dart';
 import 'package:fanny/src/ui/ui_batch_issue.dart';
 import 'package:fanny/src/ui/flow_record_archive.dart';
 import 'package:fanny/src/ui/flow_run_archive.dart';
-import 'package:fanny/src/ui/step_presentation.dart';
 import 'package:fanny/src/ui/ui_flow_ghost_overlay.dart';
 import 'package:fanny/src/ui/ui_flow_handoff.dart';
 import 'package:fanny/src/ui/ui_flow_hud.dart';
@@ -33,10 +32,9 @@ class UiFlowLauncher {
   static ValueNotifier<bool>? _highlightDismissing;
   static ValueNotifier<bool>? _ghostDismissing;
   static ValueNotifier<UiGhostCue?>? _ghostCue;
-  static ValueNotifier<String?>? _ghostCaption;
   static int _highlightGeneration = 0;
   static int _ghostGeneration = 0;
-  static VoidCallback? _ghostCubitListener;
+  static VoidCallback? _ghostConfigListener;
   static FlowRunnerCubit? _cubit;
   static OverlayState? _overlay;
   static FlowRecorder? _recorder;
@@ -352,9 +350,9 @@ class UiFlowLauncher {
       UiDriver.isStopRequested = null;
       UiDriver.waitProgress.value = null;
       HumanPrompt.contextResolver = null;
+      _detachGhostConfigWatch();
       _removeHighlight();
       _removeGhost();
-      _detachGhostCaption();
     }
 
     // leaveRunnerShell pops Fanny, so the page context is gone. The root
@@ -556,58 +554,33 @@ class UiFlowLauncher {
     };
     UiDriver.onHighlightDone = _dismissHighlight;
     UiDriver.onGhostCue = (cue) async {
-      await _showGhostCue(overlay, cubit, cue);
+      await _showGhostCue(overlay, cue);
     };
     UiDriver.onGhostCueDone = _dismissGhost;
-    _attachGhostCaption(cubit);
+    _attachGhostConfigWatch();
   }
 
-  static void _attachGhostCaption(FlowRunnerCubit cubit) {
-    _detachGhostCaption();
-    _ghostCaption ??= ValueNotifier<String?>(null);
-    void sync() => _syncGhostCaption(cubit);
-    _ghostCubitListener = sync;
-    cubit.addListener(sync);
+  /// Clears a lingering finger when Follow / ghost finger turn off.
+  static void _attachGhostConfigWatch() {
+    _detachGhostConfigWatch();
+    void sync() {
+      if (!UiFlowConfig.ghostFingerActive) {
+        _ghostCue?.value = null;
+      }
+    }
+
+    _ghostConfigListener = sync;
     UiFlowConfig.pace.addListener(sync);
     UiFlowConfig.showGhostFinger.addListener(sync);
-    sync();
   }
 
-  static void _detachGhostCaption() {
-    final listener = _ghostCubitListener;
-    final cubit = _cubit;
+  static void _detachGhostConfigWatch() {
+    final listener = _ghostConfigListener;
     if (listener != null) {
-      cubit?.removeListener(listener);
       UiFlowConfig.pace.removeListener(listener);
       UiFlowConfig.showGhostFinger.removeListener(listener);
     }
-    _ghostCubitListener = null;
-  }
-
-  static void _syncGhostCaption(FlowRunnerCubit cubit) {
-    final caption = _ghostCaption;
-    if (caption == null) return;
-    if (!UiFlowConfig.ghostFingerActive) {
-      caption.value = null;
-      _ghostCue?.value = null;
-      return;
-    }
-    final state = cubit.state;
-    if (state is! FlowRunnerStateRunning) {
-      caption.value = null;
-      return;
-    }
-    final flow = state.flow;
-    if (state.currentStepIndex < 0 ||
-        state.currentStepIndex >= flow.steps.length) {
-      caption.value = null;
-      return;
-    }
-    caption.value = StepPresentation.liveCaption(
-      step: flow.steps[state.currentStepIndex],
-      stepIndex: state.currentStepIndex,
-      stepTotal: flow.steps.length,
-    );
+    _ghostConfigListener = null;
   }
 
   static Future<void> _showHighlight(
@@ -668,7 +641,6 @@ class UiFlowLauncher {
 
   static Future<void> _showGhostCue(
     OverlayState overlay,
-    FlowRunnerCubit cubit,
     UiGhostCue cue,
   ) async {
     if (!UiFlowConfig.ghostFingerActive) return;
@@ -677,20 +649,12 @@ class UiFlowLauncher {
     final media = hostStyle.media;
     final theme = hostStyle.theme;
     final textDirection = hostStyle.textDirection;
-    final stage = media.size;
-    final bottomInset = ghostCaptionBottomInset(
-      stage: stage,
-      padding: media.padding,
-      hudOrigin: hudOrigin,
-    );
 
     await _runOnFrame(() {
       final cueNotifier = _ghostCue ??= ValueNotifier<UiGhostCue?>(null);
-      final captionNotifier = _ghostCaption ??= ValueNotifier<String?>(null);
       final dismissing = _ghostDismissing ??= ValueNotifier<bool>(false);
       dismissing.value = false;
       cueNotifier.value = cue;
-      _syncGhostCaption(cubit);
 
       if (_ghostEntry != null) return;
 
@@ -701,9 +665,7 @@ class UiFlowLauncher {
           textDirection: textDirection,
           child: UiFlowGhostOverlay(
             cue: cueNotifier,
-            caption: captionNotifier,
             dismissing: dismissing,
-            bottomInset: bottomInset,
           ),
         ),
       );
@@ -773,15 +735,10 @@ class UiFlowLauncher {
     final entry = _ghostEntry;
     final dismissing = _ghostDismissing;
     final cue = _ghostCue;
-    final caption = _ghostCaption;
     _ghostEntry = null;
     _ghostDismissing = null;
     _ghostCue = null;
-    _ghostCaption = null;
-    if (entry == null &&
-        dismissing == null &&
-        cue == null &&
-        caption == null) {
+    if (entry == null && dismissing == null && cue == null) {
       return;
     }
 
@@ -789,7 +746,6 @@ class UiFlowLauncher {
       if (entry != null && entry.mounted) entry.remove();
       dismissing?.dispose();
       cue?.dispose();
-      caption?.dispose();
     }
 
     final phase = SchedulerBinding.instance.schedulerPhase;
@@ -1113,7 +1069,7 @@ class UiFlowLauncher {
     UiDriver.resume();
     UiFlowConfig.resetPace();
     UiFlowConfig.resetGhostFinger();
-    _detachGhostCaption();
+    _detachGhostConfigWatch();
     _removeHighlight();
     _removeGhost();
     _disposeRecording();
