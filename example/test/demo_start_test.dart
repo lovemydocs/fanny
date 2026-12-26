@@ -20,6 +20,9 @@ void main() {
     DemoLaunchFeedback.reset();
     AppState.reset();
     AppState.darkMode.value = true;
+    // Avoid loadHostCatalog's 400ms simulated delay scheduling a FakeTimer
+    // when FlowRunnerPage reopens at the end of a batch under test.
+    AppState.labHostCatalog.value = false;
     UiFlowConfig.pace.value = UiFlowPace.follow;
     UiFlowConfig.showGhostFinger.value = true;
     UiFlowConfig.captureFailureScreenshots = false;
@@ -34,6 +37,7 @@ void main() {
     }
     DemoStartSession.consume();
     DemoLaunchFeedback.reset();
+    AppState.labHostCatalog.value = true;
   });
 
   Future<void> pumpApp(
@@ -161,7 +165,7 @@ void main() {
       if (UiFlowLauncher.isActive) {
         UiFlowLauncher.dispose();
       }
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 500));
     },
   );
 
@@ -238,6 +242,7 @@ void main() {
       if (UiFlowLauncher.isActive) {
         UiFlowLauncher.dispose();
       }
+      await tester.pump(const Duration(milliseconds: 500));
       expect(runAllIds, isNotEmpty);
     },
   );

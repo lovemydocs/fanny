@@ -21,6 +21,9 @@ void main() {
     AppState.reset();
     resetLabFaultSwitches();
     AppState.darkMode.value = true;
+    // Avoid loadHostCatalog's 400ms simulated delay scheduling a FakeTimer
+    // when FlowRunnerPage reopens at the end of a flow under test.
+    AppState.labHostCatalog.value = false;
     UiFlowConfig.pace.value = UiFlowPace.follow;
     UiFlowConfig.showGhostFinger.value = true;
     UiFlowConfig.captureFailureScreenshots = false;
@@ -35,6 +38,7 @@ void main() {
     }
     resetLabFaultSwitches();
     DemoLaunchFeedback.reset();
+    AppState.labHostCatalog.value = true;
   });
 
   Future<void> pumpApp(
