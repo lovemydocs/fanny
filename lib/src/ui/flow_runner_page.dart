@@ -827,7 +827,9 @@ class _FlowRunnerPageState extends State<FlowRunnerPage> {
                         ),
                       Flexible(
                         child: Padding(
-                          padding: EdgeInsets.only(left: hasHost ? 2 : 8),
+                          // Keep a clear gap between "Back to app" and the
+                          // brand on narrow phones (~390px).
+                          padding: EdgeInsets.only(left: hasHost ? 12 : 8),
                           child: Text(
                             'Fanny',
                             maxLines: 1,
