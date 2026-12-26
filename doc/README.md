@@ -8,6 +8,7 @@ install it, and a first flow in five steps. Everything else lives here.
 | Page | What it covers |
 | --- | --- |
 | [Quick start](quickstart.md) | The five integration steps in full, what to wire next, and a fuller flow than the smoke test |
+| [Field desk demo](field-desk-demo.md) | Ghost finger / live captions, **Watch Fanny work**, and **Break the app** |
 | [Skills](skills.md) | Installing the four bundled skills, and what to ask each one for |
 | [Write a flow with an AI model](ai-flow-prompt.md) | The prompt to paste into any chat, how to fill its blanks with `fanny_context`, and what to check before you save |
 | [Worked examples](ai-flow-examples.md) | Four journeys end to end, including a step that misses and gets fixed |

@@ -262,9 +262,11 @@ not the whole app — with that screen in front of you, open Fanny and tap
 
 Restart the app — a new asset file is picked up by a build, not by hot
 reload — then open the runner, pick the flow and press **Run**. Switch the
-pace to **Follow** to watch each step highlight before it fires. When a step
-fails, the HUD names the finder that missed, lists the candidates it did see,
-and shows the screen outline at that moment.
+pace to **Follow** to watch each step highlight before it fires — with the
+[ghost finger and live step captions](https://github.com/lovemydocs/fanny/blob/main/doc/field-desk-demo.md#ghost-finger-and-live-hud-captions)
+on by default (`UiFlowConfig.showGhostFinger`). When a step fails, the HUD
+names the finder that missed, lists the candidates it did see, and shows the
+screen outline at that moment.
 
 Point your HTTP client at `FlowTraffic.capture` — a `BaseClient` that forwards
 and records, 40 lines in [the example](https://github.com/lovemydocs/fanny/blob/main/example/lib/data/recording_client.dart)
@@ -515,6 +517,7 @@ a real browser. What neither route gives you is platform channels: see
 | Page | What it covers |
 | --- | --- |
 | [Quick start](https://github.com/lovemydocs/fanny/blob/main/doc/quickstart.md) | The five steps in full, what to wire next, a fuller flow |
+| [Field desk demo](https://github.com/lovemydocs/fanny/blob/main/doc/field-desk-demo.md) | Ghost finger / HUD captions, **Watch Fanny work**, and **Break the app** |
 | [Skills](https://github.com/lovemydocs/fanny/blob/main/doc/skills.md) | The four bundled skills and how to install them |
 | [Write a flow with an AI model](https://github.com/lovemydocs/fanny/blob/main/doc/ai-flow-prompt.md) | The prompt, filling its blanks, what to check before you save |
 | [Worked examples](https://github.com/lovemydocs/fanny/blob/main/doc/ai-flow-examples.md) | Four journeys end to end |
@@ -569,12 +572,18 @@ finders by `icon` / `label` / `below`, and `$today+2d` / `$timestamp`.
 Settings has an **automation lab** (broken layout, flaky sync, offline, host
 catalog) so the failure paths are reproducible on demand.
 
+The live demo also offers two one-tap entry points:
+[**Watch Fanny work**](https://github.com/lovemydocs/fanny/blob/main/doc/field-desk-demo.md#watch-fanny-work)
+(Run all in Follow) and
+[**Break the app**](https://github.com/lovemydocs/fanny/blob/main/doc/field-desk-demo.md#break-the-app)
+(the failure lab, without digging into Settings).
+
 ```bash
 cd example && flutter run -d chrome
 ```
 
 Or watch it without cloning: the [live demo](https://lovemydocs.github.io/fanny/)
-runs **Finish job** in Follow pace — sign-in, drag, scroll, `$vars`, a dialog.
+opens Field desk with Follow pace, the ghost finger, and those quick starts.
 
 ## Versioning and support
 

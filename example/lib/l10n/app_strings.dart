@@ -23,6 +23,8 @@ abstract final class AppStrings {
     'action.runAutomations': 'Run automations',
     'action.runAutomationsShort': 'Automations',
     'action.launchDemo': 'Launch demo · Finish job',
+    'action.breakApp': 'Break the app',
+    'action.breakAppShort': 'Break',
     'hint.automations':
         'Starts the flow runner — try Finish job, then a deliberate failure.',
     'demo.watchTitle': 'Watch Fanny work',
@@ -31,6 +33,22 @@ abstract final class AppStrings {
         'drags, and captions, no setup.',
     'demo.watchAction': 'Watch Fanny work',
     'demo.notNow': 'Not now',
+    'break.title': 'Break the app',
+    'break.subtitle':
+        'Pick a real failure mode. Fanny runs it in Follow pace '
+        'so you can watch the diagnosis.',
+    'break.brokenLayout': 'Broken layout',
+    'break.brokenLayoutHint':
+        'Overflow the Settings screen and catch it with a layout audit.',
+    'break.flakySync': 'Flaky sync',
+    'break.flakySyncHint':
+        'Fail sync twice, then recover — retry reports the step as flaky.',
+    'break.offline': 'Offline',
+    'break.offlineHint':
+        'Fail job detail on purpose, then clear offline and retry.',
+    'break.reset': 'Reset lab switches',
+    'break.footer':
+        'Same switches as Settings → Automation lab. Reset clears them.',
     'login.fannyLine':
         'Fanny drives this app end to end: taps, drags, dialogs, HTTP and audits.',
     'login.signInHint': 'Or sign in to explore the board yourself.',
@@ -132,6 +150,8 @@ abstract final class AppStrings {
     'action.runAutomations': 'Ejecutar automatizaciones',
     'action.runAutomationsShort': 'Automatizar',
     'action.launchDemo': 'Lanzar demo · Finish job',
+    'action.breakApp': 'Rompe la app',
+    'action.breakAppShort': 'Romper',
     'hint.automations':
         'Abre el runner — prueba Finish job y luego un fallo a propósito.',
     'demo.watchTitle': 'Mira a Fanny trabajar',
@@ -140,6 +160,23 @@ abstract final class AppStrings {
         'arrastres y subtítulos reales, sin configuración.',
     'demo.watchAction': 'Mira a Fanny trabajar',
     'demo.notNow': 'Ahora no',
+    'break.title': 'Rompe la app',
+    'break.subtitle':
+        'Elige un fallo real. Fanny lo ejecuta en ritmo Follow '
+        'para que veas el diagnóstico.',
+    'break.brokenLayout': 'Layout roto',
+    'break.brokenLayoutHint':
+        'Desborda Ajustes y lo captura con una auditoría de layout.',
+    'break.flakySync': 'Sync inestable',
+    'break.flakySyncHint':
+        'Falla el sync dos veces y se recupera — retry lo marca flaky.',
+    'break.offline': 'Sin conexión',
+    'break.offlineHint':
+        'Falla el detalle a propósito, quita offline y reintenta.',
+    'break.reset': 'Restaurar laboratorio',
+    'break.footer':
+        'Los mismos interruptores que Ajustes → Laboratorio. '
+        'Restaurar los apaga.',
     'login.fannyLine':
         'Fanny conduce esta app de punta a punta: toques, arrastres, diálogos, HTTP y auditorías.',
     'login.signInHint': 'O entra para explorar el tablero tú mismo.',

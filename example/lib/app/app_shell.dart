@@ -4,6 +4,7 @@ import '../data/job.dart';
 import '../design/design.dart';
 import '../features/board/board_page.dart';
 import '../features/dashboard/dashboard_page.dart';
+import '../features/demo/break_the_app.dart';
 import '../features/inbox/inbox_page.dart';
 import '../features/schedule/schedule_page.dart';
 import '../features/settings/settings_page.dart';
@@ -111,6 +112,10 @@ class AppShell extends StatelessWidget {
         ],
       ),
       actions: [
+        Padding(
+          padding: const EdgeInsets.only(right: 4),
+          child: BreakTheAppButton(compactLabel: !wide),
+        ),
         Padding(
           padding: const EdgeInsets.only(right: 8),
           child: AppButton(
