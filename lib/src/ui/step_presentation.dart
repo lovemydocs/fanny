@@ -162,6 +162,21 @@ class StepPresentation {
     final seconds = duration.inMilliseconds / 1000;
     return '${seconds.toStringAsFixed(1)} s';
   }
+
+  /// Plain-language caption for the live Follow overlay.
+  ///
+  /// Uses the step's human [FlowStep.name] when present, otherwise the
+  /// raw action id. [stepIndex] is zero-based.
+  static String liveCaption({
+    required FlowStep step,
+    required int stepIndex,
+    required int stepTotal,
+  }) {
+    final label = step.name.trim().isEmpty ? step.action : step.name.trim();
+    final current = stepIndex + 1;
+    final total = stepTotal < 1 ? 1 : stepTotal;
+    return 'Step $current/$total · $label';
+  }
 }
 
 class StepStatusIcon extends StatelessWidget {

@@ -99,6 +99,19 @@ class UiFlowConfig {
   /// Opacity of the live HUD surface (0–1). Hosts set this via [configure].
   static double hudOpacity = 0.62;
 
+  /// Ghost finger + live step captions during [UiFlowPace.follow].
+  ///
+  /// Defaults to true. Fast pace always skips the overlay regardless of
+  /// this flag, so CI / gate runs stay overhead-free. The live HUD can
+  /// flip this mid-run; [configure] sets the value restored by
+  /// [resetGhostFinger].
+  static final ValueNotifier<bool> showGhostFinger = ValueNotifier(true);
+
+  static bool _defaultShowGhostFinger = true;
+
+  /// True when Follow pace should paint the ghost finger and captions.
+  static bool get ghostFingerActive => !isFast && showGhostFinger.value;
+
   /// Leaves Fanny flow (and Developer when needed) before the HUD appears.
   /// Portal should use Routemaster; the app can use [Navigator.pop].
   static Future<void> Function(BuildContext context)? leaveRunnerShell;
@@ -122,6 +135,7 @@ class UiFlowConfig {
     Duration? waitTimeout,
     bool? retryTapIfNoChange,
     double? hudOpacity,
+    bool? showGhostFinger,
     Future<void> Function(BuildContext context)? leaveRunnerShell,
     Future<void> Function()? resetToHome,
     void Function(BuildContext context)? reopenFannyFlow,
@@ -140,6 +154,10 @@ class UiFlowConfig {
     if (hudOpacity != null) {
       UiFlowConfig.hudOpacity = hudOpacity.clamp(0.0, 1.0);
     }
+    if (showGhostFinger != null) {
+      _defaultShowGhostFinger = showGhostFinger;
+      UiFlowConfig.showGhostFinger.value = showGhostFinger;
+    }
     if (leaveRunnerShell != null) {
       UiFlowConfig.leaveRunnerShell = leaveRunnerShell;
     }
@@ -157,6 +175,11 @@ class UiFlowConfig {
   /// Restores the pace last passed to [configure] (or Fast by default).
   static void resetPace() {
     pace.value = _defaultPace;
+  }
+
+  /// Restores [showGhostFinger] last passed to [configure] (or true).
+  static void resetGhostFinger() {
+    showGhostFinger.value = _defaultShowGhostFinger;
   }
 }
 

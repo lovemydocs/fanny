@@ -17,6 +17,8 @@ import 'package:fanny/src/ui/human_prompt.dart';
 import 'package:fanny/src/ui/ui_batch_issue.dart';
 import 'package:fanny/src/ui/flow_record_archive.dart';
 import 'package:fanny/src/ui/flow_run_archive.dart';
+import 'package:fanny/src/ui/step_presentation.dart';
+import 'package:fanny/src/ui/ui_flow_ghost_overlay.dart';
 import 'package:fanny/src/ui/ui_flow_handoff.dart';
 import 'package:fanny/src/ui/ui_flow_hud.dart';
 
@@ -26,9 +28,15 @@ class UiFlowLauncher {
 
   static OverlayEntry? _hudEntry;
   static OverlayEntry? _highlightEntry;
+  static OverlayEntry? _ghostEntry;
   static OverlayEntry? _recordEntry;
   static ValueNotifier<bool>? _highlightDismissing;
+  static ValueNotifier<bool>? _ghostDismissing;
+  static ValueNotifier<UiGhostCue?>? _ghostCue;
+  static ValueNotifier<String?>? _ghostCaption;
   static int _highlightGeneration = 0;
+  static int _ghostGeneration = 0;
+  static VoidCallback? _ghostCubitListener;
   static FlowRunnerCubit? _cubit;
   static OverlayState? _overlay;
   static FlowRecorder? _recorder;
@@ -104,6 +112,7 @@ class UiFlowLauncher {
   static void suspendOverlays() {
     if (!_isActive) return;
     _removeHighlight();
+    _removeGhost();
     final entry = _hudEntry;
     _hudEntry = null;
     // Re-snapshot host style on restore (locale / media may have changed).
@@ -185,11 +194,7 @@ class UiFlowLauncher {
     _cubit = cubit;
     final watch = Stopwatch();
 
-    UiDriver.isStopRequested = () => cubit.isStopRequested;
-    UiDriver.onHighlight = (rectGetter) async {
-      await _showHighlight(overlay, rectGetter);
-    };
-    UiDriver.onHighlightDone = _dismissHighlight;
+    _wireDriverOverlays(overlay, cubit);
     HumanPrompt.contextResolver = () {
       final ctx = overlay.context;
       return ctx.mounted ? ctx : null;
@@ -242,6 +247,7 @@ class UiFlowLauncher {
       rethrow;
     } finally {
       _removeHighlight();
+      _dismissGhost();
       // Keep driver hooks while the HUD stays up (failure / stop / rerun).
       // dispose() clears them when the user closes or returns to Fanny.
     }
@@ -274,12 +280,11 @@ class UiFlowLauncher {
     final cubit = FlowRunnerCubit();
     _cubit = cubit;
 
-    UiDriver.isStopRequested = () =>
-        cubit.isStopRequested || _batchStopRequested;
-    UiDriver.onHighlight = (rectGetter) async {
-      await _showHighlight(overlay, rectGetter);
-    };
-    UiDriver.onHighlightDone = _dismissHighlight;
+    _wireDriverOverlays(
+      overlay,
+      cubit,
+      stopRequested: () => cubit.isStopRequested || _batchStopRequested,
+    );
     HumanPrompt.contextResolver = () {
       final ctx = overlay.context;
       return ctx.mounted ? ctx : null;
@@ -342,10 +347,14 @@ class UiFlowLauncher {
       _isBatchActive = false;
       UiDriver.onHighlight = null;
       UiDriver.onHighlightDone = null;
+      UiDriver.onGhostCue = null;
+      UiDriver.onGhostCueDone = null;
       UiDriver.isStopRequested = null;
       UiDriver.waitProgress.value = null;
       HumanPrompt.contextResolver = null;
       _removeHighlight();
+      _removeGhost();
+      _detachGhostCaption();
     }
 
     // leaveRunnerShell pops Fanny, so the page context is gone. The root
@@ -535,6 +544,72 @@ class UiFlowLauncher {
     await SchedulerBinding.instance.endOfFrame;
   }
 
+  static void _wireDriverOverlays(
+    OverlayState overlay,
+    FlowRunnerCubit cubit, {
+    bool Function()? stopRequested,
+  }) {
+    UiDriver.isStopRequested =
+        stopRequested ?? () => cubit.isStopRequested;
+    UiDriver.onHighlight = (rectGetter) async {
+      await _showHighlight(overlay, rectGetter);
+    };
+    UiDriver.onHighlightDone = _dismissHighlight;
+    UiDriver.onGhostCue = (cue) async {
+      await _showGhostCue(overlay, cubit, cue);
+    };
+    UiDriver.onGhostCueDone = _dismissGhost;
+    _attachGhostCaption(cubit);
+  }
+
+  static void _attachGhostCaption(FlowRunnerCubit cubit) {
+    _detachGhostCaption();
+    _ghostCaption ??= ValueNotifier<String?>(null);
+    void sync() => _syncGhostCaption(cubit);
+    _ghostCubitListener = sync;
+    cubit.addListener(sync);
+    UiFlowConfig.pace.addListener(sync);
+    UiFlowConfig.showGhostFinger.addListener(sync);
+    sync();
+  }
+
+  static void _detachGhostCaption() {
+    final listener = _ghostCubitListener;
+    final cubit = _cubit;
+    if (listener != null) {
+      cubit?.removeListener(listener);
+      UiFlowConfig.pace.removeListener(listener);
+      UiFlowConfig.showGhostFinger.removeListener(listener);
+    }
+    _ghostCubitListener = null;
+  }
+
+  static void _syncGhostCaption(FlowRunnerCubit cubit) {
+    final caption = _ghostCaption;
+    if (caption == null) return;
+    if (!UiFlowConfig.ghostFingerActive) {
+      caption.value = null;
+      _ghostCue?.value = null;
+      return;
+    }
+    final state = cubit.state;
+    if (state is! FlowRunnerStateRunning) {
+      caption.value = null;
+      return;
+    }
+    final flow = state.flow;
+    if (state.currentStepIndex < 0 ||
+        state.currentStepIndex >= flow.steps.length) {
+      caption.value = null;
+      return;
+    }
+    caption.value = StepPresentation.liveCaption(
+      step: flow.steps[state.currentStepIndex],
+      stepIndex: state.currentStepIndex,
+      stepTotal: flow.steps.length,
+    );
+  }
+
   static Future<void> _showHighlight(
     OverlayState overlay,
     Rect? Function() rectGetter,
@@ -568,7 +643,12 @@ class UiFlowLauncher {
           ),
         ),
       );
-      overlay.insert(_highlightEntry!);
+      // Keep the ghost above the ring when both are present.
+      if (_ghostEntry != null && _ghostEntry!.mounted) {
+        overlay.insert(_highlightEntry!, below: _ghostEntry);
+      } else {
+        overlay.insert(_highlightEntry!);
+      }
     });
     await Future<void>.delayed(leadIn);
   }
@@ -583,6 +663,72 @@ class UiFlowLauncher {
       if (generation != _highlightGeneration) return;
       if (!identical(_highlightDismissing, dismissing)) return;
       _removeHighlight();
+    });
+  }
+
+  static Future<void> _showGhostCue(
+    OverlayState overlay,
+    FlowRunnerCubit cubit,
+    UiGhostCue cue,
+  ) async {
+    if (!UiFlowConfig.ghostFingerActive) return;
+
+    final hostStyle = _snapshotHost(overlay.context);
+    final media = hostStyle.media;
+    final theme = hostStyle.theme;
+    final textDirection = hostStyle.textDirection;
+    final stage = media.size;
+    final bottomInset = ghostCaptionBottomInset(
+      stage: stage,
+      padding: media.padding,
+      hudOrigin: hudOrigin,
+    );
+
+    await _runOnFrame(() {
+      final cueNotifier = _ghostCue ??= ValueNotifier<UiGhostCue?>(null);
+      final captionNotifier = _ghostCaption ??= ValueNotifier<String?>(null);
+      final dismissing = _ghostDismissing ??= ValueNotifier<bool>(false);
+      dismissing.value = false;
+      cueNotifier.value = cue;
+      _syncGhostCaption(cubit);
+
+      if (_ghostEntry != null) return;
+
+      _ghostEntry = OverlayEntry(
+        builder: (_) => _isolateFromHost(
+          media: media,
+          theme: theme,
+          textDirection: textDirection,
+          child: UiFlowGhostOverlay(
+            cue: cueNotifier,
+            caption: captionNotifier,
+            dismissing: dismissing,
+            bottomInset: bottomInset,
+          ),
+        ),
+      );
+      // Above the highlight ring; IgnorePointer so the HUD still receives taps.
+      if (_highlightEntry != null && _highlightEntry!.mounted) {
+        overlay.insert(_ghostEntry!, above: _highlightEntry);
+      } else if (_hudEntry != null && _hudEntry!.mounted) {
+        overlay.insert(_ghostEntry!, below: _hudEntry);
+      } else {
+        overlay.insert(_ghostEntry!);
+      }
+    });
+  }
+
+  static void _dismissGhost() {
+    final dismissing = _ghostDismissing;
+    final cue = _ghostCue;
+    if (dismissing == null) return;
+    cue?.value = null;
+    dismissing.value = true;
+    final generation = ++_ghostGeneration;
+    Future<void>.delayed(UiFlowConfig.highlightFadeOut, () {
+      if (generation != _ghostGeneration) return;
+      if (!identical(_ghostDismissing, dismissing)) return;
+      _removeGhost();
     });
   }
 
@@ -612,6 +758,38 @@ class UiFlowLauncher {
     void remove() {
       if (entry != null && entry.mounted) entry.remove();
       dismissing?.dispose();
+    }
+
+    final phase = SchedulerBinding.instance.schedulerPhase;
+    if (phase == SchedulerPhase.idle) {
+      remove();
+      return;
+    }
+    SchedulerBinding.instance.addPostFrameCallback((_) => remove());
+  }
+
+  static void _removeGhost() {
+    _ghostGeneration++;
+    final entry = _ghostEntry;
+    final dismissing = _ghostDismissing;
+    final cue = _ghostCue;
+    final caption = _ghostCaption;
+    _ghostEntry = null;
+    _ghostDismissing = null;
+    _ghostCue = null;
+    _ghostCaption = null;
+    if (entry == null &&
+        dismissing == null &&
+        cue == null &&
+        caption == null) {
+      return;
+    }
+
+    void remove() {
+      if (entry != null && entry.mounted) entry.remove();
+      dismissing?.dispose();
+      cue?.dispose();
+      caption?.dispose();
     }
 
     final phase = SchedulerBinding.instance.schedulerPhase;
@@ -927,12 +1105,17 @@ class UiFlowLauncher {
     }
     UiDriver.onHighlight = null;
     UiDriver.onHighlightDone = null;
+    UiDriver.onGhostCue = null;
+    UiDriver.onGhostCueDone = null;
     UiDriver.isStopRequested = null;
     UiDriver.waitProgress.value = null;
     HumanPrompt.contextResolver = null;
     UiDriver.resume();
     UiFlowConfig.resetPace();
+    UiFlowConfig.resetGhostFinger();
+    _detachGhostCaption();
     _removeHighlight();
+    _removeGhost();
     _disposeRecording();
     _hudSession.value = null;
     _hudEntry?.remove();

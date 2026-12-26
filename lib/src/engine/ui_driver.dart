@@ -18,6 +18,84 @@ typedef UiHighlightCallback =
 /// Starts fade-out after the highlighted action (non-blocking).
 typedef UiHighlightDismissCallback = void Function();
 
+/// Paints a ghost-finger cue during Follow pace (non-blocking when possible).
+typedef UiGhostCueCallback = Future<void> Function(UiGhostCue cue);
+
+/// Kind of ghost-finger cue the live Follow overlay should paint.
+enum UiGhostKind {
+  /// Glide toward a target without a tap ripple yet.
+  approach,
+
+  /// Single expanding ripple.
+  tap,
+
+  /// Two ripples in sequence.
+  doubleTap,
+
+  /// Pulsing hold ring while a long-press runs.
+  longPress,
+
+  /// Soft tap cue over a text field.
+  enterText,
+
+  /// Finger slides along a path with a trail.
+  drag,
+
+  /// Same path treatment as [drag] for swipe gestures.
+  swipe,
+
+  /// Same path treatment as [drag] for scroll nudges.
+  scroll,
+}
+
+/// One visual cue for the Follow-pace ghost finger overlay.
+@immutable
+class UiGhostCue {
+  const UiGhostCue({
+    required this.kind,
+    this.targetRect,
+    this.pathStart,
+    this.pathEnd,
+    this.hold,
+  });
+
+  /// Point cue that follows a live target rect.
+  const UiGhostCue.point({
+    required this.kind,
+    required Rect? Function() this.targetRect,
+    this.hold,
+  }) : pathStart = null,
+       pathEnd = null;
+
+  /// Path cue for drag / swipe / scroll.
+  const UiGhostCue.path({
+    required this.kind,
+    required Offset this.pathStart,
+    required Offset this.pathEnd,
+  }) : targetRect = null,
+       hold = null;
+
+  final UiGhostKind kind;
+
+  /// Live global rect of the highlighted target, when known.
+  final Rect? Function()? targetRect;
+
+  /// Global start of a path gesture.
+  final Offset? pathStart;
+
+  /// Global end of a path gesture.
+  final Offset? pathEnd;
+
+  /// Hold duration for [UiGhostKind.longPress] pulse timing.
+  final Duration? hold;
+
+  bool get isPath {
+    return kind == UiGhostKind.drag ||
+        kind == UiGhostKind.swipe ||
+        kind == UiGhostKind.scroll;
+  }
+}
+
 /// Thrown when the user stops a UI flow during a wait loop.
 class UiFlowStopped implements Exception {
   const UiFlowStopped();
@@ -121,6 +199,12 @@ class UiDriver {
 
   /// Wired by the launcher to fade the ring after the action.
   static UiHighlightDismissCallback? onHighlightDone;
+
+  /// Wired by the launcher for the Follow-pace ghost finger overlay.
+  static UiGhostCueCallback? onGhostCue;
+
+  /// Wired by the launcher to clear the ghost finger after the action.
+  static VoidCallback? onGhostCueDone;
 
   /// Wired by the launcher to [FlowRunnerCubit.isStopRequested].
   static bool Function()? isStopRequested;
@@ -717,7 +801,11 @@ class UiDriver {
       await _ensureVisible(element);
       element = _resolveFresh(params, requireVisible: false) ?? element;
       _assertUniqueIfRequested(params, existsWait.matchedCount);
-      await _highlight(element, params: params);
+      await _highlight(
+        element,
+        params: params,
+        ghostKind: UiGhostKind.tap,
+      );
       // Overlay rebuilds during lead-in can deactivate the old element.
       // Re-resolve before walking ancestors or the framework throws.
       element = await _resolveForAction(params, fallback: element);
@@ -1120,7 +1208,11 @@ class UiDriver {
       await _ensureVisible(element);
       element = _resolveFresh(finderParams, requireVisible: true) ?? element;
       _assertUniqueIfRequested(finderParams, wait.matchedCount);
-      await _highlight(element, params: finderParams);
+      await _highlight(
+        element,
+        params: finderParams,
+        ghostKind: UiGhostKind.enterText,
+      );
       element = await _resolveForAction(finderParams, fallback: element);
       try {
         await _captureBeforeFrame();
@@ -1219,7 +1311,11 @@ class UiDriver {
         candidates: [fromElement, toElement],
         params: fromParams,
       );
-      await _highlight(fromElement, params: fromParams);
+      await _highlight(
+        fromElement,
+        params: fromParams,
+        ghostKind: UiGhostKind.approach,
+      );
       try {
         fromElement = await _resolveForAction(
           fromParams,
@@ -1403,7 +1499,12 @@ class UiDriver {
       await _ensureVisible(element);
       element = _resolveFresh(params, requireVisible: true) ?? element;
       _assertUniqueIfRequested(params, wait.matchedCount);
-      await _highlight(element, params: params);
+      await _highlight(
+        element,
+        params: params,
+        ghostKind: UiGhostKind.longPress,
+        ghostHold: Duration(milliseconds: holdMs),
+      );
       element = await _resolveForAction(params, fallback: element);
       try {
         await _captureBeforeFrame();
@@ -1432,7 +1533,11 @@ class UiDriver {
       await _ensureVisible(element);
       element = _resolveFresh(params, requireVisible: true) ?? element;
       _assertUniqueIfRequested(params, wait.matchedCount);
-      await _highlight(element, params: params);
+      await _highlight(
+        element,
+        params: params,
+        ghostKind: UiGhostKind.doubleTap,
+      );
       element = await _resolveForAction(params, fallback: element);
       try {
         await _captureBeforeFrame();
@@ -1470,13 +1575,21 @@ class UiDriver {
         var element = wait.element;
         await _ensureVisible(element);
         element = _resolveFresh(params, requireVisible: true) ?? element;
-        await _highlight(element, params: params);
+        await _highlight(
+          element,
+          params: params,
+          ghostKind: UiGhostKind.approach,
+        );
         try {
           element = await _resolveForAction(params, fallback: element);
           await _captureBeforeFrame();
           start = _centerOf(element);
           final end = _swipeEnd(start, direction, element);
-          await _pointerDrag(start: start, end: end);
+          await _pointerDrag(
+            start: start,
+            end: end,
+            ghostKind: UiGhostKind.swipe,
+          );
           await _settleUi();
           return {
             'status': 'ok',
@@ -1492,7 +1605,11 @@ class UiDriver {
       start = _viewportCenter();
       final end = _swipeEndFromViewport(start, direction);
       await _captureBeforeFrame();
-      await _pointerDrag(start: start, end: end);
+      await _pointerDrag(
+        start: start,
+        end: end,
+        ghostKind: UiGhostKind.swipe,
+      );
       await _settleUi();
       return {'status': 'ok', 'action': 'swipe', 'direction': direction.name};
     });
@@ -3089,6 +3206,21 @@ class UiDriver {
         position.maxScrollExtent,
       );
       if (next == position.pixels) return false;
+      // Ghost finger: finger slides opposite the content jump so viewers
+      // read it as a scroll swipe (down nudge → finger moves up).
+      final start = _viewportCenter();
+      final fingerDir = switch (direction) {
+        AxisDirection.down => AxisDirection.up,
+        AxisDirection.up => AxisDirection.down,
+        AxisDirection.right => AxisDirection.left,
+        AxisDirection.left => AxisDirection.right,
+      };
+      final end = _swipeEndFromViewport(start, fingerDir);
+      await _emitGhostPath(
+        kind: UiGhostKind.scroll,
+        start: start,
+        end: end,
+      );
       position.jumpTo(next);
       await WidgetsBinding.instance.endOfFrame;
       return true;
@@ -3296,7 +3428,9 @@ class UiDriver {
   static Future<void> _pointerDrag({
     required Offset start,
     required Offset end,
+    UiGhostKind ghostKind = UiGhostKind.drag,
   }) async {
+    await _emitGhostPath(kind: ghostKind, start: start, end: end);
     final viewId =
         WidgetsBinding.instance.platformDispatcher.views.first.viewId;
     final binding = WidgetsBinding.instance;
@@ -3369,11 +3503,26 @@ class UiDriver {
   static Future<void> _highlight(
     Element element, {
     Map<String, dynamic>? params,
+    UiGhostKind ghostKind = UiGhostKind.approach,
+    Duration? ghostHold,
   }) async {
     final target = _highlightTarget(element, params: params);
+    Rect? rectGetter() => _globalRectOf(target);
+    if (UiFlowConfig.ghostFingerActive) {
+      final cue = onGhostCue;
+      if (cue != null) {
+        await cue(
+          UiGhostCue.point(
+            kind: ghostKind,
+            targetRect: rectGetter,
+            hold: ghostHold,
+          ),
+        );
+      }
+    }
     final callback = onHighlight;
     if (callback != null) {
-      await callback(() => _globalRectOf(target));
+      await callback(rectGetter);
       return;
     }
     final leadIn = UiFlowConfig.highlightLeadIn;
@@ -3384,6 +3533,18 @@ class UiDriver {
 
   static void _finishHighlight() {
     onHighlightDone?.call();
+    onGhostCueDone?.call();
+  }
+
+  static Future<void> _emitGhostPath({
+    required UiGhostKind kind,
+    required Offset start,
+    required Offset end,
+  }) async {
+    if (!UiFlowConfig.ghostFingerActive) return;
+    final cue = onGhostCue;
+    if (cue == null) return;
+    await cue(UiGhostCue.path(kind: kind, pathStart: start, pathEnd: end));
   }
 
   /// Prefer a compact visible control over a large keyed wrapper.
@@ -3558,6 +3719,11 @@ class UiDriver {
     // drop lands on the panel and DragTarget never accepts.
     passPointersThroughHud.value = true;
     await WidgetsBinding.instance.endOfFrame;
+    await _emitGhostPath(
+      kind: UiGhostKind.drag,
+      start: start,
+      end: end,
+    );
     try {
       binding.handlePointerEvent(
         PointerDownEvent(
