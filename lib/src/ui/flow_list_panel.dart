@@ -574,7 +574,7 @@ class _FlowListPanelState extends State<FlowListPanel> {
                         children: [
                           Expanded(child: domainRail),
                           const SizedBox(width: 12),
-                          layerControl,
+                          Expanded(child: layerControl),
                         ],
                       ),
                       const SizedBox(height: 8),
@@ -694,10 +694,9 @@ class _FlowListPanelState extends State<FlowListPanel> {
                               const SizedBox(width: 6),
                               const _MetaLabel(label: 'Manual'),
                             ],
-                            // Where a flow lives is not one more adjective
-                            // like Write or Manual: it says whether editing
-                            // it needs a release. So it reads as a chip, not
-                            // as another grey word in the row.
+                            // Pasted stays a source chip (session-only). Host
+                            // flows use the same compact meta pill as Write /
+                            // Manual so the row reads as one family of tags.
                             if (widget.pastedFlowIds.contains(flow.id)) ...[
                               const SizedBox(width: 6),
                               _SourceChip(
@@ -711,12 +710,13 @@ class _FlowListPanelState extends State<FlowListPanel> {
                               flow.id,
                             )) ...[
                               const SizedBox(width: 6),
-                              _SourceChip(
-                                label: widget.hostFlowLabel,
-                                icon: Icons.cloud_outlined,
-                                tooltip:
+                              Tooltip(
+                                message:
                                     'The app loaded this one at startup, not '
                                     'from its assets',
+                                child: _MetaLabel(
+                                  label: widget.hostFlowLabel,
+                                ),
                               ),
                             ],
                           ],
@@ -1032,22 +1032,26 @@ class _LayerSegmentedControl extends StatelessWidget {
         borderRadius: BorderRadius.circular(FannyPalette.radius),
         border: Border.all(color: colors.line),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var i = 0; i < layers.length; i++) ...[
-            if (i > 0)
-              Container(width: 1, height: 24, color: colors.line),
-            _LayerSegment(
-              label: layers[i].$2,
-              count: countFor(layers[i].$1),
-              selected: selectedId == layers[i].$1,
-              onTap: onSelected == null
-                  ? null
-                  : () => onSelected!(layers[i].$1),
-            ),
-          ],
-        ],
+      child: Padding(
+        padding: const EdgeInsets.all(3),
+        child: SizedBox(
+          height: 30,
+          child: Row(
+            children: [
+              for (var i = 0; i < layers.length; i++)
+                Expanded(
+                  child: _LayerSegment(
+                    label: layers[i].$2,
+                    count: countFor(layers[i].$1),
+                    selected: selectedId == layers[i].$1,
+                    onTap: onSelected == null
+                        ? null
+                        : () => onSelected!(layers[i].$1),
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -1069,34 +1073,47 @@ class _LayerSegment extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = FannyPalette.of(context);
+    // Track is inset; selected needs an elevated fill that reads in both
+    // modes — paper (white) on light, a step lighter than inset on dark.
+    final selectedFill = colors.brightness == Brightness.dark
+        ? Color.lerp(colors.inset, colors.ink, 0.14)!
+        : colors.paper;
+    final radius = BorderRadius.circular(FannyPalette.radiusCompact);
     return Material(
-      color: selected ? colors.paper : Colors.transparent,
-      borderRadius: BorderRadius.circular(FannyPalette.radiusCompact),
+      color: selected ? selectedFill : Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: radius,
+        side: selected
+            ? BorderSide(color: colors.line)
+            : BorderSide.none,
+      ),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(FannyPalette.radiusCompact),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 40, minWidth: 56),
+        borderRadius: radius,
+        child: Center(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  label,
-                  style: FannyStyles.captionStrong.copyWith(
-                    color: selected ? colors.blue : colors.ink,
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: label,
+                    style: FannyStyles.captionStrong.copyWith(
+                      color: selected ? colors.ink : colors.mutedStrong,
+                    ),
                   ),
-                ),
-                Text(
-                  '$count',
-                  style: FannyStyles.caption.copyWith(
-                    color: colors.muted,
-                    fontSize: 10,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+                  TextSpan(
+                    text: ' $count',
+                    style: FannyStyles.caption.copyWith(
+                      color: selected ? colors.ink : colors.muted,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
             ),
           ),
         ),
@@ -1363,6 +1380,9 @@ class _MetaLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = FannyPalette.of(context);
+    // Manual / Write keep their tinted roles. Host (and any other origin
+    // label such as "Remote") shares Manual's paper + hairline geometry so
+    // it sits with the row meta pills instead of the info source chip.
     final (Color fill, Color ink, BorderSide? side) = switch (label) {
       'Manual' => (
         colors.paper,
@@ -1374,7 +1394,12 @@ class _MetaLabel extends StatelessWidget {
         colors.mutedStrong,
         BorderSide(color: colors.warning.withValues(alpha: 0.45)),
       ),
-      _ => (colors.inset, colors.mutedStrong, null),
+      'UI' || 'Network' => (colors.inset, colors.mutedStrong, null),
+      _ => (
+        colors.paper,
+        colors.mutedStrong,
+        BorderSide(color: colors.line),
+      ),
     };
 
     return Container(
