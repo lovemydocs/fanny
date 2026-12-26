@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../features/auth/login_page.dart';
+import '../features/demo/demo_start.dart';
 import '../l10n/app_strings.dart';
 import 'app_navigator.dart';
 import 'app_shell.dart';
@@ -27,20 +28,28 @@ class FannyExampleApp extends StatelessWidget {
               theme: AppTheme.light(),
               darkTheme: AppTheme.dark(),
               themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
-              home: ValueListenableBuilder<bool>(
-                valueListenable: AppState.signedIn,
-                builder: (context, isSignedIn, _) {
-                  if (!isSignedIn) {
-                    return LoginPage(
-                      onSignedIn: () => AppState.signedIn.value = true,
-                      onOpenFlows: openFlowRunner,
-                    );
-                  }
-                  // Keyed by locale: a const AppShell would be the identical
-                  // widget after a language change and Flutter would skip
-                  // rebuilding the subtree.
-                  return AppShell(key: ValueKey('shell-$locale'));
-                },
+              // Banner sits on the home route (inside the Navigator Overlay)
+              // so Tooltips work and hits outside the card fall through.
+              home: Stack(
+                fit: StackFit.expand,
+                children: [
+                  ValueListenableBuilder<bool>(
+                    valueListenable: AppState.signedIn,
+                    builder: (context, isSignedIn, _) {
+                      if (!isSignedIn) {
+                        return LoginPage(
+                          onSignedIn: () => AppState.signedIn.value = true,
+                          onOpenFlows: openFlowRunner,
+                        );
+                      }
+                      // Keyed by locale: a const AppShell would be the
+                      // identical widget after a language change and Flutter
+                      // would skip rebuilding the subtree.
+                      return AppShell(key: ValueKey('shell-$locale'));
+                    },
+                  ),
+                  const DemoStartBanner(),
+                ],
               ),
             );
           },

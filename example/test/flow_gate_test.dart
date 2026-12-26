@@ -11,6 +11,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:fanny_example/app/app.dart';
 import 'package:fanny_example/data/recording_client.dart';
+import 'package:fanny_example/features/demo/demo_start.dart';
 import 'package:fanny_example/main.dart';
 
 /// The gate: the example's catalog fails this build when a step fails.
@@ -202,6 +203,9 @@ void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
     wireFanny();
+    // Keep the once-per-session demo card off the tree so login finders and
+    // board taps stay clear while gated flows drive the live app.
+    DemoStartSession.consume();
     // Fast, not the demo's Follow. Follow means watchable: lead-in delays,
     // a longer settle, and a filmstrip PNG before every tap — and capturing a
     // frame is real async that a widget test's fake clock never finishes. A
