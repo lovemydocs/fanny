@@ -22,16 +22,15 @@ abstract final class AppStrings {
     'nav.settings': 'Settings',
     'action.runAutomations': 'Run automations',
     'action.runAutomationsShort': 'Automations',
-    'action.launchDemo': 'Launch demo · Finish job',
+    'action.openFanny': 'Open Fanny',
     'action.breakApp': 'Break the app',
     'action.breakAppShort': 'Break',
-    'hint.automations':
-        'Starts the flow runner — try Finish job, then a deliberate failure.',
     'demo.watchTitle': 'Watch Fanny work',
     'demo.watchSubtitle':
         'Runs the demo flows live on this app — real taps, '
         'drags, and captions, no setup.',
     'demo.watchAction': 'Watch Fanny work',
+    'demo.starting': 'Starting demo…',
     'demo.notNow': 'Not now',
     'break.title': 'Break the app',
     'break.subtitle':
@@ -149,16 +148,15 @@ abstract final class AppStrings {
     'nav.settings': 'Ajustes',
     'action.runAutomations': 'Ejecutar automatizaciones',
     'action.runAutomationsShort': 'Automatizar',
-    'action.launchDemo': 'Lanzar demo · Finish job',
+    'action.openFanny': 'Abrir Fanny',
     'action.breakApp': 'Rompe la app',
     'action.breakAppShort': 'Romper',
-    'hint.automations':
-        'Abre el runner — prueba Finish job y luego un fallo a propósito.',
     'demo.watchTitle': 'Mira a Fanny trabajar',
     'demo.watchSubtitle':
         'Ejecuta los flujos demo en vivo en esta app — toques, '
         'arrastres y subtítulos reales, sin configuración.',
     'demo.watchAction': 'Mira a Fanny trabajar',
+    'demo.starting': 'Iniciando demo…',
     'demo.notNow': 'Ahora no',
     'break.title': 'Rompe la app',
     'break.subtitle':

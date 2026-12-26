@@ -6,6 +6,7 @@ import '../../app/app_state.dart';
 import '../../app/app_theme.dart';
 import '../../design/design.dart';
 import '../../l10n/app_strings.dart';
+import 'demo_launch_feedback.dart';
 
 /// Failure-lab scenarios the Field desk "Break the app" sheet can start.
 enum BreakAppFault {
@@ -58,7 +59,7 @@ extension BreakAppFaultX on BreakAppFault {
   }
 }
 
-/// Compact header / login control that opens the failure-lab picker.
+/// Compact header control that opens the failure-lab picker.
 class BreakTheAppButton extends StatelessWidget {
   const BreakTheAppButton({
     super.key,
@@ -349,6 +350,7 @@ class _FaultOption extends StatelessWidget {
 /// Arms the lab switch and launches the matching flow in Follow pace.
 @visibleForTesting
 Future<void> launchBreakAppFault(BreakAppFault fault) async {
+  DemoLaunchFeedback.show();
   fault.armLabSwitch();
 
   UiFlowConfig.pace.value = UiFlowPace.follow;
@@ -360,12 +362,14 @@ Future<void> launchBreakAppFault(BreakAppFault fault) async {
     }
   } catch (error) {
     debugPrint('Break the app: catalog load failed: $error');
+    DemoLaunchFeedback.hide();
     return;
   }
 
   final flow = FlowCatalog.byId(fault.flowId);
   if (flow == null) {
     debugPrint('Break the app: ${fault.flowId} is not in the catalog');
+    DemoLaunchFeedback.hide();
     return;
   }
 
@@ -376,12 +380,19 @@ Future<void> launchBreakAppFault(BreakAppFault fault) async {
       launchContext == null ||
       !launchContext.mounted) {
     debugPrint('Break the app: no Overlay context to launch from');
+    DemoLaunchFeedback.hide();
     return;
   }
 
   try {
-    await UiFlowLauncher.launch(context: launchContext, flow: flow);
+    final running = UiFlowLauncher.launch(context: launchContext, flow: flow);
+    if (UiFlowLauncher.isActive) {
+      DemoLaunchFeedback.hide();
+    }
+    await running;
   } catch (error, stack) {
     debugPrint('Break the app: launch failed: $error\n$stack');
+  } finally {
+    DemoLaunchFeedback.hide();
   }
 }

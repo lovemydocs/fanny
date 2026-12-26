@@ -63,9 +63,23 @@ class FlowCatalogLoad {
 /// through `ext.fanny.*` opens nothing, so `run` answered "No flow" with a
 /// perfectly good catalog sitting in the bundle.
 abstract final class FlowCatalogLoader {
+  /// Shared in-flight load so a preload and a first tap do not race twice.
+  static Future<FlowCatalogLoad>? _inFlight;
+
   /// Loads assets, merges the host catalog over them, and publishes the
   /// result as [FlowCatalog.all].
-  static Future<FlowCatalogLoad> load() async {
+  static Future<FlowCatalogLoad> load() {
+    final existing = _inFlight;
+    if (existing != null) return existing;
+    late final Future<FlowCatalogLoad> future;
+    future = _loadBody().whenComplete(() {
+      if (identical(_inFlight, future)) _inFlight = null;
+    });
+    _inFlight = future;
+    return future;
+  }
+
+  static Future<FlowCatalogLoad> _loadBody() async {
     final fromAssets = await _assetFlows();
     final merged = await _mergeExtraCatalog(
       fromAssets.flows,
@@ -99,6 +113,9 @@ abstract final class FlowCatalogLoader {
 
   /// Reads and parses [keys] with [read], keeping whatever parses.
   ///
+  /// Asset reads run in parallel via [Future.wait]; parsing stays sequential
+  /// so flow order and skip notices stay stable.
+  ///
   /// Split out from the bundle so the skipping can be tested: this package's
   /// own test bundle has no flow assets, which is exactly why the asset path
   /// went years without one.
@@ -107,14 +124,36 @@ abstract final class FlowCatalogLoader {
     Iterable<String> keys,
     Future<String> Function(String key) read,
   ) async {
+    final keyList = keys.toList(growable: false);
+    final reads = await Future.wait([
+      for (final key in keyList)
+        () async {
+          try {
+            return (key: key, content: await read(key), error: null);
+          } catch (error) {
+            return (key: key, content: null, error: error);
+          }
+        }(),
+    ]);
+
     final flows = <FlowDefinition>[];
     final sources = <String, String>{};
     final assetEntries = <({FlowDefinition flow, String asset, int index})>[];
     final skipped = <String>[];
 
-    for (final key in keys) {
+    for (final result in reads) {
+      final key = result.key;
+      final error = result.error;
+      if (error != null) {
+        skipped.add('$key could not be read: $error');
+        continue;
+      }
+      final content = result.content;
+      if (content == null) {
+        skipped.add('$key could not be read');
+        continue;
+      }
       try {
-        final content = await read(key);
         final decoded = jsonDecode(content);
         if (decoded is! Map) {
           skipped.add('$key is not a JSON object');
@@ -134,12 +173,12 @@ abstract final class FlowCatalogLoader {
             flows.add(flow);
             sources[flow.id] = key;
             assetEntries.add((flow: flow, asset: key, index: flowIndex));
-          } catch (error) {
-            skipped.add('a flow in $key could not be read: $error');
+          } catch (parseError) {
+            skipped.add('a flow in $key could not be read: $parseError');
           }
         }
-      } catch (error) {
-        skipped.add('$key could not be read: $error');
+      } catch (parseError) {
+        skipped.add('$key could not be read: $parseError');
       }
     }
 
@@ -159,7 +198,7 @@ abstract final class FlowCatalogLoader {
       sourceById: sources,
       notice: skipped.isEmpty
           ? null
-          : 'Skipped ${skipped.length} of ${keys.length} catalogs: '
+          : 'Skipped ${skipped.length} of ${keyList.length} catalogs: '
                 '${skipped.join('; ')}',
     );
   }

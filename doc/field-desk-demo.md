@@ -23,18 +23,31 @@ pass `showGhostFinger` to `UiFlowConfig.configure`.
 ## Watch Fanny work
 
 The floating **Watch Fanny work** card (EN) / **Mira a Fanny trabajar** (ES)
-appears once per process on first open. It dismisses itself for the rest of
-the session after **Not now** or a launch.
+appears once per process on first open. Dismiss it with the **×** in the
+corner (tooltip **Not now** / **Ahora no**); it does not return for the rest
+of the session.
 
-Tapping the action starts the same **Run all** batch Automations would run,
-in Follow pace, with the ghost finger and captions on. Flows that need a
-session sign in themselves — no credentials hunt, no Automations menu.
+Tapping **Watch Fanny work** starts the same **Run all** batch Automations
+would run, in Follow pace, with the ghost finger and captions on. Flows that
+need a session sign in themselves — no credentials hunt, no Automations menu.
+A compact **Starting demo…** / **Iniciando demo…** chip appears immediately
+so the first launch never looks frozen while the catalog warms and the HUD
+mounts. The example also preloads the flow catalog after the first frame.
+
+The card also carries **Break the app** as a secondary action so visitors can
+open the failure lab without a second control on the login form.
+
+## Open Fanny
+
+On the login screen, a compact **Open Fanny** (EN) / **Abrir Fanny** (ES)
+control opens the flow runner shell (`FlowRunnerPage`) without starting a
+flow — the same entry as Automations in the signed-in header.
 
 ## Break the app
 
 **Break the app** (EN) / **Rompe la app** (ES) sits in the Field desk header
-(and on the login screen) so visitors do not have to dig into Settings to
-find the failure lab.
+and on the **Watch Fanny work** starter card so visitors do not have to dig
+into Settings to find the failure lab.
 
 It opens a compact sheet (dialog on wide screens) with three real modes:
 

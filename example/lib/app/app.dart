@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../features/auth/login_page.dart';
+import '../features/demo/demo_launch_feedback.dart';
 import '../features/demo/demo_start.dart';
 import '../l10n/app_strings.dart';
 import 'app_navigator.dart';
@@ -49,6 +50,7 @@ class FannyExampleApp extends StatelessWidget {
                     },
                   ),
                   const DemoStartBanner(),
+                  const DemoLaunchBusyBanner(),
                 ],
               ),
             );

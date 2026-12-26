@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 
 import '../../design/design.dart';
 import '../../l10n/app_strings.dart';
-import '../demo/break_the_app.dart';
 import '../demo/demo_start.dart';
 
 const demoEmail = 'ada@field.test';
@@ -222,22 +221,18 @@ class _LoginPageState extends State<LoginPage> {
           t('login.fannyLine'),
           style: theme.textTheme.bodySmall?.copyWith(height: 1.4),
         ),
-        const SizedBox(height: 22),
-        AppButton(
-          key: const ValueKey('openAutomationsButton'),
-          label: t('action.launchDemo'),
-          iconName: 'flows',
-          expand: true,
-          onPressed: widget.onOpenFlows,
+        const SizedBox(height: 16),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: AppButton(
+            key: const ValueKey('openAutomationsButton'),
+            label: t('action.openFanny'),
+            iconName: 'flows',
+            variant: AppButtonVariant.secondary,
+            compact: true,
+            onPressed: widget.onOpenFlows,
+          ),
         ),
-        const SizedBox(height: 8),
-        Text(
-          t('hint.automations'),
-          textAlign: TextAlign.center,
-          style: theme.textTheme.bodySmall,
-        ),
-        const SizedBox(height: 10),
-        const BreakTheAppButton(expand: true),
         const SizedBox(height: 28),
         Text(t('action.signIn'), style: theme.textTheme.titleMedium),
         const SizedBox(height: 4),
