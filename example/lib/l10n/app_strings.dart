@@ -25,6 +25,12 @@ abstract final class AppStrings {
     'action.launchDemo': 'Launch demo · Finish job',
     'hint.automations':
         'Starts the flow runner — try Finish job, then a deliberate failure.',
+    'demo.watchTitle': 'Watch Fanny work',
+    'demo.watchSubtitle':
+        'Runs the Finish job flow live on this app — real taps, '
+        'drags, and captions, no setup.',
+    'demo.watchAction': 'Watch Fanny work',
+    'demo.notNow': 'Not now',
     'login.fannyLine':
         'Fanny drives this app end to end: taps, drags, dialogs, HTTP and audits.',
     'login.signInHint': 'Or sign in to explore the board yourself.',
@@ -128,6 +134,12 @@ abstract final class AppStrings {
     'action.launchDemo': 'Lanzar demo · Finish job',
     'hint.automations':
         'Abre el runner — prueba Finish job y luego un fallo a propósito.',
+    'demo.watchTitle': 'Mira a Fanny trabajar',
+    'demo.watchSubtitle':
+        'Ejecuta Finish job en vivo en esta app — toques, '
+        'arrastres y subtítulos reales, sin configuración.',
+    'demo.watchAction': 'Mira a Fanny trabajar',
+    'demo.notNow': 'Ahora no',
     'login.fannyLine':
         'Fanny conduce esta app de punta a punta: toques, arrastres, diálogos, HTTP y auditorías.',
     'login.signInHint': 'O entra para explorar el tablero tú mismo.',

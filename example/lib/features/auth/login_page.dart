@@ -1,8 +1,10 @@
+import 'package:fanny/fanny.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../design/design.dart';
 import '../../l10n/app_strings.dart';
+import '../demo/demo_start.dart';
 
 const demoEmail = 'ada@field.test';
 const demoPassword = 'field-note';
@@ -87,107 +89,118 @@ class _LoginPageState extends State<LoginPage> {
     final scheme = theme.colorScheme;
     return Scaffold(
       body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final wide = constraints.maxWidth >= 880;
-            final form = Align(
-              alignment: Alignment.topCenter,
-              child: SingleChildScrollView(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 400),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
-                    child: _form(context),
+        child: ValueListenableBuilder<bool>(
+          valueListenable: DemoStartSession.available,
+          builder: (context, demoAvailable, _) {
+            return LayoutBuilder(
+              builder: (context, constraints) {
+                final wide = constraints.maxWidth >= 880;
+                // Extra bottom inset while the demo starter card is up so
+                // email / password / Sign in stay scrollable clear of it.
+                final showDemoCard = demoAvailable &&
+                    UiFlowConfig.pace.value != UiFlowPace.fast;
+                final bottomInset =
+                    showDemoCard ? DemoStartBanner.clearance : 24.0;
+                final form = Align(
+                  alignment: Alignment.topCenter,
+                  child: SingleChildScrollView(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 400),
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(24, 28, 24, bottomInset),
+                        child: _form(context),
+                      ),
+                    ),
                   ),
-                ),
-              ),
-            );
-            if (!wide) return form;
-            return Row(
-              children: [
-                Expanded(
-                  child: Container(
-                    color: scheme.surfaceContainerHighest,
-                    padding: const EdgeInsets.fromLTRB(40, 48, 40, 40),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          t('app.title'),
-                          style: theme.textTheme.headlineMedium,
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          t('login.fannyLine'),
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                            height: 1.45,
-                          ),
-                        ),
-                        const SizedBox(height: 28),
-                        Expanded(
-                          child: Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color: scheme.surface,
-                              borderRadius: AppTokens.border,
+                );
+                if (!wide) return form;
+                return Row(
+                  children: [
+                    Expanded(
+                      child: Container(
+                        color: scheme.surfaceContainerHighest,
+                        padding: const EdgeInsets.fromLTRB(40, 48, 40, 40),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              t('app.title'),
+                              style: theme.textTheme.headlineMedium,
                             ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
+                            const SizedBox(height: 8),
+                            Text(
+                              t('login.fannyLine'),
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                                height: 1.45,
+                              ),
+                            ),
+                            const SizedBox(height: 28),
+                            Expanded(
+                              child: Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(16),
+                                decoration: BoxDecoration(
+                                  color: scheme.surface,
+                                  borderRadius: AppTokens.border,
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(
-                                      'finish_job.json',
-                                      style: theme.textTheme.labelMedium
-                                          ?.copyWith(
-                                        fontFamily: 'monospace',
-                                        color: scheme.primary,
-                                      ),
-                                    ),
-                                    const Spacer(),
-                                    IconButton(
-                                      tooltip: 'Copy snippet',
-                                      onPressed: () async {
-                                        await Clipboard.setData(
-                                          const ClipboardData(
-                                            text: _finishJobSnippet,
+                                    Row(
+                                      children: [
+                                        Text(
+                                          'finish_job.json',
+                                          style: theme.textTheme.labelMedium
+                                              ?.copyWith(
+                                            fontFamily: 'monospace',
+                                            color: scheme.primary,
                                           ),
-                                        );
-                                      },
-                                      icon: Icon(
-                                        Icons.copy_outlined,
-                                        size: 16,
-                                        color: scheme.onSurfaceVariant,
+                                        ),
+                                        const Spacer(),
+                                        IconButton(
+                                          tooltip: 'Copy snippet',
+                                          onPressed: () async {
+                                            await Clipboard.setData(
+                                              const ClipboardData(
+                                                text: _finishJobSnippet,
+                                              ),
+                                            );
+                                          },
+                                          icon: Icon(
+                                            Icons.copy_outlined,
+                                            size: 16,
+                                            color: scheme.onSurfaceVariant,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Expanded(
+                                      child: SingleChildScrollView(
+                                        child: Text(
+                                          _finishJobSnippet.trimRight(),
+                                          style: TextStyle(
+                                            fontFamily: 'monospace',
+                                            fontSize: 12,
+                                            height: 1.45,
+                                            color: scheme.onSurfaceVariant,
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ],
                                 ),
-                                const SizedBox(height: 8),
-                                Expanded(
-                                  child: SingleChildScrollView(
-                                    child: Text(
-                                      _finishJobSnippet.trimRight(),
-                                      style: TextStyle(
-                                        fontFamily: 'monospace',
-                                        fontSize: 12,
-                                        height: 1.45,
-                                        color: scheme.onSurfaceVariant,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
+                              ),
                             ),
-                          ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
-                  ),
-                ),
-                Expanded(child: form),
-              ],
+                    Expanded(child: form),
+                  ],
+                );
+              },
             );
           },
         ),
