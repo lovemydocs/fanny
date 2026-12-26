@@ -7,7 +7,7 @@
       "layer": "ui",
       "domain": "board",
       "mutates": true,
-      "description": "Opens a job, waits for the loader to go, stars it by icon, repeats the checklist button, waits for Complete to become enabled, then orders a part with a nested finder.",
+      "description": "Loader wait, icon finder, checklist repeat, enabled Complete, nested part order, then swipe the photo strip.",
       "steps": [
         {
           "id": "reset",

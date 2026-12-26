@@ -6,7 +6,7 @@
       "name": "Guided tour",
       "layer": "ui",
       "domain": "general",
-      "description": "Walks every tab of the shell and audits each screen for layout overflows. A good first flow to watch in Follow pace.",
+      "description": "Walks every shell tab and audits each screen for overflow — Follow pace makes the tour easy to watch.",
       "steps": [
         {
           "id": "reset",

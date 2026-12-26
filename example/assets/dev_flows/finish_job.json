@@ -6,7 +6,7 @@
       "name": "Finish job",
       "layer": "ui",
       "domain": "board",
-      "description": "Reset, sign in, drag jobs via a subflow, pick a site, mark done, and read Done.",
+      "description": "Best first watch: reset, sign in, drag jobs into Done, confirm the dialog, and read the Done label.",
       "steps": [
         {
           "id": "reset",

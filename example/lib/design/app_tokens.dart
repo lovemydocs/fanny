@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
 
-/// Spacing / radius scale shared by every design-system widget.
+/// Spacing / radius / motion scale shared by every design-system widget.
 abstract final class AppTokens {
-  static const radius = 10.0;
+  static const radius = 8.0;
   static const radiusSmall = 6.0;
   static const gap = 12.0;
   static const gapSmall = 8.0;
   static const pagePadding = EdgeInsets.fromLTRB(16, 12, 16, 16);
+
+  /// Crisp micro-interactions on checklist toggles and board moves.
+  static const Duration motion = Duration(milliseconds: 180);
+
+  static const tabular = <FontFeature>[FontFeature.tabularFigures()];
 
   static BorderRadius get border => BorderRadius.circular(radius);
   static BorderRadius get borderSmall => BorderRadius.circular(radiusSmall);

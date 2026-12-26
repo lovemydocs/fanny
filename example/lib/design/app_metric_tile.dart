@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'app_card.dart';
+import 'app_tokens.dart';
 
 /// Dashboard number tile. The value carries the `ValueKey` flows read.
 class AppMetricTile extends StatelessWidget {
@@ -16,12 +17,18 @@ class AppMetricTile extends StatelessWidget {
   final String valueKey;
   final String label;
   final String value;
+
+  /// Optional supporting line. Skipped when it only repeats [label].
   final String? caption;
   final bool accented;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final showCaption =
+        caption != null &&
+        caption!.trim().isNotEmpty &&
+        caption!.toLowerCase() != label.toLowerCase();
     return AppCard(
       accented: accented,
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
@@ -31,9 +38,7 @@ class AppMetricTile extends StatelessWidget {
         children: [
           Text(
             label,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-              letterSpacing: 0.6,
+            style: theme.textTheme.bodySmall?.copyWith(
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -42,15 +47,16 @@ class AppMetricTile extends StatelessWidget {
             value,
             key: ValueKey(valueKey),
             style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w700,
+              fontFeatures: AppTokens.tabular,
               height: 1.1,
             ),
           ),
-          if (caption != null)
-            Text(
-              caption!,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+          if (showCaption)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                caption!,
+                style: theme.textTheme.bodySmall,
               ),
             ),
         ],

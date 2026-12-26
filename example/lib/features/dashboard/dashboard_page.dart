@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/app_state.dart';
+import '../../app/app_theme.dart';
 import '../../data/job.dart';
 import '../../data/jobs_repository.dart';
 import '../../design/design.dart';
@@ -80,15 +81,13 @@ class _DashboardPageState extends State<DashboardPage> {
                           children: [
                             Text(
                               t('dashboard.today'),
-                              style: theme.textTheme.titleLarge?.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
+                              style: theme.textTheme.titleLarge,
                             ),
                             Text(
                               _isoDate(today),
                               key: const ValueKey('todayLabel'),
                               style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
+                                fontFamily: 'monospace',
                               ),
                             ),
                           ],
@@ -113,20 +112,20 @@ class _DashboardPageState extends State<DashboardPage> {
                           valueKey: 'metricOpen',
                           label: t('dashboard.open'),
                           value: '${open.length}',
-                          caption: t('board.open'),
                         ),
                         AppMetricTile(
                           valueKey: 'metricDone',
                           label: t('dashboard.done'),
                           value: '${done.length}',
-                          caption: t('board.done'),
                           accented: true,
                         ),
                         AppMetricTile(
                           valueKey: 'metricOverdue',
                           label: t('dashboard.overdue'),
                           value: '$overdue',
-                          caption: t('dashboard.week'),
+                          caption: overdue == 0
+                              ? t('dashboard.onTrack')
+                              : t('dashboard.needsAttention'),
                         ),
                       ];
                       if (constraints.maxWidth < 520) {
@@ -176,13 +175,11 @@ class _DashboardPageState extends State<DashboardPage> {
                     child: Text(
                       _syncLabel,
                       key: const ValueKey('syncStatus'),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+                      style: theme.textTheme.bodySmall,
                     ),
                   ),
                   const SizedBox(height: AppTokens.gap),
-                  _WeekChart(open: open.length, done: done.length),
+                  _WeekChart(open: open, done: done),
                   const SizedBox(height: AppTokens.gap),
                   AppSectionTitle(t('dashboard.recent')),
                   AppCard(
@@ -200,7 +197,10 @@ class _DashboardPageState extends State<DashboardPage> {
                                   ),
                                 ),
                                 if (job != open.take(5).last)
-                                  const Divider(height: 1),
+                                  Divider(
+                                    height: 1,
+                                    color: theme.colorScheme.outlineVariant,
+                                  ),
                               ],
                             ],
                           ),
@@ -221,18 +221,42 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 }
 
-/// Tiny bar chart. No dependencies: bars are sized containers.
+/// Due-day bar chart computed from the live open jobs (plus done on today).
 class _WeekChart extends StatelessWidget {
   const _WeekChart({required this.open, required this.done});
 
-  final int open;
-  final int done;
+  final List<Job> open;
+  final List<Job> done;
+
+  static List<int> _barsFor(List<Job> open, List<Job> done, DateTime today) {
+    final day = DateTime(today.year, today.month, today.day);
+    final start = day.subtract(Duration(days: day.weekday - 1));
+    final bars = List<int>.filled(7, 0);
+    void bucket(Job job, {bool asToday = false}) {
+      final due = asToday ? day : job.dueDate(day);
+      final dueDay = DateTime(due.year, due.month, due.day);
+      final index = dueDay.difference(start).inDays;
+      if (index >= 0 && index < 7) bars[index]++;
+    }
+
+    for (final job in open) {
+      bucket(job);
+    }
+    // Done jobs land on today so the chart reflects board activity.
+    for (final job in done) {
+      bucket(job, asToday: true);
+    }
+    return bars;
+  }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final bars = <int>[3, 5, 2, open, done, 1, 4];
-    final peak = bars.reduce((a, b) => a > b ? a : b).clamp(1, 99);
+    final palette = AppPalette.of(context);
+    final today = DateTime.now();
+    final bars = _barsFor(open, done, today);
+    final peak = bars.fold<int>(1, (a, b) => a > b ? a : b);
+    final todayIndex = today.weekday - 1;
     return AppCard(
       title: t('dashboard.week'),
       child: SizedBox(
@@ -247,11 +271,12 @@ class _WeekChart extends StatelessWidget {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
-                      Container(
-                        height: 60 * (bars[i] / peak),
+                      AnimatedContainer(
+                        duration: AppTokens.motion,
+                        height: bars[i] == 0 ? 3 : 60 * (bars[i] / peak),
                         decoration: BoxDecoration(
-                          color: i == 4
-                              ? scheme.primary
+                          color: i == todayIndex
+                              ? palette.accent
                               : scheme.primary.withValues(alpha: 0.22),
                           borderRadius: const BorderRadius.vertical(
                             top: Radius.circular(4),
@@ -263,7 +288,12 @@ class _WeekChart extends StatelessWidget {
                         const ['M', 'T', 'W', 'T', 'F', 'S', 'S'][i],
                         style: TextStyle(
                           fontSize: 10,
-                          color: scheme.onSurfaceVariant,
+                          fontWeight: i == todayIndex
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          color: i == todayIndex
+                              ? scheme.onSurface
+                              : scheme.onSurfaceVariant,
                         ),
                       ),
                     ],

@@ -7,7 +7,7 @@
       "layer": "ui",
       "domain": "quality",
       "excludeFromRunAll": true,
-      "description": "Tap Sign in with an empty email, then fail an assertion on purpose. Open the failed step to compare the login screen before and after validation, or export it with Cucumber.",
+      "description": "Deliberate failure with before/after screenshots and exportable evidence — open the failed step to compare frames or export Cucumber.",
       "steps": [
         {
           "id": "reset",

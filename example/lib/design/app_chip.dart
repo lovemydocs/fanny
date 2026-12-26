@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../app/app_theme.dart';
 import 'app_tokens.dart';
 
 enum AppChipTone { neutral, positive, warning, info }
 
-/// Status pill. Flows read it with `ui.readText` or wait for it to appear.
+/// Compact status label. Soft fill, no decorative border ring.
 class AppChip extends StatelessWidget {
   const AppChip({
     super.key,
@@ -20,26 +21,26 @@ class AppChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final palette = AppPalette.of(context);
     final color = switch (tone) {
       AppChipTone.neutral => scheme.onSurfaceVariant,
-      AppChipTone.positive => const Color(0xFF15803D),
-      AppChipTone.warning => scheme.error,
-      AppChipTone.info => scheme.primary,
+      AppChipTone.positive => palette.success,
+      AppChipTone.warning => palette.warning,
+      AppChipTone.info => palette.accent,
     };
     final icon = iconName == null ? null : AppIcons.byName(iconName!);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(6),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 13, color: color),
-            const SizedBox(width: 5),
+            Icon(icon, size: 12, color: color),
+            const SizedBox(width: 4),
           ],
           Text(
             label,

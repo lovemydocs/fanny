@@ -6,7 +6,7 @@
       "name": "HTTP session (JSONPlaceholder)",
       "layer": "mw",
       "domain": "network",
-      "description": "Real GET/POST against jsonplaceholder.typicode.com — each step shows its cURL.",
+      "description": "Real GET/POST against JSONPlaceholder with FlowTraffic cURL on every step.",
       "steps": [
         {
           "id": "get_user",

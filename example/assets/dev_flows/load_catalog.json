@@ -6,7 +6,7 @@
       "name": "Load catalog (HTTP)",
       "layer": "mw",
       "domain": "network",
-      "description": "Fetches tonight's Ideas shelf from DummyJSON, then stamps the first title. cURL appears on the fetch step.",
+      "description": "GET DummyJSON products into the Open lane, then stamps the first title. cURL shows on the fetch step.",
       "steps": [
         {
           "id": "fetch",

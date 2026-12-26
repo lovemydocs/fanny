@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/app_navigator.dart';
 import '../../app/app_state.dart';
+import '../../app/app_theme.dart';
 import '../../data/job.dart';
 import '../../design/design.dart';
 import '../../l10n/app_strings.dart';
@@ -107,7 +108,12 @@ class _BoardPageState extends State<BoardPage> {
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final wide = constraints.maxWidth >= 780;
-                  final lanes = _lanes(visibleOpen, done);
+                  final lanes = _lanes(
+                    context,
+                    visibleOpen,
+                    done,
+                    stacked: !wide && constraints.maxWidth < 560,
+                  );
                   final form = _form(context, done);
                   if (wide) {
                     return Column(
@@ -175,38 +181,57 @@ class _BoardPageState extends State<BoardPage> {
     );
   }
 
-  Widget _lanes(List<Job> visibleOpen, List<Job> done) {
-    return Row(
+  /// Narrow boards stack Open above Done so each row gets full width (no
+  /// letter-by-letter subtitle wrap) while both lane keys stay hit-visible
+  /// for `finish_job` / `add_job` drags.
+  Widget _lanes(
+    BuildContext context,
+    List<Job> visibleOpen,
+    List<Job> done, {
+    required bool stacked,
+  }) {
+    final openLane = _Lane(
+      title: t('board.open'),
+      count: visibleOpen.length,
+      emptyHint: t('board.empty'),
+      jobs: visibleOpen,
+      listKey: const ValueKey('laneOpen'),
+      onAccept: null,
+    );
+    final doneLane = _Lane(
+      title: t('board.done'),
+      count: done.length,
+      emptyHint: t('board.doneEmpty'),
+      jobs: done,
+      accented: true,
+      dropKey: const ValueKey('laneDone'),
+      onAccept: AppState.markDone,
+    );
+
+    if (!stacked) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: openLane),
+          const SizedBox(width: AppTokens.gap),
+          Expanded(child: doneLane),
+        ],
+      );
+    }
+
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          child: _Lane(
-            title: t('board.open'),
-            count: visibleOpen.length,
-            emptyHint: t('board.empty'),
-            jobs: visibleOpen,
-            listKey: const ValueKey('laneOpen'),
-            onAccept: null,
-          ),
-        ),
-        const SizedBox(width: AppTokens.gap),
-        Expanded(
-          child: _Lane(
-            title: t('board.done'),
-            count: done.length,
-            emptyHint: t('board.doneEmpty'),
-            jobs: done,
-            accented: true,
-            dropKey: const ValueKey('laneDone'),
-            onAccept: AppState.markDone,
-          ),
-        ),
+        Expanded(flex: 3, child: openLane),
+        const SizedBox(height: AppTokens.gapSmall),
+        Expanded(flex: 2, child: doneLane),
       ],
     );
   }
 
   Widget _form(BuildContext context, List<Job> done) {
     final theme = Theme.of(context);
+    final palette = AppPalette.of(context);
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -235,33 +260,34 @@ class _BoardPageState extends State<BoardPage> {
             onPressed: done.isEmpty ? null : _onMarkDone,
           ),
           const SizedBox(height: AppTokens.gapSmall),
-          if (_doneLine != null)
-            Container(
-              key: const ValueKey('doneLabel'),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primary.withValues(alpha: 0.08),
-                borderRadius: AppTokens.borderSmall,
-                border: Border.all(
-                  color: theme.colorScheme.primary.withValues(alpha: 0.35),
-                ),
-              ),
-              child: Text(
-                _doneLine!,
-                style: TextStyle(
-                  color: theme.colorScheme.primary,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13,
-                ),
-              ),
-            )
-          else
-            Text(
-              t('board.nothingDone'),
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
+          AnimatedSwitcher(
+            duration: AppTokens.motion,
+            child: _doneLine != null
+                ? Container(
+                    key: const ValueKey('doneLabel'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: palette.success.withValues(alpha: 0.12),
+                      borderRadius: AppTokens.borderSmall,
+                    ),
+                    child: Text(
+                      _doneLine!,
+                      style: TextStyle(
+                        color: palette.success,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                      ),
+                    ),
+                  )
+                : Text(
+                    key: const ValueKey('nothingDone'),
+                    t('board.nothingDone'),
+                    style: theme.textTheme.bodySmall,
+                  ),
+          ),
         ],
       ),
     );
@@ -303,12 +329,11 @@ class _Lane extends StatelessWidget {
             child: Row(
               children: [
                 Text(
-                  title.toUpperCase(),
+                  title,
                   style: TextStyle(
-                    color: accented ? scheme.primary : scheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 11,
-                    letterSpacing: 0.8,
+                    color: accented ? scheme.primary : scheme.onSurface,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 15,
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -319,7 +344,7 @@ class _Lane extends StatelessWidget {
               ],
             ),
           ),
-          const Divider(height: 1),
+          Divider(height: 1, color: scheme.outlineVariant),
           Expanded(
             child: jobs.isEmpty
                 ? Center(
@@ -336,8 +361,12 @@ class _Lane extends StatelessWidget {
                     child: ListView.separated(
                       primary: false,
                       itemCount: jobs.length,
-                      separatorBuilder: (_, __) =>
-                          const Divider(height: 1, indent: 14, endIndent: 14),
+                      separatorBuilder: (_, __) => Divider(
+                        height: 1,
+                        indent: 14,
+                        endIndent: 14,
+                        color: scheme.outlineVariant,
+                      ),
                       itemBuilder: (context, index) =>
                           JobRow(job: jobs[index], draggable: true),
                     ),
@@ -358,7 +387,7 @@ class _Lane extends StatelessWidget {
       builder: (context, candidate, rejected) {
         final hovering = candidate.isNotEmpty;
         return AnimatedContainer(
-          duration: const Duration(milliseconds: 120),
+          duration: AppTokens.motion,
           decoration: BoxDecoration(
             borderRadius: AppTokens.border,
             border: Border.all(
@@ -409,7 +438,7 @@ class JobRow extends StatelessWidget {
         color: Theme.of(context).colorScheme.surface,
         elevation: 4,
         borderRadius: AppTokens.borderSmall,
-        child: SizedBox(width: 220, child: content),
+        child: SizedBox(width: 280, child: content),
       ),
       childWhenDragging: Opacity(opacity: 0.35, child: content),
       child: content,
@@ -431,69 +460,68 @@ class _RowBody extends StatelessWidget {
       valueListenable: AppState.starred,
       builder: (context, starred, _) {
         return Material(
-          color: scheme.surface,
+          color: Colors.transparent,
           child: InkWell(
             onTap: () => openJobDetail(job),
             onDoubleTap: onDoubleTap,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-              child: Row(
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SizedBox(
-                    width: 50,
-                    child: Text(
-                      job.id.toUpperCase(),
-                      style: TextStyle(
-                        color: scheme.onSurfaceVariant,
-                        fontSize: 10.5,
-                        fontFamily: 'monospace',
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                job.title,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                            if (starred.contains(job.id))
-                              Padding(
-                                padding: const EdgeInsets.only(left: 6),
-                                child: Icon(
-                                  AppIcons.byName('starFilled'),
-                                  size: 14,
-                                  color: scheme.primary,
-                                ),
-                              ),
-                          ],
+                  Row(
+                    children: [
+                      Text(
+                        job.id.toUpperCase(),
+                        style: TextStyle(
+                          color: scheme.onSurfaceVariant,
+                          fontSize: 11,
+                          fontFamily: 'monospace',
+                          fontWeight: FontWeight.w600,
+                          fontFeatures: AppTokens.tabular,
                         ),
-                        Text(
-                          job.subtitle,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          job.title,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                      if (starred.contains(job.id))
+                        Padding(
+                          padding: const EdgeInsets.only(left: 6),
+                          child: Icon(
+                            AppIcons.byName('starFilled'),
+                            size: 14,
+                            color: scheme.primary,
+                          ),
+                        ),
+                    ],
                   ),
-                  if (job.isOverdue)
-                    AppChip(
-                      label: t('dashboard.overdue'),
-                      tone: AppChipTone.warning,
-                      iconName: 'warning',
-                    ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          job.subtitle,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ),
+                      if (job.isOverdue) ...[
+                        const SizedBox(width: 8),
+                        AppChip(
+                          label: t('dashboard.overdue'),
+                          tone: AppChipTone.warning,
+                          iconName: 'warning',
+                        ),
+                      ],
+                    ],
+                  ),
                 ],
               ),
             ),

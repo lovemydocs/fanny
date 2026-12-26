@@ -24,7 +24,12 @@ void main() {
     AppState.tab.value = 0;
   });
 
-  for (final size in const [Size(1200, 900), Size(600, 1000)]) {
+  for (final size in const [
+    Size(1440, 900),
+    Size(1200, 900),
+    Size(600, 1000),
+    Size(390, 844),
+  ]) {
     testWidgets('every tab lays out at ${size.width}x${size.height}', (
       tester,
     ) async {
