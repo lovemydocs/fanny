@@ -779,23 +779,33 @@ class _DomainHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      color: FannyPalette.inset,
-      padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
-      child: Row(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            label,
-            style: FannyStyles.captionStrong.copyWith(
-              color: FannyPalette.mutedStrong,
-            ),
+          Row(
+            children: [
+              Text(
+                label.toUpperCase(),
+                style: FannyStyles.captionStrong.copyWith(
+                  color: FannyPalette.mutedStrong,
+                  letterSpacing: 0.6,
+                  fontSize: 11,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                '$count',
+                style: FannyStyles.caption.copyWith(
+                  color: FannyPalette.muted,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 6),
-          Text(
-            '$count',
-            style: FannyStyles.caption.copyWith(color: FannyPalette.muted),
-          ),
+          const SizedBox(height: 6),
+          const Divider(height: 1, thickness: 1, color: FannyPalette.line),
         ],
       ),
     );
@@ -1219,9 +1229,35 @@ class _MetaLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      label,
-      style: FannyStyles.caption.copyWith(color: FannyPalette.muted),
+    final (Color fill, Color ink, BorderSide? side) = switch (label) {
+      'Manual' => (
+        FannyPalette.paper,
+        FannyPalette.mutedStrong,
+        const BorderSide(color: FannyPalette.line),
+      ),
+      'Write' => (
+        FannyPalette.warningSoft,
+        FannyPalette.mutedStrong,
+        BorderSide(color: FannyPalette.warning.withValues(alpha: 0.45)),
+      ),
+      _ => (FannyPalette.inset, FannyPalette.mutedStrong, null),
+    };
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: BorderRadius.circular(20),
+        border: side == null ? null : Border.fromBorderSide(side),
+      ),
+      child: Text(
+        label,
+        style: FannyStyles.caption.copyWith(
+          color: ink,
+          fontSize: 10,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
     );
   }
 }
