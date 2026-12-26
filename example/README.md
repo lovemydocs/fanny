@@ -7,7 +7,10 @@ something real to drive.
 
 Tap **Run automations** in the app bar to open the flow runner. The app
 opens in dark mode and in **Follow** pace, so the HUD is easy to watch
-(Settings flips both).
+(Settings flips both). **Watch Fanny work** starts Run all from the starter
+card; **Break the app** opens the failure lab (broken layout, flaky sync,
+offline) without hunting in Settings — see
+[`doc/field-desk-demo.md`](../doc/field-desk-demo.md).
 Demo credentials: `ada@field.test` / `field-note`.
 
 ```bash
@@ -80,7 +83,9 @@ purpose), so a full run needs nobody at the keyboard.
 
 ## Automation lab
 
-Settings has four switches the flows flip themselves:
+Settings has four switches the flows flip themselves. **Break the app** in
+the header (and on login) arms the first three and launches the matching
+flow in Follow pace:
 
 | Switch | Effect |
 | --- | --- |

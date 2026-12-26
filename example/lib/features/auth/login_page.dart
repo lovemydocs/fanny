@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import '../../design/design.dart';
 import '../../l10n/app_strings.dart';
+import '../demo/break_the_app.dart';
 import '../demo/demo_start.dart';
 
 const demoEmail = 'ada@field.test';
@@ -235,6 +236,8 @@ class _LoginPageState extends State<LoginPage> {
           textAlign: TextAlign.center,
           style: theme.textTheme.bodySmall,
         ),
+        const SizedBox(height: 10),
+        const BreakTheAppButton(expand: true),
         const SizedBox(height: 28),
         Text(t('action.signIn'), style: theme.textTheme.titleMedium),
         const SizedBox(height: 4),

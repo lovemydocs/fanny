@@ -7,7 +7,7 @@
       "layer": "ui",
       "domain": "quality",
       "excludeFromRunAll": true,
-      "description": "Breaks the Settings layout from the UI. Flutter reports the overflow on the frame that step produces, so Fanny fails it with the framework error and continueOnFail keeps the run going. The last audit proves the fixed screen is clean. Excluded from Run All.",
+      "description": "Breaks the Settings layout with app.setLab. Flutter reports the overflow on the frame that step produces, so Fanny fails it with the framework error and continueOnFail keeps the run going. The last audit proves the fixed screen is clean. Excluded from Run All.",
       "steps": [
         {
           "id": "reset",
@@ -34,9 +34,10 @@
         {
           "id": "break_layout",
           "name": "Turn the broken layout on (overflows)",
-          "action": "ui.tap",
+          "action": "app.setLab",
           "params": {
-            "key": "brokenLayoutSwitch"
+            "flag": "brokenLayout",
+            "value": true
           },
           "continueOnFail": true
         },
@@ -53,9 +54,10 @@
         {
           "id": "fix_layout",
           "name": "Turn the broken layout off",
-          "action": "ui.tap",
+          "action": "app.setLab",
           "params": {
-            "key": "brokenLayoutSwitch"
+            "flag": "brokenLayout",
+            "value": false
           }
         },
         {
