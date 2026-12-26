@@ -40,7 +40,6 @@ class FannyExampleApp extends StatelessWidget {
                       if (!isSignedIn) {
                         return LoginPage(
                           onSignedIn: () => AppState.signedIn.value = true,
-                          onOpenFlows: openFlowRunner,
                         );
                       }
                       // Keyed by locale: a const AppShell would be the

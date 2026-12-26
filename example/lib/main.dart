@@ -31,8 +31,9 @@ void main() {
   registerFannyServiceExtensions();
 
   runApp(const FannyExampleApp());
-  // Warm the catalog after the first frame so Open Fanny / Watch Fanny work /
-  // Break the app do not pay AssetManifest + JSON I/O on the first tap.
+  // Warm the catalog after the first frame so Watch Fanny work /
+  // Break the app / Automations do not pay AssetManifest + JSON I/O
+  // on the first tap.
   WidgetsBinding.instance.addPostFrameCallback((_) {
     unawaited(FlowCatalogLoader.load());
   });

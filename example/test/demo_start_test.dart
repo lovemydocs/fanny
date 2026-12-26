@@ -68,14 +68,16 @@ void main() {
       findsOneWidget,
     );
 
-    // Login controls stay reachable beside the floating card.
+    // Login controls stay reachable beside the floating card; Open Fanny
+    // is gone — the Watch Fanny work card is the sole Fanny entry point.
     expect(find.byKey(const ValueKey('emailField')), findsOneWidget);
     expect(find.byKey(const ValueKey('signInButton')), findsOneWidget);
     expect(
       find.byKey(const ValueKey('openAutomationsButton')),
-      findsOneWidget,
+      findsNothing,
     );
-    expect(find.text('Open Fanny'), findsOneWidget);
+    expect(find.text('Open Fanny'), findsNothing);
+    expect(find.text('Abrir Fanny'), findsNothing);
   });
 
   testWidgets('dismiss hides the card for the rest of the session', (
@@ -180,7 +182,11 @@ void main() {
     expect(UiFlowLauncher.isActive, isFalse);
     expect(find.byKey(const ValueKey('emailField')), findsOneWidget);
     expect(find.byKey(const ValueKey('signInButton')), findsOneWidget);
-    expect(find.text('Open Fanny'), findsOneWidget);
+    expect(find.text('Open Fanny'), findsNothing);
+    expect(
+      find.byKey(const ValueKey('openAutomationsButton')),
+      findsNothing,
+    );
   });
 
   testWidgets('Starting demo banner appears while feedback is active', (

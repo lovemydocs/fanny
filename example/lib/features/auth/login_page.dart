@@ -39,11 +39,9 @@ class LoginPage extends StatefulWidget {
   const LoginPage({
     super.key,
     required this.onSignedIn,
-    required this.onOpenFlows,
   });
 
   final VoidCallback onSignedIn;
-  final VoidCallback onOpenFlows;
 
   @override
   State<LoginPage> createState() => _LoginPageState();
@@ -220,18 +218,6 @@ class _LoginPageState extends State<LoginPage> {
         Text(
           t('login.fannyLine'),
           style: theme.textTheme.bodySmall?.copyWith(height: 1.4),
-        ),
-        const SizedBox(height: 16),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: AppButton(
-            key: const ValueKey('openAutomationsButton'),
-            label: t('action.openFanny'),
-            iconName: 'flows',
-            variant: AppButtonVariant.secondary,
-            compact: true,
-            onPressed: widget.onOpenFlows,
-          ),
         ),
         const SizedBox(height: 28),
         Text(t('action.signIn'), style: theme.textTheme.titleMedium),

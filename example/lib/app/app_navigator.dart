@@ -11,7 +11,7 @@ import '../features/site/site_page.dart';
 final appNavigatorKey = GlobalKey<NavigatorState>();
 
 /// Opens the flow runner. Warms the catalog first when empty so the page is
-/// not stuck on a bare spinner after a cold **Open Fanny** tap.
+/// not stuck on a bare spinner after a cold Automations tap.
 Future<void> openFlowRunner() async {
   final needsWarm = FlowCatalog.all.isEmpty;
   if (needsWarm) DemoLaunchFeedback.show();
@@ -20,7 +20,7 @@ Future<void> openFlowRunner() async {
       await FlowCatalogLoader.load();
     }
   } catch (error) {
-    debugPrint('Open Fanny: catalog warm failed: $error');
+    debugPrint('Automations: catalog warm failed: $error');
   } finally {
     if (needsWarm) DemoLaunchFeedback.hide();
   }

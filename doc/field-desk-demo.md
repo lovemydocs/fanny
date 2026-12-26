@@ -2,7 +2,7 @@
 
 The [`example/`](../example/) app is **Field desk**, the live demo at
 [lovemydocs.github.io/fanny](https://lovemydocs.github.io/fanny/). This page
-covers the Follow-pace visuals and the two one-tap entry points visitors see
+covers the Follow-pace visuals and the one-tap entry points visitors see
 without opening Automations.
 
 ## Ghost finger and live HUD captions
@@ -35,13 +35,8 @@ so the first launch never looks frozen while the catalog warms and the HUD
 mounts. The example also preloads the flow catalog after the first frame.
 
 The card also carries **Break the app** as a secondary action so visitors can
-open the failure lab without a second control on the login form.
-
-## Open Fanny
-
-On the login screen, a compact **Open Fanny** (EN) / **Abrir Fanny** (ES)
-control opens the flow runner shell (`FlowRunnerPage`) without starting a
-flow — the same entry as Automations in the signed-in header.
+open the failure lab without a second control on the login form. On the login
+screen, that card is the sole Fanny entry point.
 
 ## Break the app
 
