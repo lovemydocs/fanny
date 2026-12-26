@@ -198,6 +198,8 @@ class UiFlowLauncher {
       return ctx.mounted ? ctx : null;
     };
 
+    var activeFlow = flow;
+
     Future<void> runOnce({
       int fromIndex = 0,
       List<StepResult> prior = const [],
@@ -206,9 +208,13 @@ class UiFlowLauncher {
         ..reset()
         ..start();
       if (fromIndex <= 0 && prior.isEmpty) {
-        await cubit.runFlow(flow);
+        await cubit.runFlow(activeFlow);
       } else {
-        await cubit.runFlowFrom(flow, startIndex: fromIndex, priorSteps: prior);
+        await cubit.runFlowFrom(
+          activeFlow,
+          startIndex: fromIndex,
+          priorSteps: prior,
+        );
       }
       final overlayContext = overlay.context;
       if (cubit.state is FlowRunnerStateFlowCompleted &&
@@ -222,7 +228,10 @@ class UiFlowLauncher {
       _insertHud(
         overlay,
         cubit,
-        flow,
+        activeFlow,
+        onSessionFlowChanged: (patched) {
+          activeFlow = patched;
+        },
         onRerun: () async {
           if (_returnedToFanny || !_isActive) return;
           await _resetToHome();
@@ -391,6 +400,7 @@ class UiFlowLauncher {
     int? batchPassed,
     List<UiBatchIssue> batchIssues = const [],
     Future<void> Function()? onRerun,
+    ValueChanged<FlowDefinition>? onSessionFlowChanged,
   }) {
     // Snapshot host inherited data once per HUD mount. Overlay builders that
     // call MediaQuery/Theme/TickerMode.of(overlay) register as dependents of
@@ -403,6 +413,7 @@ class UiFlowLauncher {
       _hudTextDirection = hostStyle.textDirection;
     }
 
+    final previous = _hudSession.value;
     _hudSession.value = _HudSession(
       cubit: cubit,
       flow: flow,
@@ -411,6 +422,8 @@ class UiFlowLauncher {
       batchPassed: batchPassed,
       batchIssues: batchIssues,
       onRerun: onRerun,
+      onSessionFlowChanged:
+          onSessionFlowChanged ?? previous?.onSessionFlowChanged,
     );
 
     if (_hudEntry != null) {
@@ -453,6 +466,21 @@ class UiFlowLauncher {
                 onClose: dispose,
                 onOpenFannyFlow: () => _returnToFanny(overlayContext),
                 onRerun: session.onRerun,
+                onSessionFlowChanged: (patched) {
+                  session.onSessionFlowChanged?.call(patched);
+                  final current = _hudSession.value;
+                  if (current == null) return;
+                  _hudSession.value = _HudSession(
+                    cubit: current.cubit,
+                    flow: patched,
+                    batchIndex: current.batchIndex,
+                    batchTotal: current.batchTotal,
+                    batchPassed: current.batchPassed,
+                    batchIssues: current.batchIssues,
+                    onRerun: current.onRerun,
+                    onSessionFlowChanged: current.onSessionFlowChanged,
+                  );
+                },
               ),
             );
           },
@@ -1121,6 +1149,7 @@ class _HudSession {
     this.batchTotal,
     this.batchPassed,
     this.onRerun,
+    this.onSessionFlowChanged,
   });
 
   final FlowRunnerCubit cubit;
@@ -1130,6 +1159,7 @@ class _HudSession {
   final int? batchPassed;
   final List<UiBatchIssue> batchIssues;
   final Future<void> Function()? onRerun;
+  final ValueChanged<FlowDefinition>? onSessionFlowChanged;
 }
 
 enum _RecordStopChoice { copyAndFinish, finishWithoutCopy, discard }

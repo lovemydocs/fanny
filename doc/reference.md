@@ -136,7 +136,9 @@ does not retry the action. A supplied type or icon narrows the candidates.
 It includes an RFC 6902 `patch` and asset `target` only when the failed step
 maps unambiguously to its original asset JSON and the replacement selector
 resolves uniquely to the candidate; each patch is guarded by `test` operations.
-Ambiguous or weak matches are omitted.
+Ambiguous or weak matches are omitted. In the HUD, **Apply & rerun** applies
+that suggestion to a session copy of the flow — see
+[Selector repair](selector-repair.md).
 
 
 ## Parameter interpolation

@@ -950,6 +950,58 @@ class FlowRunnerCubit extends ChangeNotifier {
     _emit(state);
   }
 
+  /// Swaps the active flow after a session selector repair without clearing
+  /// the current outcome. Later [rerunFrom] / [retryFailedStep] use [flow].
+  void adoptSessionFlow(FlowDefinition flow) {
+    _lastFlow = flow;
+    switch (_state) {
+      case FlowRunnerStateError(
+        :final failedStepIndex,
+        :final completedSteps,
+        :final errorMessage,
+      ):
+        _emit(
+          FlowRunnerState.error(
+            flow: flow,
+            failedStepIndex: failedStepIndex,
+            completedSteps: completedSteps,
+            errorMessage: errorMessage,
+          ),
+        );
+      case FlowRunnerStateFlowCompleted(:final completedSteps):
+        _emit(
+          FlowRunnerState.flowCompleted(
+            flow: flow,
+            completedSteps: completedSteps,
+          ),
+        );
+      case FlowRunnerStateRunning(
+        :final currentStepIndex,
+        :final completedSteps,
+      ):
+        _emit(
+          FlowRunnerState.running(
+            flow: flow,
+            currentStepIndex: currentStepIndex,
+            completedSteps: completedSteps,
+          ),
+        );
+      case FlowRunnerStateStepCompleted(
+        :final completedStepIndex,
+        :final completedSteps,
+      ):
+        _emit(
+          FlowRunnerState.stepCompleted(
+            flow: flow,
+            completedStepIndex: completedStepIndex,
+            completedSteps: completedSteps,
+          ),
+        );
+      case FlowRunnerStateIdle():
+        break;
+    }
+  }
+
   /// Formats HTTP client errors that expose `response` and `message`.
   ///
   /// Any other error is [Object.toString]. No HTTP package is required.
